@@ -1,7 +1,9 @@
 {
     "name": "TeachersCat.Rendering",
     "rootNamespace": "TeachersCat.Rendering",
-    "references": [],
+    "references": [
+        "TeachersCat.Core"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

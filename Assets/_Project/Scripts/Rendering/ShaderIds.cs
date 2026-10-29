@@ -6,5 +6,7 @@ namespace TeachersCat.Rendering
     public static class ShaderIds
     {
         public static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+        public static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        public static readonly int Smoothness = Shader.PropertyToID("_Smoothness");
     }
 }
