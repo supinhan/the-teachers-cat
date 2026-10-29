@@ -3,6 +3,8 @@
     "rootNamespace": "TeachersCat.Tests",
     "references": [
         "TeachersCat.Core",
+        "TeachersCat.Gameplay",
+        "Unity.InputSystem",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

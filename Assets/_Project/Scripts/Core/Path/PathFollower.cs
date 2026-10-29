@@ -32,6 +32,22 @@ namespace TeachersCat.Core
             if (HasPath) S = _path.Project(transform.position);
         }
 
+        /// <summary>显式绑定出生路径；不会自动寻找其他路径或改变世界位置。</summary>
+        public void Initialize(GameplayPath path, float s)
+        {
+            if (!path || !path.IsValid) throw new ArgumentException("[PathFollower] 初始路径无效。", nameof(path));
+            _path = path;
+            S = path.Table.Clamp(s);
+            _cooldownTimer = 0;
+        }
+
+        /// <summary>Motor 完成碰撞后唯一提交实际弧长，不执行路径切换。</summary>
+        public void CommitPosition(float s)
+        {
+            if (!HasPath) throw new InvalidOperationException("[PathFollower] 角色没有有效路径。");
+            S = _path.Table.Clamp(s);
+        }
+
         /// <summary>按当前位置更新 s，只在上一次 s 附近搜索。</summary>
         public void Resync(float searchRadius) => S = _path.Project(transform.position, S, searchRadius);
 

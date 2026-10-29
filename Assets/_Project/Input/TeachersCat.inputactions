@@ -34,15 +34,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Dash",
-                    "type": "Button",
-                    "id": "1e14afee-5bcd-4104-b255-c962e0c1f439",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Pause",
                     "type": "Button",
                     "id": "dc00729e-12ee-4ef0-96b2-849d101e440c",
@@ -56,7 +47,7 @@
                 {
                     "name": "Axis",
                     "id": "ba2cf4f1-22c0-49e0-91c2-f1a06ba3ded1",
-                    "path": "1DAxis",
+                    "path": "1DAxis(whichSideWins=0)",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -127,17 +118,6 @@
                     "processors": "",
                     "groups": "KeyboardMouse",
                     "action": "Crouch",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "47ea542f-670e-4ea1-ac04-afb0b647b89a",
-                    "path": "<Keyboard>/leftShift",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "KeyboardMouse",
-                    "action": "Dash",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

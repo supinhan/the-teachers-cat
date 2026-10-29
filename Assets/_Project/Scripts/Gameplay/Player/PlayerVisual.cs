@@ -19,6 +19,7 @@ namespace TeachersCat.Gameplay
 
         private void Awake()
         {
+            if (!_spriteRenderer) { enabled = false; return; }
             _material = _spriteRenderer.material;
             var texture = _material.GetTexture(ShaderIds.BaseMap);
             if (!texture) return;
@@ -28,10 +29,18 @@ namespace TeachersCat.Gameplay
             _spriteRenderer.transform.localPosition = new Vector3(0, size.y / 2, 0);
         }
 
+        /// <summary>只读快照驱动显示，不修改物理位置或跳跃规则。</summary>
+        public void Render(in PlayerRenderSnapshot snapshot) => SetFacing(snapshot.Facing);
+
+        private void OnDestroy()
+        {
+            if (_material) Destroy(_material);
+        }
+
         /// <summary>1 为屏幕右，-1 为屏幕左。</summary>
         public void SetFacing(int facing)
         {
-            if (facing == _facing) return;
+            if (!_material || facing == _facing) return;
             _facing = facing;
             bool flip = (facing > 0) == _artFacesLeft;
             _material.SetTextureScale(ShaderIds.BaseMap, new Vector2(flip ? -1 : 1, 1));

@@ -1,0 +1,34 @@
+using UnityEngine;
+
+namespace TeachersCat.Gameplay
+{
+    /// <summary>可编辑的独立运动参数；章节装配时转换一次，规则不直接读取可变资产。</summary>
+    [CreateAssetMenu(fileName = "GameConfig", menuName = "TeachersCat/Game Config")]
+    public sealed class GameConfig : ScriptableObject
+    {
+        [SerializeField, Min(0f), Tooltip("地面行走速度，单位为米每秒。")] private float _walkSpeed = 4.5f;
+        [SerializeField, Min(.001f), Tooltip("基础跳跃最高高度，单位为米。")] private float _jumpHeight = 2f;
+        [SerializeField, Min(.001f), Tooltip("基础跳跃到达最高点的时间，单位为秒。")] private float _apexTime = .3651484f;
+        [SerializeField, Min(0f), Tooltip("完整基础跳跃的参考水平距离，单位为米。")] private float _horizontalRange = 3.286335f;
+        [SerializeField, Min(0f), Tooltip("离开地面后仍可起跳的宽限时间，单位为秒。")] private float _coyoteTime = .1f;
+        [SerializeField, Min(0f), Tooltip("落地前跳跃输入的保留时间，单位为秒。")] private float _jumpBufferTime = .12f;
+        [SerializeField, Min(.001f), Tooltip("路径碰撞细分的最大步长，单位为米。")] private float _maxPathStep = .1f;
+        [SerializeField, Min(0f), Tooltip("初始化和重置时的接地探测距离，单位为米。")] private float _groundProbeDistance = .08f;
+        [Header("高级动作调参：工作数值，不代表正式解锁安排")]
+        [SerializeField, Min(.001f), Tooltip("同向双击的最大输入间隔，单位为秒。")] private float _doubleTapWindow = .25f;
+        [SerializeField, Min(.001f), Tooltip("冲刺速度，单位为米每秒。")] private float _dashSpeed = 10f;
+        [SerializeField, Min(.001f), Tooltip("冲刺持续时间，单位为秒。")] private float _dashDuration = .2f;
+        [SerializeField, Min(0f), Tooltip("球形态移动速度，单位为米每秒。")] private float _ballSpeed = 4.5f;
+        [SerializeField, Min(.001f), Tooltip("进入待机伸展前的等待时间，单位为秒。")] private float _idleStretchDelay = 5f;
+        [SerializeField, Min(.001f), Tooltip("曲线路径细分允许的最大弦中点误差，单位为米。")] private float _maxPathChordError = .01f;
+        [SerializeField, Range(.001f, 1f), Tooltip("有效墙面法线判定阈值，范围为大于零至1。")] private float _wallNormalThreshold = .5f;
+
+        public PlayerMotionConfig CreateMotionConfig() => new PlayerMotionConfig(
+            walkSpeed: _walkSpeed, jumpHeight: _jumpHeight, apexTime: _apexTime,
+            horizontalRange: _horizontalRange, coyoteTime: _coyoteTime, jumpBufferTime: _jumpBufferTime,
+            maxPathStep: _maxPathStep, groundProbeDistance: _groundProbeDistance,
+            doubleTapWindow: _doubleTapWindow, dashSpeed: _dashSpeed, dashDuration: _dashDuration,
+            ballSpeed: _ballSpeed, idleStretchDelay: _idleStretchDelay,
+            maxPathChordError: _maxPathChordError, wallNormalThreshold: _wallNormalThreshold);
+    }
+}
