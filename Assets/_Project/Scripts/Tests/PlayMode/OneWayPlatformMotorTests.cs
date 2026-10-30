@@ -95,6 +95,23 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
+        public IEnumerator CarryScopeCannotBeOverriddenByStaticOneWayPairManagement()
+        {
+            var box = Platform();
+            SetFoot(1.01f);
+            yield return null;
+            _motor.Move(new PathMotionRequest(0, -.1f), .02f);
+            float before = _controller.transform.position.y;
+            // 直接测试承载作用域，不放开MovingPlatform与OneWay组合。
+            _motor.MoveCarry(Vector3.down * .25f, .02f, box);
+            Assert.That(_controller.transform.position.y - before, Is.EqualTo(-.25f).Within(.025f));
+            Assert.That(Physics.GetIgnoreCollision(_controller, box), Is.False);
+            Physics.IgnoreCollision(_controller, box, true);
+            _motor.MoveCarry(Vector3.down * .1f, .02f, box);
+            Assert.That(Physics.GetIgnoreCollision(_controller, box), Is.True, "原有忽略状态必须保持。");
+        }
+
+        [UnityTest]
         public IEnumerator HighSpeedDescentCannotSkipThinPlatform()
         {
             Platform();

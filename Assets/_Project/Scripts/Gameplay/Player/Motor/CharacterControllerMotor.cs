@@ -20,6 +20,7 @@ namespace TeachersCat.Gameplay
         private readonly Dictionary<Collider, bool> _oneWayPairs = new Dictionary<Collider, bool>(16);
         private bool _disposed;
         private bool _carrying;
+        private Collider _carryingSupport;
         public Collider GroundSupportCollider { get; private set; }
         internal CharacterController Controller => _controller;
         internal PathFollower Follower => _follower;
@@ -56,7 +57,8 @@ namespace TeachersCat.Gameplay
             {
                 var platform = OneWayPlatform.At(i);
                 var box = platform.Collider;
-                if (!box || box.transform.IsChildOf(_controller.transform)) continue;
+                // 承载事务持有支撑pair，单向管理不能中途撤销临时忽略。
+                if (!box || box == _carryingSupport || box.transform.IsChildOf(_controller.transform)) continue;
                 if (!platform.TryGetTop(out float top))
                 {
                     RestorePair(platform);
@@ -295,6 +297,7 @@ namespace TeachersCat.Gameplay
             try
             {
                 _carrying = true;
+                _carryingSupport = support;
                 if (!original) Physics.IgnoreCollision(_controller, support, true);
                 var result = Move(new PathMotionRequest(target - start, platformDelta.y), dt);
                 // Move 的旧局部搜索允许越过区间，承载提交必须再施加严格边界。
@@ -306,6 +309,7 @@ namespace TeachersCat.Gameplay
             {
                 if (_controller && support && !original) Physics.IgnoreCollision(_controller, support, false);
                 _carrying = false;
+                _carryingSupport = null;
                 _sideHit = side; _hadWall = wall; _wallEpoch = epoch; _lastDeltaY = dy;
                 GroundSurface = surface; GroundSupportCollider = ground;
             }
