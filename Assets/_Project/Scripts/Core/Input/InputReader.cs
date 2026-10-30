@@ -135,7 +135,9 @@ namespace TeachersCat.Core
             _actions.Gameplay.Crouch.performed -= OnCrouch;
             _actions.Gameplay.Crouch.canceled -= OnCrouch;
             _actions.Disable();
-            _actions.Dispose();
+            // 生成包装类使用延迟销毁；编辑模式必须立即销毁运行时创建的输入资产。
+            if (Application.isPlaying) _actions.Dispose();
+            else UnityEngine.Object.DestroyImmediate(_actions.asset);
         }
     }
 }

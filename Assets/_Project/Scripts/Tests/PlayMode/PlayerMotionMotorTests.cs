@@ -107,6 +107,46 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
+        public IEnumerator DoubleJumpRestartsHeightAndLandsOnSamePath()
+        {
+            var floor = new GameObject("DoubleJumpFloor");
+            floor.transform.SetParent(_root.transform, false);
+            floor.transform.localPosition = new Vector3(5, -.5f, 0);
+            floor.AddComponent<BoxCollider>().size = new Vector3(30, 1, 10);
+            _controller.transform.position = _path.Evaluate(1) + Vector3.up * .02f;
+            Physics.SyncTransforms();
+            yield return null;
+            var abilities = new ChapterAbilitySet(new[] { SkillIds.Jump, SkillIds.DoubleJump });
+            var rules = new PlayerRules(PlayerMotionConfig.Default, abilities);
+            rules.Reset(false);
+            for (int i = 0; i < 20 && !rules.IsGrounded; i++)
+            {
+                var request = rules.BeginStep(.02f); rules.CompleteStep(_motor.Move(request, .02f));
+            }
+            Assert.That(rules.IsGrounded, Is.True);
+            float floorY = _controller.transform.position.y;
+            rules.PressJump(1);
+            for (int i = 0; i < 12; i++)
+            {
+                var request = rules.BeginStep(.02f); rules.CompleteStep(_motor.Move(request, .02f));
+            }
+            float bStartY = _controller.transform.position.y, peak = bStartY;
+            rules.ReleaseJump(); rules.PressJump(2);
+            for (int i = 0; i < 100; i++)
+            {
+                var request = rules.BeginStep(.02f); rules.CompleteStep(_motor.Move(request, .02f));
+                peak = Mathf.Max(peak, _controller.transform.position.y);
+                if (i == 0) Assert.That(rules.JumpPhase, Is.EqualTo(JumpPhase.B));
+                if (i > 0 && rules.IsGrounded) break;
+            }
+            Assert.That(peak - bStartY, Is.EqualTo(2).Within(.06f));
+            Assert.That(rules.IsGrounded, Is.True);
+            Assert.That(rules.JumpPhase, Is.EqualTo(JumpPhase.None));
+            Assert.That(_controller.transform.position.y, Is.EqualTo(floorY).Within(.04f));
+            Assert.That(_follower.Path, Is.SameAs(_path));
+        }
+
+        [UnityTest]
         public IEnumerator LargeRequestCannotPassThroughThinThreeDimensionalWall()
         {
             var wall = new GameObject("ThinWall");

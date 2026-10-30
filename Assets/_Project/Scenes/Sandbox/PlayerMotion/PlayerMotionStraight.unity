@@ -232,7 +232,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerController
   _visual: {fileID: 1653806667}
-  _gameConfig: {fileID: 0}
+  _gameConfig: {fileID: 11400000, guid: bc6f6c8efd0ab0a4b94c6393ffdca03e, type: 2}
   _chapterDatabase: {fileID: 11400000, guid: a2bd5125f22719e49a400b9eee748a24, type: 2}
   _chapterId: 1
   _runSpeed: 4.5

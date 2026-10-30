@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 66735059c64d40debde6727adeabca16, type: 3}
-  m_Name: Chapter_PlayerMotion
+  m_Name: Chapter1_PlayerMotion
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.ChapterDefinition
   _chapterId: 1
   _nameKey: chapter.01.name

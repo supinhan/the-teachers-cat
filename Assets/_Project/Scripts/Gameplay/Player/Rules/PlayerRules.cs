@@ -2,7 +2,7 @@ using System;
 
 namespace TeachersCat.Gameplay
 {
-    /// <summary>初始行走与固定 A 跳的纯规则；输入、碰撞和显示均由外层注入。</summary>
+    /// <summary>初始行走与共享固定弹道的 A/B 跳纯规则；输入、碰撞和显示均由外层注入。</summary>
     public sealed class PlayerRules
     {
         private PlayerMotionConfig _config;
@@ -17,6 +17,14 @@ namespace TeachersCat.Gameplay
         private bool _hasBufferedJump;
         private bool _coyoteAvailable;
         private bool _jumping;
+        private bool _jumpHeld;
+        private bool _bAvailable;
+        private bool _pendingBEligible;
+        public JumpPhase JumpPhase { get; private set; }
+        public float JumpElapsed { get; private set; }
+        public float JumpDuration => 2 * _config.ApexTime;
+        public bool CanDoubleJump => _bAvailable && JumpPhase == JumpPhase.A &&
+            _abilities.Contains(SkillIds.Jump) && _abilities.Contains(SkillIds.DoubleJump);
         private float _stepDt;
         public int Facing { get; private set; } = 1;
         public bool IsGrounded { get; private set; }
@@ -48,14 +56,24 @@ namespace TeachersCat.Gameplay
         {
             if (sequence <= _lastSeenJump) return;
             _lastSeenJump = sequence;
+            if (_jumpHeld) return;
+            _jumpHeld = true;
+            // B 资格必须在新按下发生时就成立，不能把起跳前同批输入带到 A 段变成 B。
+            _pendingBEligible = CanDoubleJump;
+            if (!IsGrounded && !(_coyoteAvailable && _coyoteRemaining > 0) &&
+                !_pendingBEligible && !_config.BufferUnavailableAirJump) return;
             _pendingJump = sequence;
             _pendingJumpDirection = (int)_move;
             _bufferRemaining = _config.JumpBufferTime;
             _hasBufferedJump = true;
         }
-        public void ClearInput(float move = 0)
+        public void ReleaseJump() => _jumpHeld = false;
+
+        public void ClearInput(float move = 0, bool jumpHeld = false)
         {
             AcceptMove(move);
+            _jumpHeld = jumpHeld;
+            _pendingBEligible = false;
             _hasBufferedJump = false;
             _bufferRemaining = 0;
         }
@@ -63,6 +81,7 @@ namespace TeachersCat.Gameplay
         {
             ClearInput();
             IsGrounded = grounded; VerticalSpeed = 0; _jumping = false;
+            JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
             _lockedDirection = 0; _coyoteAvailable = grounded;
             _coyoteRemaining = grounded ? _config.CoyoteTime : 0;
             JumpStartedThisStep = LandedThisStep = false;
@@ -73,13 +92,18 @@ namespace TeachersCat.Gameplay
             _stepDt = dt;
             JumpStartedThisStep = LandedThisStep = false;
             bool canJump = IsGrounded || (_coyoteAvailable && _coyoteRemaining > 0);
-            if (_hasBufferedJump && _bufferRemaining >= 0 && canJump && _abilities.Contains(SkillIds.Jump))
+            bool startB = _pendingBEligible && CanDoubleJump;
+            if (_hasBufferedJump && _bufferRemaining >= 0 && (canJump || startB) && _abilities.Contains(SkillIds.Jump))
             {
                 _hasBufferedJump = false;
                 LastConsumedJumpSequence = _pendingJump;
                 _coyoteAvailable = false; _coyoteRemaining = 0;
                 _jumping = true; IsGrounded = false;
-                _lockedDirection = _pendingJumpDirection;
+                if (!startB || _pendingJumpDirection != 0) _lockedDirection = _pendingJumpDirection;
+                JumpPhase = startB ? JumpPhase.B : JumpPhase.A;
+                _bAvailable = !startB && _abilities.Contains(SkillIds.DoubleJump);
+                _pendingBEligible = false;
+                JumpElapsed = 0;
                 if (_lockedDirection != 0) Facing = _lockedDirection;
                 VerticalSpeed = _config.JumpSpeed;
                 ActionInstanceId++;
@@ -100,12 +124,15 @@ namespace TeachersCat.Gameplay
         public void CompleteStep(in MotorResult result)
         {
             bool wasGrounded = IsGrounded;
+            if (_jumping) JumpElapsed += _stepDt;
             if (result.CeilingHit && VerticalSpeed > 0) VerticalSpeed = 0;
             bool grounded = result.Grounded && VerticalSpeed <= 0;
             if (grounded)
             {
                 LandedThisStep = !wasGrounded;
                 _jumping = false; VerticalSpeed = 0;
+                JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
+                _pendingBEligible = false;
                 _coyoteAvailable = true;
                 _coyoteRemaining = _config.CoyoteTime;
             }

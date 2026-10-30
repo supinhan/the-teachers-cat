@@ -29,8 +29,12 @@ namespace TeachersCat.Gameplay
             _spriteRenderer.transform.localPosition = new Vector3(0, size.y / 2, 0);
         }
 
-        /// <summary>只读快照驱动显示，不修改物理位置或跳跃规则。</summary>
-        public void Render(in PlayerRenderSnapshot snapshot) => SetFacing(snapshot.Facing);
+        /// <summary>快照只驱动 UV 朝向；B 跳旋转由美术动画负责，代码不写入或复位节点旋转。</summary>
+        public void Render(in PlayerRenderSnapshot snapshot)
+        {
+            if (!isActiveAndEnabled) return;
+            SetFacing(snapshot.Facing);
+        }
 
         private void OnDestroy()
         {

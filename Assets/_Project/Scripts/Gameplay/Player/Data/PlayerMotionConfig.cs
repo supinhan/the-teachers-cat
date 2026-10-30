@@ -13,8 +13,10 @@ namespace TeachersCat.Gameplay
             float maxPathStep = .1f, float groundProbeDistance = .08f,
             float doubleTapWindow = .25f, float dashSpeed = 10f, float dashDuration = .2f,
             float ballSpeed = 4.5f, float idleStretchDelay = 5f,
-            float maxPathChordError = .01f, float wallNormalThreshold = .5f)
+            float maxPathChordError = .01f, float wallNormalThreshold = .5f,
+            bool bufferUnavailableAirJump = true)
         {
+            BufferUnavailableAirJump = bufferUnavailableAirJump;
             WalkSpeed = Check(walkSpeed, nameof(walkSpeed), true);
             JumpHeight = Check(jumpHeight, nameof(jumpHeight));
             ApexTime = Check(apexTime, nameof(apexTime));
@@ -36,6 +38,8 @@ namespace TeachersCat.Gameplay
             HorizontalJumpSpeed = Check(HorizontalRange / (2f * ApexTime), nameof(HorizontalJumpSpeed), true);
         }
 
+        /// <summary>工作策略：空中不能触发 B 的新按下，是否保留为落地 A 缓冲。</summary>
+        public bool BufferUnavailableAirJump { get; }
         public float WalkSpeed { get; }
         public float JumpHeight { get; }
         public float ApexTime { get; }

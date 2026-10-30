@@ -12,22 +12,52 @@ namespace TeachersCat.Tests
     {
         private Keyboard _keyboard;
         private InputReader _reader;
+        private InputSettings.UpdateMode _previousUpdateMode;
+        private object _inputManager;
+        private PropertyInfo _runPlayerUpdates;
+        private bool _previousRunPlayerUpdates;
 
         [SetUp]
         public void SetUp()
         {
+            // 编辑模式的默认更新是 Editor，只更新编辑器状态而不派发玩法动作。
+            // 临时允许 Dynamic 并显式推进该更新，测试后恢复项目原设置。
+            _previousUpdateMode = InputSystem.settings.updateMode;
+            InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsInDynamicUpdate;
+            _inputManager = typeof(InputSystem).GetField("s_Manager", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            _runPlayerUpdates = _inputManager.GetType().GetProperty("runPlayerUpdatesInEditMode");
+            Assert.That(_runPlayerUpdates, Is.Not.Null, "[InputReaderTests] 未找到编辑模式玩法更新测试开关。");
+            _previousRunPlayerUpdates = (bool)_runPlayerUpdates.GetValue(_inputManager);
+            _runPlayerUpdates.SetValue(_inputManager, true);
             _keyboard = InputSystem.AddDevice<Keyboard>();
             _reader = new InputReader();
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
-            InputSystem.Update();
+            UpdateDynamic();
             Drain();
         }
 
         [TearDown]
         public void TearDown()
         {
-            _reader?.Dispose();
-            if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
+            try
+            {
+                _reader?.Dispose();
+                if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
+            }
+            finally
+            {
+                InputSystem.settings.updateMode = _previousUpdateMode;
+                if (_runPlayerUpdates != null) _runPlayerUpdates.SetValue(_inputManager, _previousRunPlayerUpdates);
+            }
+        }
+
+        private static void UpdateDynamic()
+        {
+            // 指定更新类型的重载是输入包内部 API；测试反射调用以避免默认 Editor 更新吞掉玩法动作。
+            var update = typeof(InputSystem).GetMethod("Update", BindingFlags.Static | BindingFlags.NonPublic,
+                null, new[] { typeof(InputUpdateType) }, null);
+            Assert.That(update, Is.Not.Null, "[InputReaderTests] 未找到指定更新类型的输入系统更新入口。");
+            update.Invoke(null, new object[] { InputUpdateType.Dynamic });
         }
 
         private List<GameplayInputCommand> Drain()
@@ -41,7 +71,7 @@ namespace TeachersCat.Tests
         public void KeyboardDirectionAndJumpCanBeConsumedAtCurrentTime()
         {
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.D, Key.Space));
-            InputSystem.Update();
+            UpdateDynamic();
             Assert.That(_reader.Move, Is.EqualTo(1), "[InputReaderTests] D 键必须进入逻辑方向状态。");
             Assert.That(_reader.JumpHeld, Is.True, "[InputReaderTests] 空格键必须进入按住状态。");
             var commands = Drain();
@@ -75,15 +105,15 @@ namespace TeachersCat.Tests
         public void AxisOppositesCancelAndReleaseRestoresRemainingDirection()
         {
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.A));
-            InputSystem.Update();
+            UpdateDynamic();
             Assert.That(_reader.Move, Is.EqualTo(-1));
             Drain();
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.A, Key.D));
-            InputSystem.Update();
+            UpdateDynamic();
             Assert.That(_reader.Move, Is.Zero, "[InputReaderTests] 同时按下相反方向应抵消。");
             Drain();
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.D));
-            InputSystem.Update();
+            UpdateDynamic();
             Assert.That(_reader.Move, Is.EqualTo(1));
             Assert.That(Drain().Exists(c => c.Kind == GameplayInputCommandKind.MoveChanged && c.Move == 1), Is.True);
         }
@@ -96,17 +126,17 @@ namespace TeachersCat.Tests
             Assert.That(focus, Is.Not.Null);
             focus.Invoke(_reader, new object[] { false });
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.D, Key.Space));
-            InputSystem.Update();
+            UpdateDynamic();
             Assert.That(Drain().Exists(c => c.Kind == GameplayInputCommandKind.JumpPressed), Is.False);
             focus.Invoke(_reader, new object[] { true });
-            InputSystem.Update();
+            UpdateDynamic();
             Assert.That(Drain().Exists(c => c.Kind == GameplayInputCommandKind.JumpPressed), Is.False,
                 "[InputReaderTests] 恢复焦点时不得将按住的跳跃合成为新按下。");
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
-            InputSystem.Update();
+            UpdateDynamic();
             Drain();
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.A, Key.Space));
-            InputSystem.Update();
+            UpdateDynamic();
             var commands = Drain();
             Assert.That(commands.Exists(c => c.Kind == GameplayInputCommandKind.MoveChanged && c.Move == -1), Is.True);
             Assert.That(commands.Exists(c => c.Kind == GameplayInputCommandKind.JumpPressed), Is.True);
@@ -116,15 +146,15 @@ namespace TeachersCat.Tests
         public void ClearWhileHeldDoesNotInventJumpAndFreshPressStillArrives()
         {
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.Space));
-            InputSystem.Update();
+            UpdateDynamic();
             Drain();
             _reader.ClearGameplayState();
             Assert.That(Drain().Exists(c => c.Kind == GameplayInputCommandKind.JumpPressed), Is.False);
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
-            InputSystem.Update();
+            UpdateDynamic();
             Drain();
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.Space));
-            InputSystem.Update();
+            UpdateDynamic();
             Assert.That(Drain().Exists(c => c.Kind == GameplayInputCommandKind.JumpPressed), Is.True);
         }
     }

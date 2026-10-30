@@ -20,6 +20,7 @@ MonoBehaviour:
   _jumpBufferTime: 0.12
   _maxPathStep: 0.1
   _groundProbeDistance: 0.08
+  _bufferUnavailableAirJump: 1
   _doubleTapWindow: 0.25
   _dashSpeed: 10
   _dashDuration: 0.2

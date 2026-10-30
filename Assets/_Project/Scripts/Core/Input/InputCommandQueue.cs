@@ -115,7 +115,7 @@ namespace TeachersCat.Core
             timestamp = Math.Max(timestamp, _lastTimestamp);
             _lastTimestamp = timestamp;
             _commands[(_head + _count) % Capacity] =
-                new GameplayInputCommand(++_sequence, timestamp, kind, Move);
+                new GameplayInputCommand(++_sequence, timestamp, kind, Move, JumpHeld, CrouchHeld);
             ++_count;
         }
     }

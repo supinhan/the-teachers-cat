@@ -14,6 +14,7 @@ namespace TeachersCat.Gameplay
         [SerializeField, Min(0f), Tooltip("落地前跳跃输入的保留时间，单位为秒。")] private float _jumpBufferTime = .12f;
         [SerializeField, Min(.001f), Tooltip("路径碰撞细分的最大步长，单位为米。")] private float _maxPathStep = .1f;
         [SerializeField, Min(0f), Tooltip("初始化和重置时的接地探测距离，单位为米。")] private float _groundProbeDistance = .08f;
+        [SerializeField, Tooltip("工作策略：空中无二段跳资格时，新的跳跃按下可在缓冲期限内等待落地后触发 A。")] private bool _bufferUnavailableAirJump = true;
         [Header("高级动作调参：工作数值，不代表正式解锁安排")]
         [SerializeField, Min(.001f), Tooltip("同向双击的最大输入间隔，单位为秒。")] private float _doubleTapWindow = .25f;
         [SerializeField, Min(.001f), Tooltip("冲刺速度，单位为米每秒。")] private float _dashSpeed = 10f;
@@ -29,6 +30,7 @@ namespace TeachersCat.Gameplay
             maxPathStep: _maxPathStep, groundProbeDistance: _groundProbeDistance,
             doubleTapWindow: _doubleTapWindow, dashSpeed: _dashSpeed, dashDuration: _dashDuration,
             ballSpeed: _ballSpeed, idleStretchDelay: _idleStretchDelay,
-            maxPathChordError: _maxPathChordError, wallNormalThreshold: _wallNormalThreshold);
+            maxPathChordError: _maxPathChordError, wallNormalThreshold: _wallNormalThreshold,
+            bufferUnavailableAirJump: _bufferUnavailableAirJump);
     }
 }

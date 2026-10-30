@@ -98,7 +98,7 @@ namespace TeachersCat.Tests
             r.CompleteStep(new MotorResult(0, 0, false, true));
             r.BeginStep(.02f); r.CompleteStep(new MotorResult(0, 0, true));
             long action = r.ActionInstanceId;
-            r.PressJump(2);
+            r.ReleaseJump(); r.PressJump(2);
             r.ApplyGroundedConfig(new PlayerMotionConfig(walkSpeed: 8), ChapterAbilitySet.Initial);
             Assert.That(r.Facing, Is.EqualTo(-1));
             Assert.That(r.ActionInstanceId, Is.EqualTo(action));
@@ -110,7 +110,7 @@ namespace TeachersCat.Tests
             r.PressJump(2); r.BeginStep(.02f);
             Assert.That(r.JumpStartedThisStep, Is.False);
             r.CompleteStep(new MotorResult(0, 0, true));
-            r.PressJump(3); r.BeginStep(.02f);
+            r.ReleaseJump(); r.PressJump(3); r.BeginStep(.02f);
             Assert.That(r.ActionInstanceId, Is.EqualTo(action + 1));
         }
         [Test] public void AirborneConfigChangeIsRejectedWithoutChangingTrajectory()

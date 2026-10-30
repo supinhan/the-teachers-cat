@@ -123,7 +123,7 @@ namespace TeachersCat.Gameplay
                 _motor = motor;
                 _abilities = abilities;
                 _input.ClearGameplayState();
-                _rules.ClearInput(_input.Move);
+                _rules.ClearInput(_input.Move, _input.JumpHeld);
                 Debug.Log("[PlayerController] 已重新应用运动配置和当前章节权限；已清空跳跃缓冲，角色位置保持不变。", this);
                 return true;
             }
@@ -151,7 +151,8 @@ namespace TeachersCat.Gameplay
                 {
                     case GameplayInputCommandKind.MoveChanged: _rules.AcceptMove(command.Move); break;
                     case GameplayInputCommandKind.JumpPressed: _rules.PressJump(command.Sequence); break;
-                    case GameplayInputCommandKind.Reset: _rules.ClearInput(_input.Move); break;
+                    case GameplayInputCommandKind.JumpReleased: _rules.ReleaseJump(); break;
+                    case GameplayInputCommandKind.Reset: _rules.ClearInput(command.Move, command.JumpHeld); break;
                 }
             }
             var request = _rules.BeginStep(Time.fixedDeltaTime);
