@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using TeachersCat.Core;
 using UnityEngine;
 
 namespace TeachersCat.Gameplay
 {
     /// <summary>通过三维 CharacterController 执行单路径子步运动，不执行自动路径切换。</summary>
-    public sealed class CharacterControllerMotor : IPlayerMotor
+    public sealed class CharacterControllerMotor : IPlayerMotor, IDisposable
     {
         private readonly CharacterController _controller;
         private readonly PathFollower _follower;
@@ -16,6 +17,87 @@ namespace TeachersCat.Gameplay
         private bool _sideHit;
         private readonly RaycastHit[] _wallHits = new RaycastHit[128];
         private bool _warnedWallProbeOverflow;
+        private readonly Dictionary<Collider, bool> _oneWayPairs = new Dictionary<Collider, bool>(16);
+        private bool _disposed;
+        public GroundSurfaceMotion GroundSurface { get; private set; } = GroundSurfaceMotion.Normal;
+
+        private float _lastDeltaY;
+
+        private float FootY()
+        {
+            var t = _controller.transform;
+            float radius = _controller.radius * Mathf.Max(Mathf.Abs(t.lossyScale.x), Mathf.Abs(t.lossyScale.z));
+            float half = Mathf.Max(_controller.height * Mathf.Abs(t.lossyScale.y) * .5f, radius);
+            return t.TransformPoint(_controller.center).y - half;
+        }
+
+        private float TopTolerance => Mathf.Min(.05f, Mathf.Max(.002f,
+            _controller.skinWidth * Mathf.Max(Mathf.Abs(_controller.transform.lossyScale.x),
+                Mathf.Abs(_controller.transform.lossyScale.z)) + .002f));
+
+        private bool CanStandOn(float top, float foot, float deltaY)
+        {
+            return deltaY <= .000001f && foot >= top - TopTolerance;
+        }
+
+        // 显式注册列表不受查询饱和与高速扫掠漏检影响；已忽略且仍重叠的胶囊不会因
+        // 候选消失而意外恢复碰撞。判定使用每子步 Move 前的物理脚底（上一位置），
+        // 而非目标脚底；从下方跨过顶面这一整步仍忽略，之后下降才允许恢复。
+        // 首次登记碰撞对后，稳定步不分配；只在标记禁用或 owner 清理时移除。
+        private void PrepareOneWay(float deltaY)
+        {
+            float foot = FootY();
+            for (int i = 0; i < OneWayPlatform.Count; i++)
+            {
+                var platform = OneWayPlatform.At(i);
+                var box = platform.Collider;
+                if (!box || box.transform.IsChildOf(_controller.transform)) continue;
+                if (!platform.TryGetTop(out float top))
+                {
+                    RestorePair(platform);
+                    continue;
+                }
+                if (!_oneWayPairs.TryGetValue(box, out bool original))
+                {
+                    original = Physics.GetIgnoreCollision(_controller, box);
+                    if (_oneWayPairs.Count == 0) OneWayPlatform.Unavailable += RestorePair;
+                    _oneWayPairs.Add(box, original);
+                }
+                // 原本已忽略的碰撞对归原owner所有，绝不切换其状态。
+                if (original) continue;
+                bool ignore = !CanStandOn(top, foot, deltaY);
+                if (Physics.GetIgnoreCollision(_controller, box) != ignore)
+                    Physics.IgnoreCollision(_controller, box, ignore);
+            }
+            _lastDeltaY = deltaY;
+        }
+
+        private void RestorePair(OneWayPlatform platform)
+        {
+            var box = platform.Collider;
+            if (!box || !_oneWayPairs.TryGetValue(box, out bool original)) return;
+            if (_controller && !original) Physics.IgnoreCollision(_controller, box, false);
+            _oneWayPairs.Remove(box);
+            if (_oneWayPairs.Count == 0) OneWayPlatform.Unavailable -= RestorePair;
+        }
+
+        /// <summary>Owner禁用时调用，仅恢复本motor管理的碰撞对，之后可继续使用。</summary>
+        public void RestoreCollisions()
+        {
+            foreach (var pair in _oneWayPairs)
+                if (_controller && pair.Key && !pair.Value)
+                    Physics.IgnoreCollision(_controller, pair.Key, false);
+            _oneWayPairs.Clear();
+            OneWayPlatform.Unavailable -= RestorePair;
+            _lastDeltaY = 0;
+            GroundSurface = GroundSurfaceMotion.Normal;
+        }
+
+        public void Dispose()
+        {
+            RestoreCollisions();
+            _disposed = true;
+        }
 
         public CharacterControllerMotor(CharacterController controller, PathFollower follower, PlayerMotionConfig config)
         {
@@ -112,25 +194,49 @@ namespace TeachersCat.Gameplay
 
         public bool ProbeGround()
         {
-            // 探测仅用于补充 Move 的碰撞标志；调用方不得将上升中的角色吸附到地面。
+            if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
+            GroundSurface = GroundSurfaceMotion.Normal;
+            // 上升时不把邻近的平台当作地面，查询也必须尊重层和单独碰撞对。
+            if (_lastDeltaY > .000001f) return false;
             var t = _controller.transform;
             float scale = Mathf.Max(Mathf.Abs(t.lossyScale.x), Mathf.Abs(t.lossyScale.z));
-            float radius = _controller.radius * scale * .9f;
+            float fullRadius = _controller.radius * scale;
+            float radius = fullRadius * .9f;
             Vector3 center = t.TransformPoint(_controller.center);
-            float half = Mathf.Max(_controller.height * Mathf.Abs(t.lossyScale.y) * .5f, radius);
-            Vector3 lower = center - Vector3.up * (half - radius);
+            float half = Mathf.Max(_controller.height * Mathf.Abs(t.lossyScale.y) * .5f, fullRadius);
+            Vector3 lower = center - Vector3.up * (half - fullRadius);
             int count = Physics.SphereCastNonAlloc(lower + Vector3.up * .02f, radius,
-                Vector3.down, _groundHits, _config.GroundProbeDistance + .02f, ~0, QueryTriggerInteraction.Ignore);
+                Vector3.down, _groundHits, _config.GroundProbeDistance + .02f + fullRadius - radius,
+                ~0, QueryTriggerInteraction.Ignore);
+            // 饱和意味着集合被截断，拒绝从随机子集产生错误接地或表面分类。
+            if (count >= _groundHits.Length) return false;
             float minY = Mathf.Cos(_controller.slopeLimit * Mathf.Deg2Rad);
+            float bestDistance = float.PositiveInfinity;
+            int bestId = int.MaxValue;
+            Collider ground = null;
             for (int i = 0; i < count; i++)
-                if (_groundHits[i].collider != _controller &&
-                    !_groundHits[i].collider.transform.IsChildOf(t) && _groundHits[i].normal.y >= minY)
-                    return true;
-            return false;
+            {
+                var hit = _groundHits[i];
+                if (!IsBlockingCollider(hit.collider) || hit.normal.y < minY) continue;
+                var platform = hit.collider.GetComponent<OneWayPlatform>();
+                if (platform && platform.TryGetTop(out float top) &&
+                    !CanStandOn(top, FootY(), _lastDeltaY)) continue;
+                int id = hit.collider.GetInstanceID();
+                if (hit.distance > bestDistance || (hit.distance == bestDistance && id >= bestId)) continue;
+                bestDistance = hit.distance;
+                bestId = id;
+                ground = hit.collider;
+            }
+            if (!ground) return false;
+            var surface = ground.GetComponentInParent<WorldSurface>();
+            GroundSurface = surface ? surface.Motion : GroundSurfaceMotion.Normal;
+            return true;
         }
 
         public MotorResult Move(in PathMotionRequest request, float deltaTime)
         {
+            if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
+            GroundSurface = GroundSurfaceMotion.Normal;
             if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime <= 0 ||
                 float.IsNaN(request.DeltaS) || float.IsInfinity(request.DeltaS) ||
                 float.IsNaN(request.DeltaY) || float.IsInfinity(request.DeltaY))
@@ -177,6 +283,7 @@ namespace TeachersCat.Gameplay
                 Vector3 flat = new Vector3(delta.x, 0, delta.z);
                 flat = Vector3.ClampMagnitude(flat, maxHorizontal);
                 delta.x = flat.x; delta.z = flat.z;
+                PrepareOneWay(delta.y);
                 CollisionFlags flags = _controller.Move(delta);
                 _sideHit |= (flags & CollisionFlags.Sides) != 0;
                 ceiling |= (flags & CollisionFlags.Above) != 0;
@@ -186,12 +293,14 @@ namespace TeachersCat.Gameplay
             }
             // 下落仅以 Move 的实际接触判定落地，不因邻近探测发现下方地面就落地。
             // 否则探测距离会缩短每次跳跃并造成悬浮。
+            // 仅在 Move 已确认接地后采样表面，探针本身不能把提前发现的地面变成落地。
+            if (ground) ProbeGround();
             bool wallContact = ProbeWall(out Vector3 wallNormal, out int wallAwayDirection);
             if (wallContact && !_hadWall) _wallEpoch++;
             _hadWall = wallContact;
             return new MotorResult(_follower.S - startS, transform.position.y - startY,
                 ground, ceiling, _sideHit, wallNormal.x, wallNormal.z, _wallEpoch,
-                wallContact, wallAwayDirection);
+                wallContact, wallAwayDirection, GroundSurface);
         }
     }
 }

@@ -139,7 +139,9 @@ namespace TeachersCat.Gameplay
                 // 所有配置先校验，再替换规则和运动适配器；不传送角色，也不重新派发生命周期事件。
                 var motor = new CharacterControllerMotor(_controller, _follower, config);
                 _rules.ApplyGroundedConfig(config, abilities);
+                _motor?.Dispose();
                 _motor = motor;
+                _motor.ProbeGround();
                 _doubleTap = new DirectionDoubleTap(config.DoubleTapWindow);
                 _abilities = abilities;
                 _input.ClearGameplayState();
@@ -239,6 +241,7 @@ namespace TeachersCat.Gameplay
                         break;
                 }
             }
+            _rules.SetGroundSurface(_motor.GroundSurface);
             bool wasGrounded = _rules.IsGrounded;
             var request = _rules.BeginStep(Time.fixedDeltaTime);
             if (_rules.HasSplitMotion)
@@ -250,7 +253,7 @@ namespace TeachersCat.Gameplay
                     first.ActualDeltaY + second.ActualDeltaY, second.Grounded,
                     first.CeilingHit || second.CeilingHit, first.SideHit || second.SideHit,
                     second.WallNormalX, second.WallNormalZ, second.WallContactEpoch,
-                    second.WallContact, second.WallAwayDirection);
+                    second.WallContact, second.WallAwayDirection, second.GroundSurface);
                 _rules.CompleteStep(result, first.ActualDeltaS);
             }
             else
@@ -258,6 +261,7 @@ namespace TeachersCat.Gameplay
                 var result = _motor.Move(request, Time.fixedDeltaTime);
                 _rules.CompleteStep(result);
             }
+            _rules.SetGroundSurface(_motor.GroundSurface);
             // 起跳（含缓冲/墙A/B）、走落与落地均建立新的手势边界，保留按住但不合成首击。
             if (_rules.JumpStartedThisStep || wasGrounded != _rules.IsGrounded)
                 _doubleTap.Reset(_input.Move);
@@ -321,8 +325,10 @@ namespace TeachersCat.Gameplay
         {
             if (!_ready) return;
             SuspendInput();
+            _motor?.RestoreCollisions();
             _rules.Reset(false);
         }
+        private void OnDestroy() => _motor?.Dispose();
         private void OnEnable()
         {
             if (_ready) { _rules.Reset(_motor.ProbeGround()); ResumeInput(); }

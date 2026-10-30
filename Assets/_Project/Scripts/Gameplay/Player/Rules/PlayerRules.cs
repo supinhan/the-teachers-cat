@@ -8,6 +8,11 @@ namespace TeachersCat.Gameplay
         private PlayerMotionConfig _config;
         private ChapterAbilitySet _abilities;
         private float _move;
+        private GroundSurfaceMotion _groundSurface;
+        public float GroundSpeed { get; private set; }
+        public SurfaceType SurfaceType => _groundSurface.Type;
+        /// <summary>由外层每步注入真实脚下表面；只影响接地行走，不修改空中固定弹道或短冲。</summary>
+        public void SetGroundSurface(GroundSurfaceMotion surface) => _groundSurface = surface;
         private int _lockedDirection;
         private float _coyoteRemaining;
         private float _bufferRemaining;
@@ -157,6 +162,7 @@ namespace TeachersCat.Gameplay
         public void Reset(bool grounded)
         {
             ClearInput();
+            GroundSpeed = 0; _groundSurface = GroundSurfaceMotion.Normal;
             IdleStretchStartedThisStep = false; IdleStretchActionId = 0;
             IsGrounded = grounded; VerticalSpeed = 0; _jumping = false;
             JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
@@ -180,6 +186,10 @@ namespace TeachersCat.Gameplay
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt), "[PlayerRules] 时间步长必须为大于零的有限数值。");
             _stepDt = dt;
             IdleStretchStartedThisStep = false;
+            // 即时减速表面在本步起点已经停止，保持旧 Normal 松键即开始 idle 计时。
+            // 有限减速（冰面）仍须保留非零速度，不能把刹停步整段算作静止。
+            if (IsGrounded && !DashActive && !DashFall && _move == 0 && _groundSurface.Deceleration == 0)
+                GroundSpeed = 0;
             _idleSafeAtStepStart = IsIdleSafe();
             if (!_idleSafeAtStepStart) InterruptIdleStretch();
             DashStartedThisStep = DashEndedThisStep = false; DashBlocked = false;
@@ -196,7 +206,7 @@ namespace TeachersCat.Gameplay
                 _hasBufferedJump = false;
                 LastConsumedJumpSequence = _pendingJump;
                 _coyoteAvailable = false; _coyoteRemaining = 0;
-                _jumping = true; IsGrounded = false;
+                _jumping = true; IsGrounded = false; GroundSpeed = 0;
                 if (startWall) _lockedDirection = _wallAwayDirection;
                 else if (!startB || _pendingJumpDirection != 0) _lockedDirection = _pendingJumpDirection;
                 WallJumpStartedThisStep = startWall;
@@ -231,7 +241,8 @@ namespace TeachersCat.Gameplay
             float horizontal;
             if (IsGrounded)
             {
-                horizontal = _move * _config.WalkSpeed;
+                // 与 MoveTowards 等价的纯数值速度推进；本步采用末速度积分位移（非解析摩擦轨迹）。
+                horizontal = AdvanceGroundSpeed(dt);
                 if (_move != 0) Facing = (int)_move;
                 VerticalSpeed = 0;
             }
@@ -240,8 +251,37 @@ namespace TeachersCat.Gameplay
             if (!IsGrounded) VerticalSpeed -= _config.Gravity * dt;
             return new PathMotionRequest(horizontal * dt, dy);
         }
+        private float AdvanceGroundSpeed(float dt)
+        {
+            float target = _move * _config.WalkSpeed * _groundSurface.SpeedMultiplier;
+            // 反向先用减速度刹停；同一步剩余时间再按加速度反向启动。
+            if (GroundSpeed * target < 0)
+            {
+                float brakingTime = _groundSurface.Deceleration == 0 ? 0 : Math.Abs(GroundSpeed) / _groundSurface.Deceleration;
+                if (brakingTime >= dt)
+                {
+                    GroundSpeed = MoveTowards(GroundSpeed, 0, _groundSurface.Deceleration, dt);
+                    return GroundSpeed;
+                }
+                GroundSpeed = 0;
+                dt -= brakingTime;
+            }
+            float rate = Math.Abs(target) > Math.Abs(GroundSpeed) ? _groundSurface.Acceleration : _groundSurface.Deceleration;
+            GroundSpeed = MoveTowards(GroundSpeed, target, rate, dt);
+            return GroundSpeed;
+        }
+
+        private static float MoveTowards(float current, float target, float rate, float dt)
+        {
+            float delta = target - current;
+            float maxDelta = rate * dt;
+            if (rate == 0 || Math.Abs(delta) <= maxDelta) return target;
+            return current + Math.Sign(delta) * maxDelta;
+        }
+
         private void StartDash(int direction)
         {
+            GroundSpeed = 0;
             DashActive = true; DashAirborne = !IsGrounded; DashFall = false;
             DashBlocked = false; DashElapsed = 0; _dashDirection = direction;
             Facing = direction; _lockedDirection = direction;
@@ -286,7 +326,7 @@ namespace TeachersCat.Gameplay
             if (rest > 0)
             {
                 // 空冲到期从 vy=0 重新落下；地冲保留真实重力且余时采用实时方向。
-                float horizontal = DashAirborne ? 0 : _move * _config.WalkSpeed;
+                float horizontal = DashAirborne ? 0 : IsGrounded ? AdvanceGroundSpeed(rest) : _move * _config.WalkSpeed;
                 float dy = VerticalSpeed * rest - .5f * _config.Gravity * rest * rest;
                 VerticalSpeed -= _config.Gravity * rest;
                 _stepOrdinaryDeltaS = horizontal * rest;
@@ -339,6 +379,7 @@ namespace TeachersCat.Gameplay
                 if (_coyoteRemaining <= 0) _coyoteAvailable = false;
             }
             IsGrounded = grounded;
+            if (!grounded) GroundSpeed = 0;
             ReduceWallContact(result);
             if (_hasBufferedJump)
             {
@@ -350,7 +391,7 @@ namespace TeachersCat.Gameplay
 
         private bool IsIdleSafe() => _abilities.Contains(SkillIds.IdleStretch) && IsGrounded &&
             !_jumping && !DashActive && !DashFall && !_jumpHeld && !_crouchHeld &&
-            _move == 0 && VerticalSpeed == 0 && !_hasBufferedJump && _pendingDash == 0;
+            _move == 0 && GroundSpeed == 0 && VerticalSpeed == 0 && !_hasBufferedJump && _pendingDash == 0;
 
         private void InterruptIdleStretch()
         {

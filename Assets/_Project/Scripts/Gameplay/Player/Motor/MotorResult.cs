@@ -11,14 +11,16 @@ namespace TeachersCat.Gameplay
         public readonly bool WallContact;
         /// <summary>墙法线在水平路径切线上的符号，不是世界 X 方向。</summary>
         public readonly int WallAwayDirection;
+        public readonly GroundSurfaceMotion GroundSurface;
         public MotorResult(float deltaS, float deltaY, bool grounded, bool ceilingHit = false,
             bool sideHit = false, float wallNormalX = 0, float wallNormalZ = 0, int wallContactEpoch = 0,
-            bool wallContact = false, int wallAwayDirection = 0)
+            bool wallContact = false, int wallAwayDirection = 0, GroundSurfaceMotion groundSurface = default)
         {
             ActualDeltaS = deltaS; ActualDeltaY = deltaY; Grounded = grounded;
             CeilingHit = ceilingHit; SideHit = sideHit; WallNormalX = wallNormalX;
             WallNormalZ = wallNormalZ; WallContactEpoch = wallContactEpoch;
             WallContact = wallContact; WallAwayDirection = wallAwayDirection;
+            GroundSurface = groundSurface;
         }
     }
 }
