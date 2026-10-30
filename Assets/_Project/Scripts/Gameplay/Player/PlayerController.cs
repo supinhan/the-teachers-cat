@@ -13,6 +13,10 @@ namespace TeachersCat.Gameplay
         [SerializeField] private ChapterDatabase _chapterDatabase;
         [SerializeField, Range(1, 7)] private int _chapterId = 1;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [SerializeField, HideInInspector] private PlayerDebugAbilities _debugAbilities = new PlayerDebugAbilities();
+#endif
+
         // 仅保留用于迁移已有场景；已移除的短跳和空中转向字段不再参与计算。
         [SerializeField, HideInInspector] private float _runSpeed = 4.5f;
         [SerializeField, HideInInspector] private float _jumpHeight = 2f;
@@ -25,6 +29,7 @@ namespace TeachersCat.Gameplay
         private InputReader _input;
         private CharacterControllerMotor _motor;
         private PlayerRules _rules;
+        private DirectionDoubleTap _doubleTap;
         private bool _ready;
         private bool _suspended;
         private ChapterAbilitySet _abilities = ChapterAbilitySet.Initial;
@@ -35,6 +40,8 @@ namespace TeachersCat.Gameplay
         public event Action Landed;
         public event Action WallRefreshed;
         public event Action<long> WallJumpStarted;
+        public event Action<long> DashStarted;
+        public event Action<long> DashEnded;
 
         private void Awake()
         {
@@ -60,7 +67,12 @@ namespace TeachersCat.Gameplay
                     coyoteTime: _coyoteTime, jumpBufferTime: _jumpBufferTime);
                 Debug.LogWarning("[PlayerController] 当前使用仅含初始能力的旧版兼容配置；正式集成前请指定 GameConfig 和 ChapterDatabase。", this);
             }
-            if (_chapterDatabase)
+            // 调试只覆盖技能，不开放演出章节输入。
+            if (_chapterDatabase && _chapterDatabase.TryGetChapter(_chapterId, out var inputChapter) && !inputChapter.PlayerInputEnabled)
+            {
+                enabled = false; return;
+            }
+            if (_chapterDatabase && !DebugOverrideActive)
             {
                 if (!_chapterDatabase.TryGetSkillsFor(_chapterId, out _abilities, out var errors))
                 {
@@ -72,8 +84,10 @@ namespace TeachersCat.Gameplay
                     enabled = false; return;
                 }
             }
+            if (DebugOverrideActive) _abilities = CreateDebugAbilities();
             _motor = new CharacterControllerMotor(_controller, _follower, config);
             _rules = new PlayerRules(config, _abilities);
+            _doubleTap = new DirectionDoubleTap(config.DoubleTapWindow);
             _rules.Reset(_motor.ProbeGround());
             _input.SetGameplayEnabled(true);
             _input.ClearGameplayState();
@@ -87,9 +101,9 @@ namespace TeachersCat.Gameplay
                 Debug.LogWarning("[PlayerController] 请在运行模式中等待角色初始化完成并启用后，再重新应用配置。", this);
                 return false;
             }
-            if (!_rules.IsGrounded || _rules.IsJumping)
+            if (!_rules.IsGrounded || _rules.IsJumping || _rules.DashActive)
             {
-                Debug.LogWarning("[PlayerController] 角色正在空中，请落地后再重新应用配置。", this);
+                Debug.LogWarning("[PlayerController] 请等待角色落地且短冲结束后再重新应用配置。", this);
                 return false;
             }
             if (!_gameConfig)
@@ -105,8 +119,8 @@ namespace TeachersCat.Gameplay
             try
             {
                 var config = _gameConfig.CreateMotionConfig();
-                var abilities = _abilities;
-                if (_chapterDatabase)
+                var abilities = DebugOverrideActive ? CreateDebugAbilities() : ChapterAbilitySet.Initial;
+                if (_chapterDatabase && !DebugOverrideActive)
                 {
                     if (!_chapterDatabase.TryGetSkillsFor(_chapterId, out abilities, out var errors))
                     {
@@ -123,6 +137,7 @@ namespace TeachersCat.Gameplay
                 var motor = new CharacterControllerMotor(_controller, _follower, config);
                 _rules.ApplyGroundedConfig(config, abilities);
                 _motor = motor;
+                _doubleTap = new DirectionDoubleTap(config.DoubleTapWindow);
                 _abilities = abilities;
                 _input.ClearGameplayState();
                 _rules.ClearInput(_input.Move, _input.JumpHeld);
@@ -134,6 +149,55 @@ namespace TeachersCat.Gameplay
                 Debug.LogError("[PlayerController] 配置校验失败，继续使用旧配置：" + exception.Message, this);
                 return false;
             }
+        }
+
+        private bool DebugOverrideActive
+        {
+            get
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                return _debugAbilities != null && _debugAbilities.OverrideChapter;
+#else
+                return false;
+#endif
+            }
+        }
+        private ChapterAbilitySet CreateDebugAbilities()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            return _debugAbilities.CreateAbilities();
+#else
+            return ChapterAbilitySet.Empty;
+#endif
+        }
+
+        /// <summary>开发调试权限立即应用；关闭覆盖则重读章节，不更改运动状态与动作预算。</summary>
+        public bool ApplyDebugAbilityOverride()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (!_ready) return false;
+            ChapterAbilitySet abilities;
+            if (DebugOverrideActive) abilities = CreateDebugAbilities();
+            else if (_chapterDatabase)
+            {
+                if (!_chapterDatabase.TryGetSkillsFor(_chapterId, out abilities, out var errors))
+                {
+                    SetAbilities(ChapterAbilitySet.Empty);
+                    _input.ClearGameplayState();
+                    _rules.ClearInput(_input.Move, _input.JumpHeld); _doubleTap.Reset(_input.Move);
+                    Debug.LogError("[PlayerController] 已关闭调试覆盖，但正式章节配置无效，安全撤销全部技能：" + string.Join("；", errors), this);
+                    return false;
+                }
+            }
+            else abilities = ChapterAbilitySet.Initial;
+            SetAbilities(abilities);
+            _input.ClearGameplayState();
+            _rules.ClearInput(_input.Move, _input.JumpHeld);
+            _doubleTap.Reset(_input.Move);
+            return true;
+#else
+            return false;
+#endif
         }
 
         /// <summary>章入口注入当前游玩章权限，历史存档不能参与动作鉴权。</summary>
@@ -151,20 +215,52 @@ namespace TeachersCat.Gameplay
             {
                 switch (command.Kind)
                 {
-                    case GameplayInputCommandKind.MoveChanged: _rules.AcceptMove(command.Move); break;
-                    case GameplayInputCommandKind.JumpPressed: _rules.PressJump(command.Sequence); break;
+                    case GameplayInputCommandKind.MoveChanged:
+                        _rules.AcceptMove(command.Move);
+                        int dashDirection = _doubleTap.Observe(command.Move, command.Timestamp, command.Sequence);
+                        if (dashDirection != 0) _rules.AcceptDash(dashDirection);
+                        break;
+                    case GameplayInputCommandKind.JumpPressed:
+                        // 跳跃边沿打断旧方向手势；同批后续方向不能接地面首击变成空冲。
+                        _doubleTap.Reset(command.Move);
+                        _rules.PressJump(command.Sequence);
+                        break;
                     case GameplayInputCommandKind.JumpReleased: _rules.ReleaseJump(); break;
-                    case GameplayInputCommandKind.Reset: _rules.ClearInput(command.Move, command.JumpHeld); break;
+                    case GameplayInputCommandKind.Reset:
+                        _rules.ClearInput(command.Move, command.JumpHeld);
+                        _doubleTap.Reset(command.Move);
+                        break;
                 }
             }
+            bool wasGrounded = _rules.IsGrounded;
             var request = _rules.BeginStep(Time.fixedDeltaTime);
-            var result = _motor.Move(request, Time.fixedDeltaTime);
-            _rules.CompleteStep(result);
+            if (_rules.HasSplitMotion)
+            {
+                // 到期前后的位移分别碰撞，不能把冲刺与反向普通移动相抵后漏过墙面。
+                var first = _motor.Move(_rules.FirstMotion, _rules.FirstMotionDuration);
+                var second = _motor.Move(_rules.SecondMotion, _rules.SecondMotionDuration);
+                var result = new MotorResult(first.ActualDeltaS + second.ActualDeltaS,
+                    first.ActualDeltaY + second.ActualDeltaY, second.Grounded,
+                    first.CeilingHit || second.CeilingHit, first.SideHit || second.SideHit,
+                    second.WallNormalX, second.WallNormalZ, second.WallContactEpoch,
+                    second.WallContact, second.WallAwayDirection);
+                _rules.CompleteStep(result, first.ActualDeltaS);
+            }
+            else
+            {
+                var result = _motor.Move(request, Time.fixedDeltaTime);
+                _rules.CompleteStep(result);
+            }
+            // 起跳（含缓冲/墙A/B）、走落与落地均建立新的手势边界，保留按住但不合成首击。
+            if (_rules.JumpStartedThisStep || wasGrounded != _rules.IsGrounded)
+                _doubleTap.Reset(_input.Move);
             // 立即按顺序派发，避免多个固定步覆盖一次性事件。
             if (_rules.JumpStartedThisStep) JumpStarted?.Invoke(_rules.ActionInstanceId);
             if (_rules.WallJumpStartedThisStep) WallJumpStarted?.Invoke(_rules.ActionInstanceId);
             if (_rules.WallRefreshedThisStep) WallRefreshed?.Invoke();
             if (_rules.LandedThisStep) Landed?.Invoke();
+            if (_rules.DashStartedThisStep) DashStarted?.Invoke(_rules.DashActionInstanceId);
+            if (_rules.DashEndedThisStep) DashEnded?.Invoke(_rules.DashActionInstanceId);
         }
         private void LateUpdate()
         {
@@ -190,11 +286,13 @@ namespace TeachersCat.Gameplay
             _suspended = true;
             _input?.SetGameplayEnabled(false);
             _rules?.ClearInput();
+            _doubleTap?.Reset();
         }
         private void ResumeInput()
         {
             _input?.SetGameplayEnabled(true);
             _rules?.ClearInput(_input.Move, _input.JumpHeld);
+            _doubleTap?.Reset(_input.Move);
             _suspended = false;
         }
         private void OnApplicationFocus(bool focus)

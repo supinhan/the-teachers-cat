@@ -971,7 +971,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerVisual
   _spriteRenderer: {fileID: 1156006950}
-  _spinRoot: {fileID: 0}
   _ppu: 32
   _artFacesLeft: 1
 --- !u!23 &1156006950
@@ -1119,7 +1118,17 @@ MonoBehaviour:
   _visual: {fileID: 1156006949}
   _gameConfig: {fileID: 11400000, guid: bc6f6c8efd0ab0a4b94c6393ffdca03e, type: 2}
   _chapterDatabase: {fileID: 11400000, guid: a2bd5125f22719e49a400b9eee748a24, type: 2}
-  _chapterId: 4
+  _chapterId: 7
+  _debugAbilities:
+    OverrideChapter: 0
+    Jump: 1
+    DoubleJump: 0
+    WallReset: 0
+    Dash: 0
+    AirDash: 0
+    Roll: 0
+    Crouch: 0
+    IdleStretch: 0
   _runSpeed: 4.5
   _jumpHeight: 2
   _gravity: 30

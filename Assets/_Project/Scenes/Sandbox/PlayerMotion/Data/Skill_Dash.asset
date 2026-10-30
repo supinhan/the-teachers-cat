@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Skill_Dash
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: Dash
-  _enabled: 0
-  _unlockChapter: 0
+  _unlockChapter: 4
   _dependencies: []
   _nameKey: skill.dash.name
   _descriptionKey: skill.dash.description

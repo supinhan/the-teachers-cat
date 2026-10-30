@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: Skill_DoubleJump
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: DoubleJump
-  _enabled: 1
   _unlockChapter: 2
   _dependencies:
   - Jump

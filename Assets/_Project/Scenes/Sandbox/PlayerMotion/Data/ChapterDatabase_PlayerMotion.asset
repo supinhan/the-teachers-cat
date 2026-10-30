@@ -13,9 +13,20 @@ MonoBehaviour:
   m_Name: ChapterDatabase_PlayerMotion
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.ChapterDatabase
   _chapters:
-  - {fileID: 11400000, guid: 8e832b4f3f2141e4ab5ddc7d2a12b73d, type: 2}
-  - {fileID: 11400000, guid: d586aa883da8e6b4b9605c4e4662cb05, type: 2}
-  - {fileID: 11400000, guid: 3bf4f31099741be4d915b708de66ad91, type: 2}
+  - _chapterId: 1
+    _playerInputEnabled: 1
+  - _chapterId: 2
+    _playerInputEnabled: 1
+  - _chapterId: 3
+    _playerInputEnabled: 1
+  - _chapterId: 4
+    _playerInputEnabled: 1
+  - _chapterId: 5
+    _playerInputEnabled: 1
+  - _chapterId: 6
+    _playerInputEnabled: 1
+  - _chapterId: 7
+    _playerInputEnabled: 1
   _skills:
   - {fileID: 11400000, guid: 7088ece47953664428e5fc0376cceeea, type: 2}
   - {fileID: 11400000, guid: 6af97493b1ffbc94faf13f98a0a68a36, type: 2}

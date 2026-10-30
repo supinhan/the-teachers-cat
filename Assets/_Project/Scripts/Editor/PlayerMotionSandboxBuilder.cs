@@ -54,7 +54,7 @@ namespace TeachersCat.Editor
             BuildScene(true, config, floor, obstacle, cat, CurveScene);
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(StraightScene);
-            Debug.Log("[PlayerMotionSandboxBuilder] 已生成两个单路径角色试验场；高级能力仍处于关闭且未配置状态。" +
+            Debug.Log("[PlayerMotionSandboxBuilder] 已生成两个单路径角色试验场；全部技能明确设为第1章解锁，仅为Sandbox测试配置，不代表正式解锁章节。" +
                 "生成不代表验收通过：请运行 EditMode/PlayMode 测试，并手工检查碰撞、显示和引用。");
             }
             catch (Exception exception)
@@ -218,13 +218,6 @@ namespace TeachersCat.Editor
 
         private static void CreateAbilityAssets()
         {
-            var chapter = ScriptableObject.CreateInstance<ChapterDefinition>();
-            var chapterData = new SerializedObject(chapter);
-            chapterData.FindProperty("_chapterId").intValue = 1;
-            chapterData.FindProperty("_nameKey").stringValue = "chapter.01.name";
-            chapterData.FindProperty("_playerInputEnabled").boolValue = true;
-            chapterData.ApplyModifiedPropertiesWithoutUndo();
-            AssetDatabase.CreateAsset(chapter, Root + "/Data/Chapter_PlayerMotion.asset");
             var skills = new SkillDefinition[SkillIds.All.Count];
             for (int i = 0; i < skills.Length; i++)
             {
@@ -232,8 +225,9 @@ namespace TeachersCat.Editor
                 var skill = ScriptableObject.CreateInstance<SkillDefinition>();
                 var serialized = new SerializedObject(skill);
                 serialized.FindProperty("_id").stringValue = id;
-                serialized.FindProperty("_enabled").boolValue = id == SkillIds.Jump;
-                serialized.FindProperty("_unlockChapter").intValue = id == SkillIds.Jump ? 1 : 0;
+                // Sandbox-only：为可用试验场明确配置全部技能在第1章解锁，不代表正式章节安排。
+                // 0表示未配置错误，不能用来生成“仅Jump”的有效数据库；已有资产不由此工具覆盖。
+                serialized.FindProperty("_unlockChapter").intValue = 1;
                 string keyId = LocalizationId(id);
                 serialized.FindProperty("_nameKey").stringValue = "skill." + keyId + ".name";
                 serialized.FindProperty("_descriptionKey").stringValue = "skill." + keyId + ".description";
@@ -251,7 +245,9 @@ namespace TeachersCat.Editor
             var data = new SerializedObject(database);
             SerializedProperty chapters = data.FindProperty("_chapters");
             chapters.arraySize = 1;
-            chapters.GetArrayElementAtIndex(0).objectReferenceValue = chapter;
+            var chapter = chapters.GetArrayElementAtIndex(0);
+            chapter.FindPropertyRelative("_chapterId").intValue = 1;
+            chapter.FindPropertyRelative("_playerInputEnabled").boolValue = true;
             SerializedProperty definitions = data.FindProperty("_skills");
             definitions.arraySize = skills.Length;
             for (int i = 0; i < skills.Length; i++) definitions.GetArrayElementAtIndex(i).objectReferenceValue = skills[i];

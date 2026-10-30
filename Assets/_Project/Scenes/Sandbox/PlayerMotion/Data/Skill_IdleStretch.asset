@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Skill_IdleStretch
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: IdleStretch
-  _enabled: 0
-  _unlockChapter: 0
+  _unlockChapter: 1
   _dependencies: []
   _nameKey: skill.idle_stretch.name
   _descriptionKey: skill.idle_stretch.description

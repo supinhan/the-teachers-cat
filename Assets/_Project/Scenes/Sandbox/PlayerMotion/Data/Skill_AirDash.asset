@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Skill_AirDash
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: AirDash
-  _enabled: 0
-  _unlockChapter: 0
+  _unlockChapter: 4
   _dependencies:
   - Jump
   - Dash

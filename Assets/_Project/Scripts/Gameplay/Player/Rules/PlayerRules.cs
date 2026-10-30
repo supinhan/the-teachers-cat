@@ -2,7 +2,7 @@ using System;
 
 namespace TeachersCat.Gameplay
 {
-    /// <summary>初始行走与共享固定弹道的 A/B 跳纯规则；输入、碰撞和显示均由外层注入。</summary>
+    /// <summary>行走、共享固定弹道 A/B 跳、墙刷新与限时短冲纯规则；输入、碰撞和显示均由外层注入。</summary>
     public sealed class PlayerRules
     {
         private PlayerMotionConfig _config;
@@ -20,15 +20,35 @@ namespace TeachersCat.Gameplay
         private bool _jumpHeld;
         private bool _bAvailable;
         private bool _pendingBEligible;
+        private int _pendingDash, _dashDirection;
+        private bool _airDashAvailable = true;
+        private bool _stepHadDash;
+        private float _stepDashDeltaS, _stepOrdinaryDeltaS;
+        public bool DashActive { get; private set; }
+        public bool DashAirborne { get; private set; }
+        public bool DashFall { get; private set; }
+        /// <summary>本步短冲部分受水平位移阻挡；端点也算阻挡，但不提前结束短冲。</summary>
+        public bool DashBlocked { get; private set; }
+        public float DashElapsed { get; private set; }
+        public float DashRemaining => DashActive ? Math.Max(0, _config.DashDuration - DashElapsed) : 0;
+        public bool DashStartedThisStep { get; private set; }
+        public bool DashEndedThisStep { get; private set; }
+        public long DashActionInstanceId { get; private set; }
+        // 跨到期点时外层应逐段求碰撞；合计请求仅供无分段调用方兼容。
+        public bool HasSplitMotion { get; private set; }
+        public PathMotionRequest FirstMotion { get; private set; }
+        public PathMotionRequest SecondMotion { get; private set; }
+        public float FirstMotionDuration { get; private set; }
+        public float SecondMotionDuration { get; private set; }
         public JumpPhase JumpPhase { get; private set; }
         public float JumpElapsed { get; private set; }
         public float JumpDuration => 2 * _config.ApexTime;
-        public bool CanDoubleJump => _bAvailable && _jumping &&
+        public bool CanDoubleJump => !DashActive && !DashFall && _bAvailable && _jumping &&
             _abilities.Contains(SkillIds.Jump) && _abilities.Contains(SkillIds.DoubleJump);
         private bool _wallJumpArmed, _pendingWallEligible;
         private int _wallAwayDirection, _lastWallEpoch;
         private long _wallRefreshSequence;
-        public bool WallJumpArmed => _wallJumpArmed && _abilities.Contains(SkillIds.WallReset) && _abilities.Contains(SkillIds.Jump);
+        public bool WallJumpArmed => !DashActive && !DashFall && _wallJumpArmed && _abilities.Contains(SkillIds.WallReset) && _abilities.Contains(SkillIds.Jump);
         public bool WallRefreshedThisStep { get; private set; }
         public bool WallJumpStartedThisStep { get; private set; }
         private float _stepDt;
@@ -50,7 +70,7 @@ namespace TeachersCat.Gameplay
         public void ApplyGroundedConfig(PlayerMotionConfig config, ChapterAbilitySet abilities)
         {
             if (config == null) throw new ArgumentNullException(nameof(config), "[PlayerRules] 运动配置不能为空。");
-            if (!IsGrounded || IsJumping) throw new InvalidOperationException("[PlayerRules] 只能在接地且未执行跳跃时重新应用配置。");
+            if (!IsGrounded || IsJumping || DashActive) throw new InvalidOperationException("[PlayerRules] 只能在接地且未执行跳跃或短冲时重新应用配置。");
             _config = config;
             SetAbilities(abilities);
             Reset(true);
@@ -58,12 +78,19 @@ namespace TeachersCat.Gameplay
 
         public void SetAbilities(ChapterAbilitySet abilities) => _abilities = abilities ?? ChapterAbilitySet.Empty;
         public void AcceptMove(float move) => _move = move > .01f ? 1 : move < -.01f ? -1 : 0;
+        /// <summary>只缓存合法方向的动作意图；能力与空冲次数一律在 BeginStep 鉴权。</summary>
+        public void AcceptDash(int direction)
+        {
+            if (direction == -1 || direction == 1) _pendingDash = direction;
+        }
         public void PressJump(long sequence)
         {
             if (sequence <= _lastSeenJump) return;
             _lastSeenJump = sequence;
             if (_jumpHeld) return;
             _jumpHeld = true;
+            // 短冲及专用下落期间只更新按住/去重历史，不能形成落地缓冲。
+            if (DashActive || DashFall) return;
             // B 资格必须在新按下发生时就成立，不能把起跳前同批输入带到 A 段变成 B。
             _pendingWallEligible = WallJumpArmed && sequence > _wallRefreshSequence;
             _pendingBEligible = CanDoubleJump;
@@ -80,6 +107,7 @@ namespace TeachersCat.Gameplay
         {
             AcceptMove(move);
             _jumpHeld = jumpHeld;
+            _pendingDash = 0;
             _pendingBEligible = false;
             _pendingWallEligible = false;
             _wallJumpArmed = false;
@@ -97,17 +125,29 @@ namespace TeachersCat.Gameplay
             WallRefreshedThisStep = WallJumpStartedThisStep = false;
             _lastWallEpoch = 0; _wallRefreshSequence = _lastSeenJump;
             _wallAwayDirection = 0;
+            DashActive = DashAirborne = DashFall = DashBlocked = false;
+            DashStartedThisStep = DashEndedThisStep = false;
+            DashElapsed = 0; DashActionInstanceId = 0; _dashDirection = 0;
+            _airDashAvailable = true; _stepHadDash = false;
+            _stepDashDeltaS = _stepOrdinaryDeltaS = 0;
+            HasSplitMotion = false;
+            FirstMotion = SecondMotion = default;
+            FirstMotionDuration = SecondMotionDuration = 0;
         }
         public PathMotionRequest BeginStep(float dt)
         {
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt), "[PlayerRules] 时间步长必须为大于零的有限数值。");
             _stepDt = dt;
+            DashStartedThisStep = DashEndedThisStep = false; DashBlocked = false;
+            HasSplitMotion = false; FirstMotion = SecondMotion = default;
+            FirstMotionDuration = SecondMotionDuration = 0;
+            _stepHadDash = false; _stepDashDeltaS = _stepOrdinaryDeltaS = 0;
             JumpStartedThisStep = LandedThisStep = false;
             bool canJump = IsGrounded || (_coyoteAvailable && _coyoteRemaining > 0);
             WallRefreshedThisStep = WallJumpStartedThisStep = false;
             bool startWall = _pendingWallEligible && WallJumpArmed && _pendingJump > _wallRefreshSequence;
             bool startB = !startWall && _pendingBEligible && CanDoubleJump;
-            if (_hasBufferedJump && _bufferRemaining >= 0 && (canJump || startWall || startB) && _abilities.Contains(SkillIds.Jump))
+            if (!DashActive && !DashFall && _hasBufferedJump && _bufferRemaining >= 0 && (canJump || startWall || startB) && _abilities.Contains(SkillIds.Jump))
             {
                 _hasBufferedJump = false;
                 LastConsumedJumpSequence = _pendingJump;
@@ -126,6 +166,24 @@ namespace TeachersCat.Gameplay
                 ActionInstanceId++;
                 JumpStartedThisStep = true;
             }
+            // 合法跳跃优先，同批短冲意图不能带到下一步。
+            int dashIntent = _pendingDash; _pendingDash = 0;
+            if (!JumpStartedThisStep && !DashActive && !DashFall && dashIntent != 0 &&
+                _abilities.Contains(SkillIds.Dash) &&
+                (IsGrounded || (_airDashAvailable && _abilities.Contains(SkillIds.AirDash))))
+                StartDash(dashIntent);
+            if (DashActive) return BuildDashMotion(dt);
+            if (DashFall)
+            {
+                float fallY = VerticalSpeed * dt - .5f * _config.Gravity * dt * dt;
+                VerticalSpeed -= _config.Gravity * dt;
+                return new PathMotionRequest(0, fallY);
+            }
+            return BuildOrdinaryMotion(dt);
+        }
+
+        private PathMotionRequest BuildOrdinaryMotion(float dt)
+        {
             float horizontal;
             if (IsGrounded)
             {
@@ -138,9 +196,75 @@ namespace TeachersCat.Gameplay
             if (!IsGrounded) VerticalSpeed -= _config.Gravity * dt;
             return new PathMotionRequest(horizontal * dt, dy);
         }
-        public void CompleteStep(in MotorResult result)
+        private void StartDash(int direction)
+        {
+            DashActive = true; DashAirborne = !IsGrounded; DashFall = false;
+            DashBlocked = false; DashElapsed = 0; _dashDirection = direction;
+            Facing = direction; _lockedDirection = direction;
+            if (DashAirborne) { _airDashAvailable = false; VerticalSpeed = 0; }
+            _jumping = false; JumpPhase = JumpPhase.None; JumpElapsed = 0;
+            _bAvailable = _pendingBEligible = false;
+            _wallJumpArmed = _pendingWallEligible = false;
+            _coyoteAvailable = false; _coyoteRemaining = 0;
+            _hasBufferedJump = false; _bufferRemaining = 0;
+            ActionInstanceId++; DashActionInstanceId = ActionInstanceId;
+            DashStartedThisStep = true;
+        }
+
+        private PathMotionRequest BuildDashMotion(float dt)
+        {
+            _stepHadDash = true;
+            float duration = _config.DashDuration;
+            float left = Math.Max(0, duration - DashElapsed);
+            float dashDt = Math.Min(dt, left);
+            float rest = Math.Max(0, dt - dashDt);
+            _stepDashDeltaS = _dashDirection * _config.DashSpeed * dashDt;
+            float dashY = 0;
+            if (!DashAirborne)
+            {
+                if (IsGrounded) VerticalSpeed = 0;
+                dashY = VerticalSpeed * dashDt - .5f * _config.Gravity * dashDt * dashDt;
+                VerticalSpeed -= _config.Gravity * dashDt;
+            }
+            else VerticalSpeed = 0;
+            DashElapsed = Math.Min(duration, DashElapsed + dashDt);
+            // 累计浮点误差不应多拖一帧；不把容差当额外可运动的时间。
+            float tolerance = Math.Min(0.000001f, duration * 0.00001f);
+            if (duration - DashElapsed <= tolerance)
+            {
+                DashElapsed = duration; DashActive = false; DashEndedThisStep = true;
+                DashFall = DashAirborne;
+                _lockedDirection = DashAirborne ? 0 : (int)_move;
+                if (DashAirborne) VerticalSpeed = 0;
+            }
+            FirstMotion = new PathMotionRequest(_stepDashDeltaS, dashY);
+            FirstMotionDuration = dashDt;
+            if (rest > 0)
+            {
+                // 空冲到期从 vy=0 重新落下；地冲保留真实重力且余时采用实时方向。
+                float horizontal = DashAirborne ? 0 : _move * _config.WalkSpeed;
+                float dy = VerticalSpeed * rest - .5f * _config.Gravity * rest * rest;
+                VerticalSpeed -= _config.Gravity * rest;
+                _stepOrdinaryDeltaS = horizontal * rest;
+                SecondMotion = new PathMotionRequest(_stepOrdinaryDeltaS, dy);
+                SecondMotionDuration = rest; HasSplitMotion = true;
+            }
+            return new PathMotionRequest(FirstMotion.DeltaS + SecondMotion.DeltaS,
+                FirstMotion.DeltaY + SecondMotion.DeltaY);
+        }
+
+        /// <param name="actualDashDeltaS">分段执行时传第一段真实位移，避免反向余时净抵消导致误判。</param>
+        public void CompleteStep(in MotorResult result, float? actualDashDeltaS = null)
         {
             bool wasGrounded = IsGrounded;
+            if (_stepHadDash)
+            {
+                // 单合计结果无法还原各段碰撞 TOI；兼容调用只做位移归因近似。
+                // Controller 应逐段执行并传第一段真实值，端点截断无需 SideHit 也会被识别。
+                float actual = actualDashDeltaS ?? (result.ActualDeltaS - _stepOrdinaryDeltaS);
+                float tolerance = Math.Max(0.00001f, Math.Abs(_stepDashDeltaS) * 0.00001f);
+                if (actual * _dashDirection + tolerance < Math.Abs(_stepDashDeltaS)) DashBlocked = true;
+            }
             if (_jumping) JumpElapsed += _stepDt;
             if (result.CeilingHit && VerticalSpeed > 0) VerticalSpeed = 0;
             bool grounded = result.Grounded && VerticalSpeed <= 0;
@@ -151,15 +275,19 @@ namespace TeachersCat.Gameplay
                 JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
                 _pendingBEligible = false;
                 _wallJumpArmed = false; _pendingWallEligible = false;
-                _coyoteAvailable = true;
-                _coyoteRemaining = _config.CoyoteTime;
+                _airDashAvailable = true;
+                DashFall = false;
+                if (!DashActive) DashAirborne = false;
+                _coyoteAvailable = !DashActive;
+                _coyoteRemaining = DashActive ? 0 : _config.CoyoteTime;
             }
             else if (wasGrounded)
             {
-                VerticalSpeed = -_config.Gravity * _stepDt;
-                _lockedDirection = (int)_move;
-                _coyoteAvailable = true;
-                _coyoteRemaining = _config.CoyoteTime;
+                if (!DashAirborne) VerticalSpeed = -_config.Gravity * _stepDt;
+                // 地面短冲离地不转为空冲，仍锁冲刺方向且不能借土狼时间跳跃取消。
+                if (!DashActive) _lockedDirection = (int)_move;
+                _coyoteAvailable = !DashActive && !DashFall;
+                _coyoteRemaining = _coyoteAvailable ? _config.CoyoteTime : 0;
             }
             else if (_coyoteAvailable)
             {
@@ -186,7 +314,7 @@ namespace TeachersCat.Gameplay
             if (result.WallContactEpoch <= 0 || result.WallContactEpoch == _lastWallEpoch) return;
             // 接触周期先消耗；不能通过贴墙后临时开权限或从地面起跳重复刷新。
             _lastWallEpoch = result.WallContactEpoch;
-            if (IsGrounded || !_jumping || !_abilities.Contains(SkillIds.Jump) ||
+            if (_stepHadDash || DashActive || DashFall || IsGrounded || !_jumping || !_abilities.Contains(SkillIds.Jump) ||
                 !_abilities.Contains(SkillIds.WallReset) ||
                 (result.WallAwayDirection != -1 && result.WallAwayDirection != 1)) return;
             _wallJumpArmed = true;

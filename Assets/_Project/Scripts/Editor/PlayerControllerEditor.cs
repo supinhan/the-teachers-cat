@@ -8,9 +8,36 @@ namespace TeachersCat.Editor
     [CustomEditor(typeof(PlayerController))]
     public sealed class PlayerControllerEditor : UnityEditor.Editor
     {
+        private static void DrawSkill(SerializedProperty debug, string field, string label) =>
+            EditorGUILayout.PropertyField(debug.FindPropertyRelative(field), new GUIContent(label));
+
         public override void OnInspectorGUI()
         {
             DrawDefaultInspector();
+            serializedObject.Update();
+            var debug = serializedObject.FindProperty("_debugAbilities");
+            if (debug != null)
+            {
+                EditorGUILayout.Space();
+                EditorGUILayout.LabelField("技能调试（仅 Editor / 开发构建）", EditorStyles.boldLabel);
+                EditorGUI.BeginChangeCheck();
+                EditorGUILayout.PropertyField(debug.FindPropertyRelative("OverrideChapter"), new GUIContent("覆盖章节技能权限"));
+                using (new EditorGUI.DisabledScope(!debug.FindPropertyRelative("OverrideChapter").boolValue))
+                {
+                    DrawSkill(debug, "Jump", "A 跳");
+                    DrawSkill(debug, "DoubleJump", "B 跳（依赖 A）");
+                    DrawSkill(debug, "WallReset", "蹬墙跳（依赖 A）");
+                    DrawSkill(debug, "Dash", "地面短冲");
+                    DrawSkill(debug, "AirDash", "空中短冲（依赖 A、短冲）");
+                    DrawSkill(debug, "Roll", "翻滚（依赖短冲，尚未实现）");
+                    DrawSkill(debug, "Crouch", "下蹲（尚未实现）");
+                    DrawSkill(debug, "IdleStretch", "待机伸展（尚未实现）");
+                }
+                bool changed = EditorGUI.EndChangeCheck();
+                serializedObject.ApplyModifiedProperties();
+                if (changed && Application.isPlaying) ((PlayerController)target).ApplyDebugAbilityOverride();
+                EditorGUILayout.HelpBox("开启后忽略技能解锁章数，未勾选的前置不会自动开启，依赖不满足的技能不生效。运行中修改立即应用；不修改配置资产、不写存档、不重置动作次数。发布构建忽略此覆盖。", MessageType.Info);
+            }
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox("修改 GameConfig 资产后，点击下方按钮重新应用。仅在角色接地且未执行跳跃时可用；同时重新解析当前章节权限，清空输入缓冲，不改变角色位置。配置资产的运行时编辑可能保留到退出运行模式后。", MessageType.Info);
             var player = (PlayerController)target;

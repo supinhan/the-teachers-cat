@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Skill_WallReset
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: WallReset
-  _enabled: 0
-  _unlockChapter: 0
+  _unlockChapter: 1
   _dependencies:
   - Jump
   _nameKey: skill.wall_reset.name

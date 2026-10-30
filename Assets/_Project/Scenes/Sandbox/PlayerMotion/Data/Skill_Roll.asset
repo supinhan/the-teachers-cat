@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Skill_Roll
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: Roll
-  _enabled: 0
-  _unlockChapter: 0
+  _unlockChapter: 4
   _dependencies:
   - Dash
   _nameKey: skill.roll.name

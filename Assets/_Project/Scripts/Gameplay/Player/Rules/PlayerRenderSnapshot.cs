@@ -10,17 +10,24 @@ namespace TeachersCat.Gameplay
         public readonly JumpPhase JumpPhase;
         public readonly float JumpElapsed, JumpDuration;
         public readonly bool WallJumpArmed;
+        public readonly bool DashActive, DashAirborne, DashFall, DashBlocked;
+        public readonly float DashElapsed, DashRemaining;
         public PlayerRenderSnapshot(PlayerRules rules) : this(rules.Facing, rules.IsGrounded, rules.IsJumping,
-            rules.VerticalSpeed, rules.ActionInstanceId, rules.JumpPhase, rules.JumpElapsed, rules.JumpDuration, rules.WallJumpArmed) { }
+            rules.VerticalSpeed, rules.ActionInstanceId, rules.JumpPhase, rules.JumpElapsed, rules.JumpDuration, rules.WallJumpArmed,
+            rules.DashActive, rules.DashAirborne, rules.DashFall, rules.DashBlocked, rules.DashElapsed, rules.DashRemaining) { }
 
         /// <summary>值类型快照入口，供显示适配与测试注入，不暴露可写规则对象。</summary>
         public PlayerRenderSnapshot(int facing, bool grounded, bool jumping, float verticalSpeed,
-            long actionId, JumpPhase jumpPhase, float jumpElapsed, float jumpDuration, bool wallJumpArmed = false)
+            long actionId, JumpPhase jumpPhase, float jumpElapsed, float jumpDuration, bool wallJumpArmed = false,
+            bool dashActive = false, bool dashAirborne = false, bool dashFall = false, bool dashBlocked = false,
+            float dashElapsed = 0, float dashRemaining = 0)
         {
             Facing = facing; Grounded = grounded; Jumping = jumping;
             VerticalSpeed = verticalSpeed; ActionId = actionId; JumpPhase = jumpPhase;
             JumpElapsed = jumpElapsed; JumpDuration = jumpDuration;
             WallJumpArmed = wallJumpArmed;
+            DashActive = dashActive; DashAirborne = dashAirborne; DashFall = dashFall; DashBlocked = dashBlocked;
+            DashElapsed = dashElapsed; DashRemaining = dashRemaining;
         }
     }
 }

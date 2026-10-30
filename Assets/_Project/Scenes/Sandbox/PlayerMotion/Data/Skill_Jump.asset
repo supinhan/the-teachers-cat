@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: Skill_Jump
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: Jump
-  _enabled: 1
   _unlockChapter: 1
   _dependencies: []
   _nameKey: skill.jump.name

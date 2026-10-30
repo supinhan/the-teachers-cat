@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Skill_Crouch
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.SkillDefinition
   _id: Crouch
-  _enabled: 0
-  _unlockChapter: 0
+  _unlockChapter: 5
   _dependencies: []
   _nameKey: skill.crouch.name
   _descriptionKey: skill.crouch.description

@@ -15,12 +15,14 @@ namespace TeachersCat.Gameplay
             var map = BuildMap(rules, errors);
             foreach (string id in SkillIds.All)
                 if (!map.ContainsKey(id)) errors.Add("[ChapterAbilityResolver] 缺少技能 ID：" + id + ".");
-            if (map.TryGetValue(SkillIds.Jump, out SkillRule jump) && (!jump.Enabled || jump.UnlockChapter != FirstChapter))
-                errors.Add("[ChapterAbilityResolver] 正式配置中 Jump 必须启用，并设为第1章解锁。");
+            if (map.TryGetValue(SkillIds.Jump, out SkillRule jump) && jump.UnlockChapter != FirstChapter)
+                errors.Add("[ChapterAbilityResolver] 正式配置中 Jump 必须设为第1章解锁。");
             foreach (SkillRule rule in map.Values)
             {
-                if (rule.UnlockChapter < (rule.Enabled ? FirstChapter : 0) || rule.UnlockChapter > LastChapter)
-                    errors.Add("[ChapterAbilityResolver] " + rule.Id + "：启用时解锁章节必须为1–7，禁用时必须为0–7。");
+                if (rule.UnlockChapter == 0)
+                    errors.Add("[ChapterAbilityResolver] " + rule.Id + "：解锁章节尚未配置（0）；必须明确配置为1–7，0不表示禁用。");
+                else if (rule.UnlockChapter < FirstChapter || rule.UnlockChapter > LastChapter)
+                    errors.Add("[ChapterAbilityResolver] " + rule.Id + "：解锁章节必须为1–7。");
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 foreach (string dep in rule.Dependencies)
                 {
@@ -30,9 +32,7 @@ namespace TeachersCat.Gameplay
                         continue;
                     }
                     if (!seen.Add(dep)) errors.Add("[ChapterAbilityResolver] " + rule.Id + "：重复的依赖技能 ID：" + dep + "。");
-                    if (rule.Enabled && !dependency.Enabled)
-                        errors.Add("[ChapterAbilityResolver] " + rule.Id + "：依赖技能" + dep + "已禁用。");
-                    if (rule.Enabled && dependency.UnlockChapter > rule.UnlockChapter)
+                    if (dependency.UnlockChapter > rule.UnlockChapter)
                         errors.Add("[ChapterAbilityResolver] " + rule.Id + "：依赖技能" + dep + "的解锁章节晚于当前技能。");
                 }
             }
@@ -99,7 +99,7 @@ namespace TeachersCat.Gameplay
         {
             if (available.Contains(id)) return true;
             SkillRule rule = map[id];
-            if (!rule.Enabled || chapterId < rule.UnlockChapter) return false;
+            if (chapterId < rule.UnlockChapter) return false;
             foreach (string dep in rule.Dependencies)
                 if (!AddAvailable(dep, chapterId, map, available)) return false;
             available.Add(id);

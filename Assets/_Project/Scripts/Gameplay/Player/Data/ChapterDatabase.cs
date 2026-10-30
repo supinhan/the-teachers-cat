@@ -8,8 +8,8 @@ namespace TeachersCat.Gameplay
     [CreateAssetMenu(fileName = "ChapterDatabase", menuName = "TeachersCat/Chapter Database")]
     public sealed class ChapterDatabase : ScriptableObject
     {
-        [SerializeField, Tooltip("章节定义列表；章节标识必须唯一。")] private ChapterDefinition[] _chapters = Array.Empty<ChapterDefinition>();
-        [SerializeField, Tooltip("完整技能定义列表；启用状态与解锁章节由此统一配置。")] private SkillDefinition[] _skills = Array.Empty<SkillDefinition>();
+        [SerializeField, Tooltip("直接在此编辑章节条目，无需创建独立章节资产；章节标识必须唯一。")] private ChapterDefinition[] _chapters = Array.Empty<ChapterDefinition>();
+        [SerializeField, Tooltip("完整技能定义列表；正式权限只按解锁章节和依赖计算，技能启用调试在角色组件上进行。")] private SkillDefinition[] _skills = Array.Empty<SkillDefinition>();
 
         public ChapterAbilitySet GetSkillsFor(int chapterId)
         {
@@ -54,10 +54,8 @@ namespace TeachersCat.Gameplay
             {
                 if (chapter == null) { messages.Add("[ChapterDatabase] 章节定义不能为空。"); continue; }
                 if (chapter.ChapterId < ChapterAbilityResolver.FirstChapter || chapter.ChapterId > ChapterAbilityResolver.LastChapter)
-                    messages.Add("[ChapterDatabase] 章节标识超出1–7范围：" + chapter.ChapterId + ".");
+                    messages.Add("[ChapterDatabase] 章节标识超出限定范围：" + chapter.ChapterId + ".");
                 if (!ids.Add(chapter.ChapterId)) messages.Add("[ChapterDatabase] 章节标识重复：" + chapter.ChapterId + ".");
-                if ((chapter.ChapterId == 5 || chapter.ChapterId == 7) && chapter.PlayerInputEnabled)
-                    messages.Add("[ChapterDatabase] 演出章节必须禁用玩家输入：" + chapter.ChapterId + ".");
             }
             return messages.AsReadOnly();
         }
