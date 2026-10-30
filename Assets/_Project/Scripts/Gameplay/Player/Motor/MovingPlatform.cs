@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TeachersCat.Gameplay
+{
+    /// <summary>
+    /// 首阶段平移平台：只接受无旋转、单位世界缩放的单 BoxCollider 运动学刚体。
+    /// 不推挤角色、不携带乘员；扫掠中任何实体阻挡都拒绝整步，不修改碰撞忽略关系。
+    /// 外部先 prepare，再由 FixedUpdate 或固定步协调器 commit；没有请求时保持静止。
+    /// </summary>
+    [DisallowMultipleComponent, RequireComponent(typeof(BoxCollider), typeof(Rigidbody))]
+    public sealed class MovingPlatform : MonoBehaviour
+    {
+        private const float SegmentLength = .25f;
+        private const int MaxSegments = 256;
+        private static readonly List<MovingPlatform> Platforms = new List<MovingPlatform>(32);
+        private readonly RaycastHit[] _hits = new RaycastHit[64];
+        private readonly Collider[] _overlaps = new Collider[64];
+        private BoxCollider _box;
+        private Rigidbody _body;
+        private readonly List<Collider> _colliders = new List<Collider>(4);
+        private bool _prepared;
+        private Vector3 _plannedDelta;
+        private Vector3 _preparedPosition;
+        private float _plannedDt;
+        private float _lastCommitTime = float.NegativeInfinity;
+
+        public static int Count => Platforms.Count;
+        public static MovingPlatform At(int index) => Platforms[index];
+        public static event Action<MovingPlatform> Unavailable;
+        public BoxCollider Collider => _box;
+        public Vector3 PreviousWorldPosition { get; private set; }
+        public Vector3 CurrentWorldPosition { get; private set; }
+        public Vector3 ActualDelta { get; private set; }
+        public Vector3 Velocity { get; private set; }
+        /// <summary>每个消耗的请求加一，包括提交时被阻挡的请求；空闲步不增加。</summary>
+        public ulong StepSequence { get; private set; }
+        public bool HasPreparedMove => _prepared;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetRegistry()
+        {
+            // 关闭 Domain Reload 时也不把上次运行的实例和订阅带入下一次运行。
+            Platforms.Clear();
+            Unavailable = null;
+        }
+
+        private void OnEnable()
+        {
+            _box = GetComponent<BoxCollider>();
+            _body = GetComponent<Rigidbody>();
+            // 列表复用；首次挂载时可能扩容，稳定运动步不分配。
+            GetComponentsInChildren(true, _colliders);
+            _body.isKinematic = true;
+            _body.useGravity = false;
+            _body.interpolation = RigidbodyInterpolation.None;
+            ResetMotion();
+            _lastCommitTime = float.NegativeInfinity;
+            if (!Platforms.Contains(this)) Platforms.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            CancelPreparedMove();
+            ResetMotion();
+            Platforms.Remove(this);
+            Unavailable?.Invoke(this);
+        }
+
+        private void ResetMotion()
+        {
+            PreviousWorldPosition = CurrentWorldPosition = transform.position;
+            ActualDelta = Velocity = Vector3.zero;
+        }
+
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        private static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);
+
+        /// <summary>结构无效时拒绝运动；不支持父级旋转、缩放、剪切或 OneWayPlatform 混用。</summary>
+        public bool IsConfigurationValid()
+        {
+            GetComponentsInChildren(true, _colliders);
+            if (!isActiveAndEnabled || !_box || !_box.enabled || _box.isTrigger ||
+                _colliders.Count != 1 || _colliders[0] != _box ||
+                !_body || !_body.isKinematic || _box.attachedRigidbody != _body ||
+                GetComponent<OneWayPlatform>()) return false;
+            var t = transform;
+            return Finite(t.position) &&
+                (t.TransformVector(Vector3.right) - Vector3.right).sqrMagnitude < .00000001f &&
+                (t.TransformVector(Vector3.up) - Vector3.up).sqrMagnitude < .00000001f &&
+                (t.TransformVector(Vector3.forward) - Vector3.forward).sqrMagnitude < .00000001f &&
+                Finite(_box.center) && Finite(_box.size) &&
+                _box.size.x > 0f && _box.size.y > 0f && _box.size.z > 0f;
+        }
+
+        /// <summary>
+        /// 只预检查并排队，不移动平台。每次调用替换旧请求，失败也取消旧请求。
+        /// dt 为本次协调步时长；位移超过 64 世界单位时拒绝，避免无界热路径。
+        /// </summary>
+        public bool TryPrepareMove(Vector3 plannedDelta, float dt)
+        {
+            CancelPreparedMove();
+            if (!Finite(plannedDelta) || !Finite(dt) || dt <= 0f ||
+                !Finite(plannedDelta / dt) || !Finite(transform.position + plannedDelta) ||
+                !IsConfigurationValid()) return false;
+            Physics.SyncTransforms();
+            if (!CanTraverse(plannedDelta)) return false;
+            _preparedPosition = transform.position;
+            _plannedDelta = plannedDelta;
+            _plannedDt = dt;
+            _prepared = true;
+            return true;
+        }
+
+        /// <summary>与 TryPrepareMove 相同：返回 true 仅表示预检查通过，需等待固定步提交。</summary>
+        public bool TryMove(Vector3 plannedDelta, float dt) => TryPrepareMove(plannedDelta, dt);
+        public void CancelPreparedMove() { _prepared = false; }
+
+        /// <summary>
+        /// 仅固定步调用。重新检查当前物理世界；位置被外部改动、结构改变或阻挡时整步拒绝。
+        /// 同一固定步最多消耗一个请求。返回 true 表示已提交，实际位移由公开快照读取。
+        /// </summary>
+        public bool CommitPreparedMove()
+        {
+            if (!Time.inFixedTimeStep || !_prepared || _lastCommitTime == Time.fixedTime) return false;
+            _prepared = false;
+            _lastCommitTime = Time.fixedTime;
+            StepSequence++;
+            ResetMotion();
+            if (!IsConfigurationValid() || transform.position != _preparedPosition) return false;
+            Physics.SyncTransforms();
+            if (!CanTraverse(_plannedDelta)) return false;
+            // 全路径已预检查；一次提交避免中途移动后发现阻挡而留下半步结果。
+            // 不调用角色 Move，不产生平台主动挤压；后续统一协调器负责乘员运动事务。
+            _body.position = PreviousWorldPosition + _plannedDelta;
+            CurrentWorldPosition = _body.position;
+            ActualDelta = CurrentWorldPosition - PreviousWorldPosition;
+            Velocity = ActualDelta / _plannedDt;
+            Physics.SyncTransforms();
+            return true;
+        }
+
+        private void FixedUpdate()
+        {
+            if (_lastCommitTime == Time.fixedTime) return;
+            if (_prepared) CommitPreparedMove();
+            else ResetMotion();
+        }
+
+        private bool Blocks(Collider other)
+        {
+            if (!other || other == _box || !other.enabled || other.isTrigger) return false;
+            return !Physics.GetIgnoreLayerCollision(gameObject.layer, other.gameObject.layer) &&
+                !Physics.GetIgnoreCollision(_box, other);
+        }
+
+        private bool ClearAt(Vector3 center)
+        {
+            int count = Physics.OverlapBoxNonAlloc(center, _box.size * .5f, _overlaps,
+                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            // 缓冲饱和时无法证明安全，整步拒绝。
+            if (count >= _overlaps.Length) return false;
+            for (int i = 0; i < count; i++)
+            {
+                var other = _overlaps[i];
+                if (!Blocks(other)) continue;
+                // 接触也保守拒绝：首阶段不承诺贴地滑动或乘员承载。
+                return false;
+            }
+            return true;
+        }
+
+        private bool CanTraverse(Vector3 delta)
+        {
+            float distance = delta.magnitude;
+            if (!Finite(distance) || distance > SegmentLength * MaxSegments) return false;
+            Vector3 center = transform.TransformPoint(_box.center);
+            if (!ClearAt(center)) return false;
+            if (distance <= 0f) return true;
+            int segments = Mathf.Max(1, Mathf.CeilToInt(distance / SegmentLength));
+            Vector3 direction = delta / distance;
+            float length = distance / segments;
+            Vector3 start = center;
+            for (int segment = 0; segment < segments; segment++)
+            {
+                int count = Physics.BoxCastNonAlloc(start, _box.size * .5f, direction, _hits,
+                    Quaternion.identity, length, ~0, QueryTriggerInteraction.Ignore);
+                if (count >= _hits.Length) return false;
+                for (int i = 0; i < count; i++)
+                    if (Blocks(_hits[i].collider)) return false;
+                start = center + delta * ((segment + 1f) / segments);
+                if (!ClearAt(start)) return false;
+            }
+            return true;
+        }
+    }
+}
