@@ -19,6 +19,11 @@ namespace TeachersCat.Gameplay
         private bool _warnedWallProbeOverflow;
         private readonly Dictionary<Collider, bool> _oneWayPairs = new Dictionary<Collider, bool>(16);
         private bool _disposed;
+        private bool _carrying;
+        public Collider GroundSupportCollider { get; private set; }
+        internal CharacterController Controller => _controller;
+        internal PathFollower Follower => _follower;
+        internal void ClearGroundSupport() { GroundSupportCollider = null; }
         public GroundSurfaceMotion GroundSurface { get; private set; } = GroundSurfaceMotion.Normal;
 
         private float _lastDeltaY;
@@ -90,6 +95,7 @@ namespace TeachersCat.Gameplay
             _oneWayPairs.Clear();
             OneWayPlatform.Unavailable -= RestorePair;
             _lastDeltaY = 0;
+            GroundSupportCollider = null;
             GroundSurface = GroundSurfaceMotion.Normal;
         }
 
@@ -110,7 +116,7 @@ namespace TeachersCat.Gameplay
         public void RecordHit(ControllerColliderHit hit)
         {
             // 仅保留本步碰撞事实，不让中途撞到、最终已离开的面冒充持续贴墙。
-            if (!_follower.HasPath || !IsBlockingCollider(hit.collider)) return;
+            if (_carrying || !_follower.HasPath || !IsBlockingCollider(hit.collider)) return;
             if (IsWallNormal(hit.normal, HorizontalTangent(), out _)) _sideHit = true;
         }
 
@@ -196,6 +202,7 @@ namespace TeachersCat.Gameplay
         {
             if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
             GroundSurface = GroundSurfaceMotion.Normal;
+            GroundSupportCollider = null;
             // 上升时不把邻近的平台当作地面，查询也必须尊重层和单独碰撞对。
             if (_lastDeltaY > .000001f) return false;
             var t = _controller.transform;
@@ -228,15 +235,87 @@ namespace TeachersCat.Gameplay
                 ground = hit.collider;
             }
             if (!ground) return false;
+            // 保留原邻近接地探测距离，但承载只接受皮肤接触距离内的支撑。
+            if (bestDistance <= TopTolerance + .021f + fullRadius - radius)
+                GroundSupportCollider = ground;
             var surface = ground.GetComponentInParent<WorldSurface>();
             GroundSurface = surface ? surface.Motion : GroundSurfaceMotion.Normal;
             return true;
+        }
+
+        /// <summary>承载只在当前弧长的严格闭区间投影；不允许跳到路径其他分支。</summary>
+        internal float ProjectCarry(Vector3 delta)
+        {
+            float reach = new Vector2(delta.x, delta.z).magnitude;
+            return _follower.Path.Table.ProjectIntervalXZ(_controller.transform.position + delta,
+                _follower.S - reach, _follower.S + reach);
+        }
+
+        internal bool CanExecuteCarry(Vector3 delta)
+        {
+            if (_disposed || !_controller.enabled || !_follower.HasPath) return false;
+            float start = _follower.S, span = ProjectCarry(delta) - start;
+            int count = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(span), Mathf.Abs(delta.y)) / _config.MaxPathStep));
+            while (count <= 512)
+            {
+                bool refine = false;
+                for (int i = 0; i < count; i++)
+                {
+                    float a = start + span * i / count, b = start + span * (i + 1) / count;
+                    Vector3 error = _follower.Path.Evaluate((a + b) * .5f) -
+                        (_follower.Path.Evaluate(a) + _follower.Path.Evaluate(b)) * .5f;
+                    error.y = 0;
+                    if (error.sqrMagnitude <= _config.MaxPathChordError * _config.MaxPathChordError) continue;
+                    refine = true; break;
+                }
+                if (!refine) return true;
+                count *= 2;
+            }
+            return false;
+        }
+
+        /// <summary>平台预检完成后执行承载，隔离自身运动的墙接触代次与碰撞事实。</summary>
+        public MotorResult MoveCarry(Vector3 platformDelta, float dt, Collider support)
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
+            if (!support || !_follower.HasPath) return default;
+            if (float.IsNaN(platformDelta.x) || float.IsInfinity(platformDelta.x) ||
+                float.IsNaN(platformDelta.y) || float.IsInfinity(platformDelta.y) ||
+                float.IsNaN(platformDelta.z) || float.IsInfinity(platformDelta.z) ||
+                float.IsNaN(dt) || float.IsInfinity(dt) || dt <= 0)
+                throw new ArgumentException("[CharacterControllerMotor] 承载位移和时间必须有限且时间大于零。");
+            float start = _follower.S;
+            float target = ProjectCarry(platformDelta);
+            bool original = Physics.GetIgnoreCollision(_controller, support);
+            bool side = _sideHit, wall = _hadWall;
+            int epoch = _wallEpoch;
+            float dy = _lastDeltaY;
+            GroundSurfaceMotion surface = GroundSurface;
+            Collider ground = GroundSupportCollider;
+            try
+            {
+                _carrying = true;
+                if (!original) Physics.IgnoreCollision(_controller, support, true);
+                var result = Move(new PathMotionRequest(target - start, platformDelta.y), dt);
+                // Move 的旧局部搜索允许越过区间，承载提交必须再施加严格边界。
+                _follower.CommitPosition(_follower.Path.Table.ProjectIntervalXZ(_controller.transform.position,
+                    Mathf.Min(start, target), Mathf.Max(start, target)));
+                return result;
+            }
+            finally
+            {
+                if (_controller && support && !original) Physics.IgnoreCollision(_controller, support, false);
+                _carrying = false;
+                _sideHit = side; _hadWall = wall; _wallEpoch = epoch; _lastDeltaY = dy;
+                GroundSurface = surface; GroundSupportCollider = ground;
+            }
         }
 
         public MotorResult Move(in PathMotionRequest request, float deltaTime)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
             GroundSurface = GroundSurfaceMotion.Normal;
+            GroundSupportCollider = null;
             if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime <= 0 ||
                 float.IsNaN(request.DeltaS) || float.IsInfinity(request.DeltaS) ||
                 float.IsNaN(request.DeltaY) || float.IsInfinity(request.DeltaY))

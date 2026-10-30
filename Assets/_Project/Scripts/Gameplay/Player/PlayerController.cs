@@ -6,6 +6,7 @@ namespace TeachersCat.Gameplay
 {
     /// <summary>单路径角色装配入口：固定步调用规则与 Motor，LateUpdate 同步显示；暂不切换路径。</summary>
     [RequireComponent(typeof(CharacterController), typeof(PathFollower))]
+    [RequireComponent(typeof(PlayerPlatformStepPreparation), typeof(PlatformPassenger))]
     public class PlayerController : MonoBehaviour
     {
         [SerializeField] private PlayerVisual _visual;
@@ -28,6 +29,10 @@ namespace TeachersCat.Gameplay
         private PathFollower _follower;
         private InputReader _input;
         private CharacterControllerMotor _motor;
+        private PlatformPassenger _passenger;
+        private PathMotionRequest _preparedMotion;
+        private bool _stepPrepared;
+        private bool _wasGrounded;
         private PlayerRules _rules;
         private DirectionDoubleTap _doubleTap;
         private bool _ready;
@@ -51,6 +56,10 @@ namespace TeachersCat.Gameplay
             _controller = GetComponent<CharacterController>();
             _follower = GetComponent<PathFollower>();
             _input = GameServices.Input;
+            _passenger = GetComponent<PlatformPassenger>();
+            // 已有场景也需要显式补齐调度入口，不能依赖重新添加 PlayerController。
+            if (!_passenger) _passenger = gameObject.AddComponent<PlatformPassenger>();
+            if (!GetComponent<PlayerPlatformStepPreparation>()) gameObject.AddComponent<PlayerPlatformStepPreparation>();
         }
         private void Start()
         {
@@ -89,6 +98,7 @@ namespace TeachersCat.Gameplay
             }
             if (DebugOverrideActive) _abilities = CreateDebugAbilities();
             _motor = new CharacterControllerMotor(_controller, _follower, config);
+            _passenger.Bind(_motor);
             _rules = new PlayerRules(config, _abilities);
             _doubleTap = new DirectionDoubleTap(config.DoubleTapWindow);
             _rules.Reset(_motor.ProbeGround());
@@ -141,6 +151,7 @@ namespace TeachersCat.Gameplay
                 _rules.ApplyGroundedConfig(config, abilities);
                 _motor?.Dispose();
                 _motor = motor;
+                _passenger.Bind(_motor);
                 _motor.ProbeGround();
                 _doubleTap = new DirectionDoubleTap(config.DoubleTapWindow);
                 _abilities = abilities;
@@ -211,9 +222,15 @@ namespace TeachersCat.Gameplay
             _abilities = abilities ?? ChapterAbilitySet.Empty;
             _rules?.SetAbilities(_abilities);
         }
-        private void FixedUpdate()
+        internal void PreparePlatformFixedStep()
         {
-            if (!_ready || _suspended) return;
+            _stepPrepared = false;
+            if (!_ready || _suspended || !isActiveAndEnabled)
+            {
+                if (_passenger) { _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
+                return;
+            }
+            _passenger.RefreshSupport();
             // 已到达的输入回调在下一个模拟步边界仅消费一次。
             // 玩法时间窗口使用模拟步长，不累计暂停期间的现实时间。
             while (_input.TryDequeue(out var command))
@@ -242,8 +259,19 @@ namespace TeachersCat.Gameplay
                 }
             }
             _rules.SetGroundSurface(_motor.GroundSurface);
-            bool wasGrounded = _rules.IsGrounded;
-            var request = _rules.BeginStep(Time.fixedDeltaTime);
+            _wasGrounded = _rules.IsGrounded;
+            _preparedMotion = _rules.BeginStep(Time.fixedDeltaTime);
+            _passenger.CarryAllowed = !_rules.JumpStartedThisStep && !_rules.DashStartedThisStep && !_rules.DashEndedThisStep &&
+                !_rules.IsJumping && !_rules.DashActive && !_rules.DashFall && _rules.IsGrounded;
+            if (!_passenger.CarryAllowed) _passenger.ClearSupport();
+            _stepPrepared = true;
+        }
+        private void FixedUpdate()
+        {
+            if (!_stepPrepared || !_ready || _suspended) return;
+            _stepPrepared = false;
+            // 携带不计入短冲自身距离，但实际移动不能冒充整步安全静止。
+            if (_passenger.ActualCarryDelta.sqrMagnitude > 1e-10f) _rules.NotifyActivity();
             if (_rules.HasSplitMotion)
             {
                 // 到期前后的位移分别碰撞，不能把冲刺与反向普通移动相抵后漏过墙面。
@@ -258,12 +286,12 @@ namespace TeachersCat.Gameplay
             }
             else
             {
-                var result = _motor.Move(request, Time.fixedDeltaTime);
+                var result = _motor.Move(_preparedMotion, Time.fixedDeltaTime);
                 _rules.CompleteStep(result);
             }
             _rules.SetGroundSurface(_motor.GroundSurface);
             // 起跳（含缓冲/墙A/B）、走落与落地均建立新的手势边界，保留按住但不合成首击。
-            if (_rules.JumpStartedThisStep || wasGrounded != _rules.IsGrounded)
+            if (_rules.JumpStartedThisStep || _wasGrounded != _rules.IsGrounded)
                 _doubleTap.Reset(_input.Move);
             // 立即按顺序派发，避免多个固定步覆盖一次性事件。
             if (_visual) _visual.Render(new PlayerRenderSnapshot(_rules));
@@ -303,6 +331,8 @@ namespace TeachersCat.Gameplay
         private void SuspendInput()
         {
             _suspended = true;
+            _stepPrepared = false;
+            if (_passenger) { _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
             _input?.SetGameplayEnabled(false);
             _rules?.ClearInput();
             _doubleTap?.Reset();

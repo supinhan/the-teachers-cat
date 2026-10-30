@@ -5,10 +5,11 @@ using UnityEngine;
 namespace TeachersCat.Gameplay
 {
     /// <summary>
-    /// 首阶段平移平台：只接受无旋转、单位世界缩放的单 BoxCollider 运动学刚体。
-    /// 不推挤角色、不携带乘员；扫掠中任何实体阻挡都拒绝整步，不修改碰撞忽略关系。
+    /// 普通平移平台：只接受无旋转、单位世界缩放的单 BoxCollider 运动学刚体。
+    /// 仅携带真实接地且获授权的路径乘员；只读预检全体后统一提交，不推挤非乘员。
     /// 外部先 prepare，再由 FixedUpdate 或固定步协调器 commit；没有请求时保持静止。
     /// </summary>
+    [DefaultExecutionOrder(-100)]
     [DisallowMultipleComponent, RequireComponent(typeof(BoxCollider), typeof(Rigidbody))]
     public sealed class MovingPlatform : MonoBehaviour
     {
@@ -20,6 +21,7 @@ namespace TeachersCat.Gameplay
         private BoxCollider _box;
         private Rigidbody _body;
         private readonly List<Collider> _colliders = new List<Collider>(4);
+        private readonly List<PlatformPassenger> _riders = new List<PlatformPassenger>(16);
         private bool _prepared;
         private Vector3 _plannedDelta;
         private Vector3 _preparedPosition;
@@ -65,6 +67,9 @@ namespace TeachersCat.Gameplay
             CancelPreparedMove();
             ResetMotion();
             Platforms.Remove(this);
+            for (int i = 0; i < PlatformPassenger.Count; i++)
+                if (PlatformPassenger.At(i).Support == this) PlatformPassenger.At(i).ClearSupport();
+            _riders.Clear();
             Unavailable?.Invoke(this);
         }
 
@@ -131,13 +136,15 @@ namespace TeachersCat.Gameplay
             if (!IsConfigurationValid() || transform.position != _preparedPosition) return false;
             Physics.SyncTransforms();
             if (!CanTraverse(_plannedDelta)) return false;
-            // 全路径已预检查；一次提交避免中途移动后发现阻挡而留下半步结果。
-            // 不调用角色 Move，不产生平台主动挤压；后续统一协调器负责乘员运动事务。
+            // 全部乘员和平台均已完成只读预检，再提交；不能先挪部分角色再发现阻挡。
+            // 角色先移动且临时忽略支撑，下降时平台不会卡住胶囊。
+            for (int i = 0; i < _riders.Count; i++) _riders[i].CommitCarry(_plannedDelta, _plannedDt, this);
             _body.position = PreviousWorldPosition + _plannedDelta;
             CurrentWorldPosition = _body.position;
             ActualDelta = CurrentWorldPosition - PreviousWorldPosition;
             Velocity = ActualDelta / _plannedDt;
             Physics.SyncTransforms();
+            for (int i = 0; i < _riders.Count; i++) _riders[i].AfterCommit(this);
             return true;
         }
 
@@ -151,6 +158,8 @@ namespace TeachersCat.Gameplay
         private bool Blocks(Collider other)
         {
             if (!other || other == _box || !other.enabled || other.isTrigger) return false;
+            for (int i = 0; i < _riders.Count; i++)
+                if (_riders[i].Controller == other) return false;
             return !Physics.GetIgnoreLayerCollision(gameObject.layer, other.gameObject.layer) &&
                 !Physics.GetIgnoreCollision(_box, other);
         }
@@ -165,7 +174,7 @@ namespace TeachersCat.Gameplay
             {
                 var other = _overlaps[i];
                 if (!Blocks(other)) continue;
-                // 接触也保守拒绝：首阶段不承诺贴地滑动或乘员承载。
+                // 非乘员接触也保守拒绝；不承诺贴地滑动或主动推挤。
                 return false;
             }
             return true;
@@ -173,6 +182,17 @@ namespace TeachersCat.Gameplay
 
         private bool CanTraverse(Vector3 delta)
         {
+            _riders.Clear();
+            for (int i = 0; i < PlatformPassenger.Count; i++)
+            {
+                var passenger = PlatformPassenger.At(i);
+                passenger.RefreshSupport();
+                if (!passenger.IsRider(this)) continue;
+                _riders.Add(passenger);
+            }
+            // 注册顺序不是事务提交顺序；身份排序使交换启用顺序不改变结果。
+            _riders.Sort((a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
+            for (int i = 0; i < _riders.Count; i++) if (!_riders[i].Preflight(delta, this)) return false;
             float distance = delta.magnitude;
             if (!Finite(distance) || distance > SegmentLength * MaxSegments) return false;
             Vector3 center = transform.TransformPoint(_box.center);
