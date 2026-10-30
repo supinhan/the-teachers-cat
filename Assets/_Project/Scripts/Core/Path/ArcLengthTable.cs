@@ -112,6 +112,59 @@ namespace TeachersCat.Core
             return ProjectRange(position, first, last);
         }
 
+        /// <summary>
+        /// 仅在闭区间 [minS, maxS] 内寻找 XZ 平面上的最近点；区间会截断到 [0, Length]。
+        /// x、z 和区间端点必须有限；忽略 y，允许零宽区间。
+        /// </summary>
+        public float ProjectIntervalXZ(Vector3 position, float minS, float maxS)
+        {
+            if (float.IsNaN(position.x) || float.IsInfinity(position.x) ||
+                float.IsNaN(position.z) || float.IsInfinity(position.z))
+                throw new ArgumentException("[ArcLengthTable] 投影位置的 x、z 必须为有限数值。", nameof(position));
+            if (float.IsNaN(minS) || float.IsInfinity(minS))
+                throw new ArgumentException("[ArcLengthTable] minS 必须为有限数值。", nameof(minS));
+            if (float.IsNaN(maxS) || float.IsInfinity(maxS))
+                throw new ArgumentException("[ArcLengthTable] maxS 必须为有限数值。", nameof(maxS));
+            // 先检查原始顺序，避免截断后掩盖反向区间。
+            if (minS > maxS)
+                throw new ArgumentException("[ArcLengthTable] minS 不能大于 maxS。", nameof(minS));
+
+            minS = Clamp(minS);
+            maxS = Clamp(maxS);
+            if (minS == maxS) return minS;
+
+            int first = FindSegment(minS, out _);
+            int last = FindSegment(maxS, out _);
+            double bestDistance = double.PositiveInfinity;
+            float bestS = minS;
+            for (int i = first; i <= last; i++)
+            {
+                float start = _lengths[i];
+                float span = _lengths[i + 1] - start;
+                if (span <= 0) continue;
+                // 每段只允许落在该段与查询区间的交集内，不能仅限制线段下标。
+                float minK = Mathf.Clamp01((minS - start) / span);
+                float maxK = Mathf.Clamp01((maxS - start) / span);
+                var a = _points[i];
+                // 使用双精度中间量，避免有限但很大的查询坐标在平方时溢出。
+                double dx = (double)_points[i + 1].x - a.x;
+                double dz = (double)_points[i + 1].z - a.z;
+                double px = (double)position.x - a.x;
+                double pz = (double)position.z - a.z;
+                float k = Mathf.Clamp((float)((px * dx + pz * dz) / (dx * dx + dz * dz)), minK, maxK);
+                double ex = dx * k - px;
+                double ez = dz * k - pz;
+                double distance = ex * ex + ez * ez;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    // 最后截断以消除浮点插值可能造成的区间边界误差。
+                    bestS = Mathf.Clamp(start + span * k, minS, maxS);
+                }
+            }
+            return bestS;
+        }
+
         private float ProjectRange(Vector3 position, int firstSegment, int lastSegment)
         {
             var p = new Vector3(position.x, 0, position.z);
