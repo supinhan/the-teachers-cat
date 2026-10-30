@@ -26,14 +26,101 @@ namespace TeachersCat.Gameplay
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetRegistry() => Passengers.Clear();
         private void OnEnable() { if (!Passengers.Contains(this)) Passengers.Add(this); }
-        private void OnDisable() { ClearSupport(); CarryAllowed = false; Passengers.Remove(this); }
+        private void OnDisable() { ClearOwnStep(); ClearSupport(); CarryAllowed = false; Passengers.Remove(this); }
 
         public void Bind(CharacterControllerMotor motor)
         {
+            ClearOwnStep();
             ClearSupport();
             _motor = motor ?? throw new ArgumentNullException(nameof(motor), "[PlatformPassenger] 运动适配器不能为空。");
             if (_motor.Controller.gameObject != gameObject)
                 throw new ArgumentException("[PlatformPassenger] 只能绑定同一物体的运动适配器。", nameof(motor));
+        }
+
+        private PlatformCharacterStepContext _ownStep;
+        private bool _hasOwnStep;
+
+        internal bool HasPublishedOwnStep => _hasOwnStep;
+        internal Bounds CurrentExpandedBounds
+        {
+            get
+            {
+                var bounds = Controller.bounds;
+                float skin = Controller.skinWidth;
+                bounds.Expand(new Vector3(2 * (skin + .02f), 2 * skin, 2 * (skin + .02f)));
+                return bounds;
+            }
+        }
+
+        public void ClearOwnStep() { _hasOwnStep = false; }
+
+        /// <summary>由角色准备阶段发布；无拆分时 firstMotion 必须为完整请求。</summary>
+        public void PublishOwnStep(float stepTime, Vector3 startPosition, float currentS,
+            PathMotionRequest firstMotion, PathMotionRequest secondMotion, bool hasSplit)
+        {
+            ClearOwnStep();
+            if (!isActiveAndEnabled || _motor == null || !Controller || !Controller.enabled || !_motor.Follower.HasPath) return;
+            _ownStep = new PlatformCharacterStepContext(stepTime, startPosition, currentS,
+                firstMotion, secondMotion, hasSplit, _motor.Follower, Controller);
+            _hasOwnStep = true;
+        }
+
+        private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+        private static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+
+        /// <summary>只接受当前步、原路径及原姿态的直线运动；包含每个拆分极点与完整胶囊。</summary>
+        public bool TryGetOwnMotionEnvelope(out Bounds envelope)
+        {
+            envelope = default;
+            if (!_hasOwnStep || !isActiveAndEnabled || _motor == null || !Controller || !Controller.enabled) return false;
+            var c = _ownStep;
+            var follower = _motor.Follower;
+            var t = transform;
+            if (c.StepTime != Time.fixedTime || !follower.HasPath || follower.Path != c.Path ||
+                !ReferenceEquals(follower.Path.Table, c.Table) || follower.S != c.CurrentS ||
+                !t.position.Equals(c.StartPosition) || !t.localToWorldMatrix.Equals(c.Pose) ||
+                !c.Path.transform.localToWorldMatrix.Equals(c.PathPose) ||
+                !Controller.center.Equals(c.Center) || Controller.radius != c.Radius ||
+                Controller.height != c.Height || Controller.skinWidth != c.Skin ||
+                (t.TransformVector(Vector3.up) - Vector3.up).sqrMagnitude > 1e-8f ||
+                (t.TransformVector(Vector3.right) - Vector3.right).sqrMagnitude > 1e-8f ||
+                (t.TransformVector(Vector3.forward) - Vector3.forward).sqrMagnitude > 1e-8f ||
+                !Finite(c.StartPosition) || !Finite(c.CurrentS) || !Finite(c.Radius) || !Finite(c.Height) ||
+                !Finite(c.Skin) || !Finite(c.Center) || c.Radius <= 0 || c.Height < c.Radius * 2 || c.Skin < 0 ||
+                !Finite(c.FirstMotion.DeltaS) || !Finite(c.FirstMotion.DeltaY) ||
+                (c.HasSplit && (!Finite(c.SecondMotion.DeltaS) || !Finite(c.SecondMotion.DeltaY)))) return false;
+            float s1 = c.Table.Clamp(c.CurrentS + c.FirstMotion.DeltaS);
+            float s2 = c.HasSplit ? c.Table.Clamp(s1 + c.SecondMotion.DeltaS) : s1;
+            if (!Straight(c.Table, c.CurrentS, s1) || !Straight(c.Table, s1, s2)) return false;
+            Vector3 first = c.Table.Evaluate(s1); first.y = c.StartPosition.y + c.FirstMotion.DeltaY;
+            Vector3 second = c.Table.Evaluate(s2); second.y = first.y + (c.HasSplit ? c.SecondMotion.DeltaY : 0);
+            if (!Finite(first) || !Finite(second)) return false;
+            // 同时覆盖原始偏离位置及理想路径位置；水平额外包含 Motor 的 .02 投影修正。
+            envelope = new Bounds(c.StartPosition + c.Center, Vector3.zero);
+            envelope.Encapsulate(first + c.Center);
+            envelope.Encapsulate(second + c.Center);
+            Vector3 projected = c.Table.Evaluate(c.CurrentS); projected.y = c.StartPosition.y;
+            envelope.Encapsulate(projected + c.Center);
+            envelope.Expand(new Vector3(2 * (c.Radius + c.Skin + .02f), c.Height + 2 * c.Skin,
+                2 * (c.Radius + c.Skin + .02f)));
+            return true;
+        }
+
+        private static bool Straight(ArcLengthTable table, float from, float to)
+        {
+            // 水平弧长等于端点弦长才是直线；拆分分别校验，反向折返不能相抵。
+            // 远坐标查表会产生浮点舍入，采用与平台承载一致的毫米容差。
+            return Mathf.Abs(Vector3.Distance(table.Evaluate(from), table.Evaluate(to)) - Mathf.Abs(to - from)) <= .001f;
+        }
+
+        internal bool SeparatesAbove(Bounds platform, Vector3 delta)
+        {
+            // 仅允许原本贴顶且全程向上/静止、平台严格下降的安全分离；不放行穿越顶面。
+            if (delta.y >= 0 || !TryGetOwnMotionEnvelope(out _)) return false;
+            var c = _ownStep;
+            float foot = c.StartPosition.y + c.Center.y - c.Height * .5f;
+            return foot >= platform.max.y - Mathf.Min(.05f, c.Skin + .002f) &&
+                c.FirstMotion.DeltaY >= 0 && (!c.HasSplit || c.SecondMotion.DeltaY >= 0);
         }
 
         public void ClearSupport() { Support = null; _motor?.ClearGroundSupport(); }

@@ -227,7 +227,7 @@ namespace TeachersCat.Gameplay
             _stepPrepared = false;
             if (!_ready || _suspended || !isActiveAndEnabled)
             {
-                if (_passenger) { _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
+                if (_passenger) { _passenger.ClearOwnStep(); _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
                 return;
             }
             _passenger.RefreshSupport();
@@ -261,6 +261,9 @@ namespace TeachersCat.Gameplay
             _rules.SetGroundSurface(_motor.GroundSurface);
             _wasGrounded = _rules.IsGrounded;
             _preparedMotion = _rules.BeginStep(Time.fixedDeltaTime);
+            _passenger.PublishOwnStep(Time.fixedTime, transform.position, _follower.S,
+                _rules.HasSplitMotion ? _rules.FirstMotion : _preparedMotion,
+                _rules.HasSplitMotion ? _rules.SecondMotion : default, _rules.HasSplitMotion);
             _passenger.CarryAllowed = !_rules.JumpStartedThisStep && !_rules.DashStartedThisStep && !_rules.DashEndedThisStep &&
                 !_rules.IsJumping && !_rules.DashActive && !_rules.DashFall && _rules.IsGrounded;
             if (!_passenger.CarryAllowed) _passenger.ClearSupport();
@@ -332,7 +335,7 @@ namespace TeachersCat.Gameplay
         {
             _suspended = true;
             _stepPrepared = false;
-            if (_passenger) { _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
+            if (_passenger) { _passenger.ClearOwnStep(); _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
             _input?.SetGameplayEnabled(false);
             _rules?.ClearInput();
             _doubleTap?.Reset();

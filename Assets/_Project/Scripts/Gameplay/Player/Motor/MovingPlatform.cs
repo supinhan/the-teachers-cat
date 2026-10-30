@@ -190,11 +190,30 @@ namespace TeachersCat.Gameplay
                 if (!passenger.IsRider(this)) continue;
                 _riders.Add(passenger);
             }
+            float distance = delta.magnitude;
+            if (!Finite(distance) || distance > SegmentLength * MaxSegments) return false;
+            Bounds platformBounds = _box.bounds;
+            Bounds swept = platformBounds;
+            var endBounds = platformBounds; endBounds.center += delta;
+            swept.Encapsulate(endBounds.min); swept.Encapsulate(endBounds.max);
+            // 先检查所有非乘员未来包络，再做既有静态查询及乘员预检，提交前不移动任何角色。
+            for (int i = 0; i < PlatformPassenger.Count; i++)
+            {
+                var passenger = PlatformPassenger.At(i);
+                // 仍尊重现有碰撞对；此处不承诺运行时被 OneWay 忽略的 MovingPlatform 混用。
+                if (passenger.IsRider(this) || !Blocks(passenger.Controller)) continue;
+                bool hasEnvelope = passenger.TryGetOwnMotionEnvelope(out Bounds envelope);
+                if (hasEnvelope && swept.Intersects(envelope) &&
+                    !passenger.SeparatesAbove(platformBounds, delta)) return false;
+                // 固定步曾发布但失效的局部快照也不能按静止角色放行；帧外 prepare 仍由提交重检。
+                if (!hasEnvelope && Time.inFixedTimeStep && passenger.HasPublishedOwnStep &&
+                    swept.Intersects(passenger.CurrentExpandedBounds)) return false;
+                // 缺失/过期快照不假定未来静止；只保留下面原有 BoxCast 的静态 fail-closed 保证。
+                // 不能以远处未发布快照的测试对象为由，全局拒绝所有平台请求。
+            }
             // 注册顺序不是事务提交顺序；身份排序使交换启用顺序不改变结果。
             _riders.Sort((a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
             for (int i = 0; i < _riders.Count; i++) if (!_riders[i].Preflight(delta, this)) return false;
-            float distance = delta.magnitude;
-            if (!Finite(distance) || distance > SegmentLength * MaxSegments) return false;
             Vector3 center = transform.TransformPoint(_box.center);
             if (!ClearAt(center)) return false;
             if (distance <= 0f) return true;
