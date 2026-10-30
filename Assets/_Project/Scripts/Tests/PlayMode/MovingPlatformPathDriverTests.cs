@@ -51,12 +51,42 @@ namespace TeachersCat.Tests
         {
             var driver = Create(Vector3.right, 2f, 0f);
             Vector3 start = driver.transform.position;
-            yield return null;
             Assert.That(driver.transform.position, Is.EqualTo(start));
             yield return new WaitForFixedUpdate();
             Assert.That(driver.transform.position.x, Is.EqualTo(start.x + 2f * Time.fixedDeltaTime).Within(.002f));
             for (int i = 0; i < 40; i++) yield return new WaitForFixedUpdate();
             Assert.That(driver.transform.position.x, Is.LessThan(start.x + 1.01f));
+        }
+
+        [UnityTest]
+        public IEnumerator EndpointWaitExpiresAndReturnsInsteadOfWaitingForever()
+        {
+            float dt = Time.fixedDeltaTime;
+            var driver = Create(Vector3.right * .125f, .125f / dt, dt * 3);
+            float start = driver.transform.position.x;
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position.x, Is.EqualTo(start + .125f).Within(.002f));
+            for (int i = 0; i < 3; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                Assert.That(driver.transform.position.x, Is.EqualTo(start + .125f).Within(.002f));
+            }
+            // 浮点时间允许额外一步，不允许永久重复重置等待。
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position.x, Is.EqualTo(start).Within(.002f));
+        }
+
+        [UnityTest]
+        public IEnumerator InvalidSpeedDoesNotMovePlatform()
+        {
+            var driver = Create(Vector3.up, float.NaN, 0);
+            Vector3 start = driver.transform.position;
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position, Is.EqualTo(start));
+            Set(driver, "_speed", -1f);
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position, Is.EqualTo(start));
         }
 
         [UnityTest]

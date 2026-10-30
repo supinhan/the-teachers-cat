@@ -21,6 +21,7 @@ namespace TeachersCat.Gameplay
         private bool _forward = true;
         private float _waitRemaining;
         private bool _playing;
+        private bool _waitingAtEndpoint;
 
         public Vector3 StartWorldPosition => _start;
         public Vector3 EndWorldPosition => _end;
@@ -37,11 +38,6 @@ namespace TeachersCat.Gameplay
         private void OnEnable()
         {
             if (_platform == null) _platform = GetComponent<MovingPlatform>();
-            if (_start == default && _end == default)
-            {
-                _start = transform.position;
-                _end = _start + _endOffset;
-            }
             _playing = _playOnEnable;
         }
 
@@ -54,23 +50,33 @@ namespace TeachersCat.Gameplay
             if (!playing) _platform?.CancelPreparedMove();
         }
 
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
         private void FixedUpdate()
         {
-            if (!_playing || !_platform || !_platform.IsConfigurationValid()) return;
+            if (!_playing || !_platform || !_platform.IsConfigurationValid() ||
+                !Finite(_speed) || _speed <= 0 || !Finite(_waitAtEnds) || _waitAtEnds < 0 ||
+                !Finite(_endOffset.x) || !Finite(_endOffset.y) || !Finite(_endOffset.z)) return;
+            // Inspector 运行时改终点偏移也相对最初起点，不重置平台位置。
+            _end = _start + _endOffset;
             float dt = Time.fixedDeltaTime;
             Vector3 target = _forward ? _end : _start;
             Vector3 current = _platform.CurrentWorldPosition;
-            if (current == default && transform.position != default) current = transform.position;
             Vector3 toTarget = target - current;
             float distance = toTarget.magnitude;
             if (distance <= .00001f)
             {
-                if (_waitRemaining <= 0f) _waitRemaining = _waitAtEnds;
+                if (!_waitingAtEndpoint)
+                {
+                    _waitingAtEndpoint = true;
+                    _waitRemaining = _waitAtEnds;
+                }
                 if (_waitRemaining > 0f)
                 {
                     _waitRemaining = Mathf.Max(0f, _waitRemaining - dt);
                     return;
                 }
+                _waitingAtEndpoint = false;
                 _forward = !_forward;
                 target = _forward ? _end : _start;
                 toTarget = target - current;
