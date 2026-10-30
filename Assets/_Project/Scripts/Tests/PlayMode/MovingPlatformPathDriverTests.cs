@@ -90,6 +90,50 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
+        public IEnumerator BlockedRequestRetriesWithoutAdvancingEndpointOrWaitPhase()
+        {
+            float dt = Time.fixedDeltaTime;
+            var driver = Create(Vector3.right * .125f, .125f / dt, dt * 2);
+            Vector3 start = driver.transform.position;
+            var wall = new GameObject("EndpointBlocker");
+            wall.transform.SetParent(_root.transform, false);
+            wall.transform.position = start + Vector3.right * .6f;
+            wall.AddComponent<BoxCollider>().size = new Vector3(.1f, 3, 3);
+            Physics.SyncTransforms();
+            for (int i = 0; i < 5; i++) yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position, Is.EqualTo(start));
+            driver.SetPlaying(false);
+            Object.Destroy(wall);
+            yield return null;
+            // 暂停不会倒向或把被拒绝请求当成已经到达端点。
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position, Is.EqualTo(start));
+            driver.SetPlaying(true);
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position.x, Is.EqualTo(start.x + .125f).Within(.002f));
+            for (int i = 0; i < 8; i++) yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position.x, Is.InRange(start.x - .002f, start.x + .127f));
+        }
+
+        [UnityTest]
+        public IEnumerator DisableEnablePreservesOriginalEndpoints()
+        {
+            var driver = Create(Vector3.up, 2f, 0f);
+            yield return new WaitForFixedUpdate();
+            Vector3 start = driver.StartWorldPosition;
+            Vector3 end = driver.EndWorldPosition;
+            driver.enabled = false;
+            Vector3 paused = driver.transform.position;
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.transform.position, Is.EqualTo(paused));
+            driver.enabled = true;
+            yield return new WaitForFixedUpdate();
+            Assert.That(driver.StartWorldPosition, Is.EqualTo(start));
+            Assert.That(driver.EndWorldPosition, Is.EqualTo(end));
+            Assert.That(driver.transform.position.y, Is.GreaterThan(paused.y));
+        }
+
+        [UnityTest]
         public IEnumerator PauseCancelsPendingMotionAndDoesNotTeleport()
         {
             var driver = Create(Vector3.up, 2f, .2f);
