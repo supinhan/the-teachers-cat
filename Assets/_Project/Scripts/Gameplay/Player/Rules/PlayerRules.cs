@@ -52,6 +52,15 @@ namespace TeachersCat.Gameplay
         public bool WallRefreshedThisStep { get; private set; }
         public bool WallJumpStartedThisStep { get; private set; }
         private float _stepDt;
+        private const double IdleStretchDelay = 5;
+        private double _idleElapsed;
+        private bool _crouchHeld, _idleSafeAtStepStart, _idleStretchConsumed;
+        /// <summary>伸懒腰是持续显示事实，不限制运动；只由输入、安全条件或权限撤销中断。</summary>
+        public bool IdleStretchActive { get; private set; }
+        public float IdleElapsed => (float)_idleElapsed;
+        /// <summary>仅在 CompleteStep 启动时置位，下次 BeginStep 清除；即时输入不会抹掉启动事件。</summary>
+        public bool IdleStretchStartedThisStep { get; private set; }
+        public long IdleStretchActionId { get; private set; }
         public int Facing { get; private set; } = 1;
         public bool IsGrounded { get; private set; }
         public bool IsJumping => _jumping;
@@ -76,18 +85,43 @@ namespace TeachersCat.Gameplay
             Reset(true);
         }
 
-        public void SetAbilities(ChapterAbilitySet abilities) => _abilities = abilities ?? ChapterAbilitySet.Empty;
-        public void AcceptMove(float move) => _move = move > .01f ? 1 : move < -.01f ? -1 : 0;
+        public void SetAbilities(ChapterAbilitySet abilities)
+        {
+            _abilities = abilities ?? ChapterAbilitySet.Empty;
+            if (!_abilities.Contains(SkillIds.IdleStretch)) InterruptIdleStretch();
+        }
+        /// <summary>任何有效玩法操作（包括未授权操作）重开无操作周期；不清除本步启动事件。</summary>
+        public void NotifyActivity()
+        {
+            InterruptIdleStretch();
+            _idleStretchConsumed = false;
+            _idleSafeAtStepStart = false;
+        }
+        public void SetCrouchHeld(bool held)
+        {
+            if (_crouchHeld != held) NotifyActivity();
+            _crouchHeld = held;
+        }
+        public void AcceptMove(float move)
+        {
+            if (float.IsNaN(move) || float.IsInfinity(move)) return;
+            float next = move > .01f ? 1 : move < -.01f ? -1 : 0;
+            if (next != 0 || next != _move) NotifyActivity();
+            _move = next;
+        }
         /// <summary>只缓存合法方向的动作意图；能力与空冲次数一律在 BeginStep 鉴权。</summary>
         public void AcceptDash(int direction)
         {
-            if (direction == -1 || direction == 1) _pendingDash = direction;
+            if (direction != -1 && direction != 1) return;
+            NotifyActivity();
+            _pendingDash = direction;
         }
         public void PressJump(long sequence)
         {
             if (sequence <= _lastSeenJump) return;
             _lastSeenJump = sequence;
             if (_jumpHeld) return;
+            NotifyActivity();
             _jumpHeld = true;
             // 短冲及专用下落期间只更新按住/去重历史，不能形成落地缓冲。
             if (DashActive || DashFall) return;
@@ -101,11 +135,17 @@ namespace TeachersCat.Gameplay
             _bufferRemaining = _config.JumpBufferTime;
             _hasBufferedJump = true;
         }
-        public void ReleaseJump() => _jumpHeld = false;
+        public void ReleaseJump()
+        {
+            if (_jumpHeld) NotifyActivity();
+            _jumpHeld = false;
+        }
 
         public void ClearInput(float move = 0, bool jumpHeld = false)
         {
+            NotifyActivity();
             AcceptMove(move);
+            _crouchHeld = false;
             _jumpHeld = jumpHeld;
             _pendingDash = 0;
             _pendingBEligible = false;
@@ -117,6 +157,7 @@ namespace TeachersCat.Gameplay
         public void Reset(bool grounded)
         {
             ClearInput();
+            IdleStretchStartedThisStep = false; IdleStretchActionId = 0;
             IsGrounded = grounded; VerticalSpeed = 0; _jumping = false;
             JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
             _lockedDirection = 0; _coyoteAvailable = grounded;
@@ -138,6 +179,9 @@ namespace TeachersCat.Gameplay
         {
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt), "[PlayerRules] 时间步长必须为大于零的有限数值。");
             _stepDt = dt;
+            IdleStretchStartedThisStep = false;
+            _idleSafeAtStepStart = IsIdleSafe();
+            if (!_idleSafeAtStepStart) InterruptIdleStretch();
             DashStartedThisStep = DashEndedThisStep = false; DashBlocked = false;
             HasSplitMotion = false; FirstMotion = SecondMotion = default;
             FirstMotionDuration = SecondMotionDuration = 0;
@@ -301,6 +345,44 @@ namespace TeachersCat.Gameplay
                 _bufferRemaining -= _stepDt;
                 if (_bufferRemaining < 0) _hasBufferedJump = false;
             }
+            CompleteIdleStretch(result);
+        }
+
+        private bool IsIdleSafe() => _abilities.Contains(SkillIds.IdleStretch) && IsGrounded &&
+            !_jumping && !DashActive && !DashFall && !_jumpHeld && !_crouchHeld &&
+            _move == 0 && VerticalSpeed == 0 && !_hasBufferedJump && _pendingDash == 0;
+
+        private void InterruptIdleStretch()
+        {
+            IdleStretchActive = false;
+            _idleElapsed = 0;
+            _idleSafeAtStepStart = false;
+        }
+
+        private void CompleteIdleStretch(in MotorResult result)
+        {
+            // 仅累计整个时间步都安全的真实静止接地；落地步不能把空中时间算入。
+            // 允许 CharacterController 的 1e-5 米接触浮点抖动，不把明确位移算作静止。
+            const float stationaryTolerance = .00001f;
+            if (!_idleSafeAtStepStart || !IsIdleSafe() || !result.Grounded ||
+                result.SideHit || result.CeilingHit ||
+                !(Math.Abs(result.ActualDeltaS) <= stationaryTolerance) ||
+                !(Math.Abs(result.ActualDeltaY) <= stationaryTolerance) ||
+                LandedThisStep || JumpStartedThisStep || _stepHadDash)
+            {
+                InterruptIdleStretch();
+                return;
+            }
+            if (_idleStretchConsumed) return;
+            // double 累加避免常见固定 dt 的浮点漂移；微秒容差不应把明显不足 5s 的步提前触发。
+            _idleElapsed = Math.Min(IdleStretchDelay, _idleElapsed + _stepDt);
+            if (IdleStretchDelay - _idleElapsed > .000001) return;
+            _idleElapsed = IdleStretchDelay;
+            _idleStretchConsumed = true;
+            IdleStretchActive = true;
+            IdleStretchStartedThisStep = true;
+            ActionInstanceId++;
+            IdleStretchActionId = ActionInstanceId;
         }
 
         private void ReduceWallContact(in MotorResult result)

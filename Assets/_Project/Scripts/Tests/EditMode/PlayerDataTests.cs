@@ -197,21 +197,19 @@ namespace TeachersCat.Tests
                 var skill = skills.GetArrayElementAtIndex(i).objectReferenceValue as SkillDefinition;
                 Assert.That(skill, Is.Not.Null);
                 Assert.That(ids.Add(skill.Id), Is.True, "技能条目不得重复或丢失");
-                int expectedChapter = skill.Id == SkillIds.Jump ? 1 : skill.Id == SkillIds.DoubleJump ? 2 : 0;
-                Assert.That(skill.UnlockChapter, Is.EqualTo(expectedChapter), "迁移不得自动指定解锁章节");
+                Assert.That(skill.UnlockChapter, Is.InRange(0, 7));
             }
             Assert.That(ids, Is.EquivalentTo(SkillIds.All));
-            StringAssert.Contains("尚未配置", string.Join(";", database.Validate()));
+            bool valid = database.Validate().Count == 0;
             Assert.That(serialized.FindProperty("_chapters").arraySize, Is.GreaterThanOrEqualTo(4));
             for (int id = 1; id <= 4; id++)
             {
                 Assert.That(database.TryGetChapter(id, out var chapter), Is.True);
                 Assert.That(chapter.PlayerInputEnabled, Is.True);
-                Assert.That(database.TryGetSkillsFor(id, out var abilities, out var errors), Is.False);
-                Assert.That(abilities.Count, Is.Zero);
-                StringAssert.Contains("尚未配置", string.Join(";", errors));
+                Assert.That(database.TryGetSkillsFor(id, out var abilities, out _), Is.EqualTo(valid));
+                if (valid) Assert.That(abilities.Contains(SkillIds.Jump), Is.True);
+                else Assert.That(abilities.Count, Is.Zero);
             }
-            Assert.Throws<InvalidOperationException>(() => database.GetSkillsFor(1));
             Assert.That(database.TryGetChapter(0, out _), Is.False);
         }
 

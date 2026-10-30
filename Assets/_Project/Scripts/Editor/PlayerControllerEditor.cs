@@ -31,7 +31,7 @@ namespace TeachersCat.Editor
                     DrawSkill(debug, "AirDash", "空中短冲（依赖 A、短冲）");
                     DrawSkill(debug, "Roll", "翻滚（依赖短冲，尚未实现）");
                     DrawSkill(debug, "Crouch", "下蹲（尚未实现）");
-                    DrawSkill(debug, "IdleStretch", "待机伸展（尚未实现）");
+                    DrawSkill(debug, "IdleStretch", "待机伸展（安全静止 5 秒）");
                 }
                 bool changed = EditorGUI.EndChangeCheck();
                 serializedObject.ApplyModifiedProperties();
@@ -41,6 +41,13 @@ namespace TeachersCat.Editor
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox("修改 GameConfig 资产后，点击下方按钮重新应用。仅在角色接地且未执行跳跃时可用；同时重新解析当前章节权限，清空输入缓冲，不改变角色位置。配置资产的运行时编辑可能保留到退出运行模式后。", MessageType.Info);
             var player = (PlayerController)target;
+            if (Application.isPlaying)
+            {
+                var snapshot = player.Snapshot;
+                EditorGUILayout.LabelField("安全待机计时", snapshot.IdleElapsed.ToString("F2") + " / 5 秒");
+                EditorGUILayout.LabelField("伸懒腰", snapshot.IdleStretchActive ? "已触发（输入立即打断）" : "未触发");
+                Repaint();
+            }
             using (new EditorGUI.DisabledScope(!Application.isPlaying || !player.isActiveAndEnabled))
             {
                 if (GUILayout.Button("运行时重新应用配置"))

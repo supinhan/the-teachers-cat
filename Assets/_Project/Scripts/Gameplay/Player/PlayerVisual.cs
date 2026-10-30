@@ -1,3 +1,4 @@
+using System;
 using TeachersCat.Rendering;
 using UnityEngine;
 
@@ -14,6 +15,15 @@ namespace TeachersCat.Gameplay
         [Tooltip("原图朝左时勾选")]
         [SerializeField] private bool _artFacesLeft = true;
 
+        [Header("可选持续效果根（美术替换点，不得绑定角色或碰撞根）")]
+        [SerializeField] private GameObject _dashEffect;
+        [SerializeField] private GameObject _dashBlockedEffect;
+        [SerializeField] private GameObject _idleStretchEffect;
+        public PlayerRenderSnapshot CurrentSnapshot { get; private set; }
+        public bool HasSnapshot { get; private set; }
+        public event Action<PlayerPresentationEvent> Presented;
+        private long _lastEventSequence;
+
         private Material _material;
         private int _facing;
 
@@ -29,11 +39,45 @@ namespace TeachersCat.Gameplay
             _spriteRenderer.transform.localPosition = new Vector3(0, size.y / 2, 0);
         }
 
-        /// <summary>快照只驱动 UV 朝向；B 跳旋转由美术动画负责，代码不写入或复位节点旋转。</summary>
+        /// <summary>快照驱动朝向与持续效果；B 跳/伸懒腰姿态由美术动画负责，不写入或复位节点旋转。</summary>
         public void Render(in PlayerRenderSnapshot snapshot)
         {
+            CurrentSnapshot = snapshot;
+            HasSnapshot = true;
             if (!isActiveAndEnabled) return;
-            SetFacing(snapshot.Facing);
+            ApplySnapshot();
+        }
+
+        private void ApplySnapshot()
+        {
+            SetFacing(CurrentSnapshot.Facing);
+            SetEffect(_dashEffect, CurrentSnapshot.DashActive);
+            // 阻挡是本步事实；短冲刚到期的最后一步仍可显示阻挡，不依赖 Active。
+            SetEffect(_dashBlockedEffect, CurrentSnapshot.DashBlocked);
+            SetEffect(_idleStretchEffect, CurrentSnapshot.IdleStretchActive);
+        }
+        private void SetEffect(GameObject effect, bool active)
+        {
+            // 防止错误绑定禁用角色本身；效果只接受独立子树。
+            if (!effect || transform.IsChildOf(effect.transform)) return;
+            if (effect.activeSelf != active) effect.SetActive(active);
+        }
+        private void OnEnable()
+        {
+            if (HasSnapshot) ApplySnapshot();
+        }
+        private void OnDisable()
+        {
+            SetEffect(_dashEffect, false);
+            SetEffect(_dashBlockedEffect, false);
+            SetEffect(_idleStretchEffect, false);
+        }
+        /// <summary>事件同步消费，不积压禁用期间的音效/触发器；持续状态只从快照恢复。</summary>
+        public void ReceiveEvent(in PlayerPresentationEvent message)
+        {
+            if (message.Sequence <= _lastEventSequence) return;
+            _lastEventSequence = message.Sequence;
+            if (isActiveAndEnabled) Presented?.Invoke(message);
         }
 
         private void OnDestroy()

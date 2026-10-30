@@ -42,6 +42,9 @@ namespace TeachersCat.Gameplay
         public event Action<long> WallJumpStarted;
         public event Action<long> DashStarted;
         public event Action<long> DashEnded;
+        public event Action<long> IdleStretchStarted;
+        public event Action<PlayerPresentationEvent> PresentationEvent;
+        private long _presentationSequence;
 
         private void Awake()
         {
@@ -213,6 +216,9 @@ namespace TeachersCat.Gameplay
             // 玩法时间窗口使用模拟步长，不累计暂停期间的现实时间。
             while (_input.TryDequeue(out var command))
             {
+                // 玩法边沿即使动作尚未解锁，也必须打断装饰待机。
+                _rules.NotifyActivity();
+                _rules.SetCrouchHeld(command.CrouchHeld);
                 switch (command.Kind)
                 {
                     case GameplayInputCommandKind.MoveChanged:
@@ -228,6 +234,7 @@ namespace TeachersCat.Gameplay
                     case GameplayInputCommandKind.JumpReleased: _rules.ReleaseJump(); break;
                     case GameplayInputCommandKind.Reset:
                         _rules.ClearInput(command.Move, command.JumpHeld);
+                        _rules.SetCrouchHeld(command.CrouchHeld);
                         _doubleTap.Reset(command.Move);
                         break;
                 }
@@ -255,12 +262,20 @@ namespace TeachersCat.Gameplay
             if (_rules.JumpStartedThisStep || wasGrounded != _rules.IsGrounded)
                 _doubleTap.Reset(_input.Move);
             // 立即按顺序派发，避免多个固定步覆盖一次性事件。
-            if (_rules.JumpStartedThisStep) JumpStarted?.Invoke(_rules.ActionInstanceId);
-            if (_rules.WallJumpStartedThisStep) WallJumpStarted?.Invoke(_rules.ActionInstanceId);
-            if (_rules.WallRefreshedThisStep) WallRefreshed?.Invoke();
-            if (_rules.LandedThisStep) Landed?.Invoke();
-            if (_rules.DashStartedThisStep) DashStarted?.Invoke(_rules.DashActionInstanceId);
-            if (_rules.DashEndedThisStep) DashEnded?.Invoke(_rules.DashActionInstanceId);
+            if (_visual) _visual.Render(new PlayerRenderSnapshot(_rules));
+            if (_rules.JumpStartedThisStep) { JumpStarted?.Invoke(_rules.ActionInstanceId); EmitPresentation(PlayerPresentationEventKind.JumpStarted, _rules.ActionInstanceId); }
+            if (_rules.WallJumpStartedThisStep) { WallJumpStarted?.Invoke(_rules.ActionInstanceId); EmitPresentation(PlayerPresentationEventKind.WallJumpStarted, _rules.ActionInstanceId); }
+            if (_rules.WallRefreshedThisStep) { WallRefreshed?.Invoke(); EmitPresentation(PlayerPresentationEventKind.WallRefreshed, _rules.ActionInstanceId); }
+            if (_rules.DashStartedThisStep) { DashStarted?.Invoke(_rules.DashActionInstanceId); EmitPresentation(PlayerPresentationEventKind.DashStarted, _rules.DashActionInstanceId); }
+            if (_rules.DashEndedThisStep) { DashEnded?.Invoke(_rules.DashActionInstanceId); EmitPresentation(PlayerPresentationEventKind.DashEnded, _rules.DashActionInstanceId); }
+            if (_rules.LandedThisStep) { Landed?.Invoke(); EmitPresentation(PlayerPresentationEventKind.Landed, _rules.ActionInstanceId); }
+            if (_rules.IdleStretchStartedThisStep) { IdleStretchStarted?.Invoke(_rules.IdleStretchActionId); EmitPresentation(PlayerPresentationEventKind.IdleStretchStarted, _rules.IdleStretchActionId); }
+        }
+        private void EmitPresentation(PlayerPresentationEventKind kind, long actionId)
+        {
+            var message = new PlayerPresentationEvent(++_presentationSequence, actionId, kind);
+            if (_visual) _visual.ReceiveEvent(message);
+            PresentationEvent?.Invoke(message);
         }
         private void LateUpdate()
         {
@@ -292,6 +307,7 @@ namespace TeachersCat.Gameplay
         {
             _input?.SetGameplayEnabled(true);
             _rules?.ClearInput(_input.Move, _input.JumpHeld);
+            _rules?.SetCrouchHeld(_input.CrouchHeld);
             _doubleTap?.Reset(_input.Move);
             _suspended = false;
         }
