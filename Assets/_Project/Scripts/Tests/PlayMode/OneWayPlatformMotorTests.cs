@@ -65,6 +65,7 @@ namespace TeachersCat.Tests
             _controller.enabled = false;
             _controller.transform.position = _path.Evaluate(2) + Vector3.up * y;
             _controller.enabled = true;
+            _controller.GetComponent<PathFollower>().CommitPosition(2);
             Physics.SyncTransforms();
         }
 
@@ -213,6 +214,119 @@ namespace TeachersCat.Tests
             Assert.That(marker.TryGetTop(out _), Is.False);
             box.transform.localRotation = Quaternion.Euler(20, 0, 0);
             Assert.That(marker.TryGetTop(out _), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator OrdinarySlopesRespectControllerSlopeLimit()
+        {
+            var ramp = Platform(false, 0);
+            ramp.size = new Vector3(10, .2f, 4);
+            _controller.slopeLimit = 45;
+            foreach (float angle in new[] { 30f, 60f })
+            {
+                ramp.transform.localPosition = new Vector3(4, Mathf.Tan(angle * Mathf.Deg2Rad) * 2, 0);
+                ramp.transform.localRotation = Quaternion.Euler(0, 0, angle);
+                float cosine = Mathf.Cos(angle * Mathf.Deg2Rad);
+                float surfaceY = .1f / cosine;
+                // 胶囊底部球心的竖直支撑高度不是斜面在轴线处的高度：
+                // 球心到斜面的法向距离须至少为radius，因此脚底额外抬高r*(secθ-1)。
+                // 从无穿插的位置逐步下落贴面，避免初始去穿透伪装成爬陡坡。
+                float supportLift = _controller.radius * (1f / cosine - 1f);
+                SetFoot(surfaceY + supportLift + _controller.skinWidth + .04f);
+                yield return null;
+                for (int settle = 0; settle < 10; settle++)
+                    _motor.Move(new PathMotionRequest(0, -.01f), .02f);
+                float before = _controller.transform.position.y;
+                float actualDeltaS = 0;
+                for (int advance = 0; advance < 20; advance++)
+                    actualDeltaS += _motor.Move(new PathMotionRequest(.05f, -.01f), .02f).ActualDeltaS;
+                if (angle < 45)
+                {
+                    Assert.That(actualDeltaS, Is.GreaterThan(.5f), "可走坡应允许前进");
+                    Assert.That(_controller.transform.position.y - before, Is.GreaterThan(.25f));
+                }
+                else
+                    Assert.That(_controller.transform.position.y - before, Is.LessThan(.15f), "陡坡不应当作可走坡爬升");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StepOffsetClimbsLowStepButNotTallStep()
+        {
+            Platform(false, 0);
+            var step = new GameObject("Step");
+            step.transform.SetParent(_root.transform, false);
+            var box = step.AddComponent<BoxCollider>();
+            _controller.stepOffset = .15f;
+            foreach (float height in new[] { .08f, .8f })
+            {
+                step.transform.localPosition = new Vector3(4, height * .5f, 0);
+                box.size = new Vector3(2, height, 4);
+                SetFoot(.025f);
+                yield return null;
+                _motor.Move(new PathMotionRequest(0, -.1f), .02f);
+                var move = _motor.Move(new PathMotionRequest(3, -.02f), .02f);
+                if (height < .15f)
+                {
+                    Assert.That(move.ActualDeltaS, Is.GreaterThan(2));
+                    Assert.That(_controller.transform.position.y - _root.transform.position.y, Is.GreaterThan(.04f));
+                }
+                else
+                {
+                    Assert.That(move.ActualDeltaS, Is.LessThan(1.1f));
+                    Assert.That(_controller.transform.position.y - _root.transform.position.y, Is.LessThan(.2f));
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OrdinaryCeilingBlocksRiseThenAllowsFallingAway()
+        {
+            var ceiling = Platform(false, 3);
+            ceiling.size = new Vector3(20, .2f, 4);
+            SetFoot(1);
+            yield return null;
+            var rise = _motor.Move(new PathMotionRequest(0, 2), .02f);
+            Assert.That(rise.CeilingHit, Is.True);
+            Assert.That(rise.Grounded, Is.False);
+            float before = _controller.transform.position.y;
+            var fall = _motor.Move(new PathMotionRequest(0, -.5f), .02f);
+            Assert.That(fall.ActualDeltaY, Is.EqualTo(-.5f).Within(.04f));
+            Assert.That(_controller.transform.position.y, Is.LessThan(before - .45f));
+            Assert.That(fall.CeilingHit, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator SolidWallCornerBlocksForwardButAllowsReverse()
+        {
+            Platform(false, 0);
+            var wall = new GameObject("CornerWall");
+            wall.transform.SetParent(_root.transform, false);
+            wall.transform.localPosition = new Vector3(4, 2, 0);
+            wall.AddComponent<BoxCollider>().size = new Vector3(.2f, 4, 4);
+            SetFoot(.025f);
+            yield return null;
+            _motor.Move(new PathMotionRequest(0, -.1f), .02f);
+            var forward = _motor.Move(new PathMotionRequest(4, -.02f), .02f);
+            Assert.That(forward.ActualDeltaS, Is.LessThan(1.9f));
+            Assert.That(forward.SideHit, Is.True);
+            float before = _controller.transform.position.x;
+            var reverse = _motor.Move(new PathMotionRequest(-1, -.02f), .02f);
+            Assert.That(reverse.ActualDeltaS, Is.LessThan(-.9f));
+            Assert.That(_controller.transform.position.x, Is.LessThan(before - .9f));
+        }
+
+        [UnityTest]
+        public IEnumerator OrdinaryFloorSlightInitialOverlapRecoversLocally()
+        {
+            Platform(false, 0);
+            SetFoot(-.005f);
+            yield return null;
+            Vector3 before = _controller.transform.position;
+            var result = _motor.Move(new PathMotionRequest(0, -.1f), .02f);
+            Assert.That(result.Grounded, Is.True);
+            Assert.That(Vector3.Distance(before, _controller.transform.position), Is.LessThan(.08f));
+            Assert.That(_controller.transform.position.y - _root.transform.position.y, Is.InRange(-.025f, .04f));
         }
 
         [UnityTest]
