@@ -136,8 +136,9 @@ namespace TeachersCat.Tests
                 _cc.transform.position += Vector3.up * 1.6f;
                 Physics.SyncTransforms();
                 Publish(-.1f, -1);
-                Assert.That(_platform.TryPrepareMove(Vector3.down * .4f, .02f), Is.False,
-                    "No from-above landing is implemented.");
+                Assert.That(_platform.TryPrepareMove(Vector3.down * .4f, .02f), Is.True,
+                    "纯竖直单调下降现可批准最终顶面落地；预检不得获得上穿租约。");
+                _platform.CancelPreparedMove();
                 Assert.That(Ignored, Is.False);
             };
             yield return new WaitForFixedUpdate();

@@ -224,7 +224,12 @@ namespace TeachersCat.Gameplay
                 bool hasEnvelope = passenger.TryGetOwnMotionEnvelope(out Bounds envelope);
                 if (hasEnvelope && swept.Intersects(envelope))
                 {
-                    if (movingOneWay)
+                    if (passenger.CanLandAtFinalTop(platformBounds, delta))
+                    {
+                        // 仅豁免 future envelope：不加入 passages、不忽略碰撞。
+                        // 以下 ClearAt / BoxCast 仍完整阻挡平台侵入当前胶囊。
+                    }
+                    else if (movingOneWay)
                     {
                         if (!passenger.CanPassFromBelow(platformBounds, delta)) return false;
                         // 同一批准scope同时适用于起点重叠、未来包络与BoxCast；不赋予rider身份。

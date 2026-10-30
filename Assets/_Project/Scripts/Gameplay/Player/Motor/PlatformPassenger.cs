@@ -81,6 +81,35 @@ namespace TeachersCat.Gameplay
                 foot + rise > platform.max.y + delta.y + tolerance;
         }
 
+        /// <summary>
+        /// 仅允许最终平台位置上的顺序落地，不计算动态 TOI 或剩余时间滑动。
+        /// 只豁免 future envelope；不授予 passage，平台对当前胶囊的完整物理查询仍须通过。
+        /// </summary>
+        internal bool CanLandAtFinalTop(Bounds platform, Vector3 delta)
+        {
+            if (!Finite(delta) || delta.x != 0 || delta.z != 0 ||
+                !TryGetOwnMotionEnvelope(out _)) return false;
+            var c = _ownStep;
+            if (c.FirstMotion.DeltaS != 0 || (c.HasSplit && c.SecondMotion.DeltaS != 0) ||
+                c.FirstMotion.DeltaY > 0 || (c.HasSplit && c.SecondMotion.DeltaY > 0)) return false;
+            float fall = c.FirstMotion.DeltaY + (c.HasSplit ? c.SecondMotion.DeltaY : 0);
+            if (!Finite(fall) || fall >= 0) return false;
+            // DeltaS=0 也必须排除路径投影导致的水平修正。
+            Vector3 projected = c.Table.Evaluate(c.CurrentS);
+            if (projected.x != c.StartPosition.x || projected.z != c.StartPosition.z) return false;
+            float top0 = platform.max.y, top1 = top0 + delta.y;
+            float foot = c.StartPosition.y + c.Center.y - c.Height * .5f;
+            float margin = c.Skin + .03f;
+            if (!Finite(top0) || !Finite(top1) || !Finite(foot) || !Finite(foot + fall) ||
+                !Finite(margin) || !(foot > Mathf.Max(top0, top1) + margin) ||
+                !(foot + fall <= top1 - margin)) return false;
+            // 完整胶囊投影位于最终 Box 内；不批准侧边擦碰作为落地。
+            Vector3 center = c.StartPosition + c.Center;
+            float inset = c.Radius + c.Skin;
+            return center.x >= platform.min.x + inset && center.x <= platform.max.x - inset &&
+                center.z >= platform.min.z + inset && center.z <= platform.max.z - inset;
+        }
+
         /// <summary>由角色准备阶段发布；无拆分时 firstMotion 必须为完整请求。</summary>
         public void PublishOwnStep(float stepTime, Vector3 startPosition, float currentS,
             PathMotionRequest firstMotion, PathMotionRequest secondMotion, bool hasSplit)
