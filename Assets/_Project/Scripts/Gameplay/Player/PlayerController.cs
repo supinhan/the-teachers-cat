@@ -33,6 +33,8 @@ namespace TeachersCat.Gameplay
         public PlayerRenderSnapshot Snapshot => _rules != null ? new PlayerRenderSnapshot(_rules) : default;
         public event Action<long> JumpStarted;
         public event Action Landed;
+        public event Action WallRefreshed;
+        public event Action<long> WallJumpStarted;
 
         private void Awake()
         {
@@ -160,6 +162,8 @@ namespace TeachersCat.Gameplay
             _rules.CompleteStep(result);
             // 立即按顺序派发，避免多个固定步覆盖一次性事件。
             if (_rules.JumpStartedThisStep) JumpStarted?.Invoke(_rules.ActionInstanceId);
+            if (_rules.WallJumpStartedThisStep) WallJumpStarted?.Invoke(_rules.ActionInstanceId);
+            if (_rules.WallRefreshedThisStep) WallRefreshed?.Invoke();
             if (_rules.LandedThisStep) Landed?.Invoke();
         }
         private void LateUpdate()
@@ -174,7 +178,7 @@ namespace TeachersCat.Gameplay
         private void LogInputDiagnostics()
         {
             Debug.Log($"[PlayerController] 已初始化={_ready}，输入挂起={_suspended}，组件启用={enabled}，" +
-                $"时间倍率={Time.timeScale}，接地={IsGrounded}，路径有效={_follower != null && _follower.HasPath}，" +
+                $"时间倍率={Time.timeScale}，接地={IsGrounded}，墙跳待命={_rules != null && _rules.WallJumpArmed}，路径有效={_follower != null && _follower.HasPath}，" +
                 $"路径位置={(_follower != null ? _follower.S : 0):F3}，世界位置={transform.position}", this);
             if (_input != null) Debug.Log(_input.GetDiagnosticInfo(), this);
             else Debug.LogWarning("[PlayerController] 输入服务尚未初始化，请在运行模式中采集诊断。", this);
@@ -190,7 +194,7 @@ namespace TeachersCat.Gameplay
         private void ResumeInput()
         {
             _input?.SetGameplayEnabled(true);
-            _rules?.ClearInput(_input.Move);
+            _rules?.ClearInput(_input.Move, _input.JumpHeld);
             _suspended = false;
         }
         private void OnApplicationFocus(bool focus)

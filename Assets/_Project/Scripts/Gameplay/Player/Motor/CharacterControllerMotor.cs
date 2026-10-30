@@ -14,8 +14,8 @@ namespace TeachersCat.Gameplay
         private bool _hadWall;
         private int _wallEpoch;
         private bool _sideHit;
-        private Vector3 _wallNormal;
-        private float _wallScore;
+        private readonly RaycastHit[] _wallHits = new RaycastHit[128];
+        private bool _warnedWallProbeOverflow;
 
         public CharacterControllerMotor(CharacterController controller, PathFollower follower, PlayerMotionConfig config)
         {
@@ -27,13 +27,87 @@ namespace TeachersCat.Gameplay
         /// <summary>由挂载角色的 MonoBehaviour 转发 Move 的碰撞回调。</summary>
         public void RecordHit(ControllerColliderHit hit)
         {
-            if (Mathf.Abs(hit.normal.y) > .6f) return;
-            var tangent = _follower.Path.Tangent(_follower.S);
-            float score = Mathf.Abs(Vector3.Dot(hit.normal, tangent));
-            if (score < .2f || score < _wallScore) return;
-            _wallScore = score;
-            _wallNormal = hit.normal;
-            _sideHit = true;
+            // 仅保留本步碰撞事实，不让中途撞到、最终已离开的面冒充持续贴墙。
+            if (!_follower.HasPath || !IsBlockingCollider(hit.collider)) return;
+            if (IsWallNormal(hit.normal, HorizontalTangent(), out _)) _sideHit = true;
+        }
+
+        private Vector3 HorizontalTangent()
+        {
+            Vector3 tangent = _follower.Path.Tangent(_follower.S);
+            tangent.y = 0;
+            return tangent.normalized;
+        }
+
+        private bool IsBlockingCollider(Collider collider)
+        {
+            if (!collider || collider == _controller || collider.isTrigger ||
+                collider.transform.IsChildOf(_controller.transform)) return false;
+            return !Physics.GetIgnoreLayerCollision(_controller.gameObject.layer, collider.gameObject.layer) &&
+                   !Physics.GetIgnoreCollision(_controller, collider);
+        }
+
+        private bool IsWallNormal(Vector3 normal, Vector3 tangent, out float score)
+        {
+            score = Mathf.Abs(Vector3.Dot(normal, tangent));
+            // 对称排除地面与顶头；至少 45 度的墙判据，并随 slopeLimit 排除全部可走坡。
+            // slopeLimit 为 90 度时仍接受严格竖直面，但不把任何有向上分量的可走坡当墙。
+            float maxY = Mathf.Min(.7071068f, Mathf.Max(0f, Mathf.Cos(_controller.slopeLimit * Mathf.Deg2Rad)));
+            return (Mathf.Abs(normal.y) < maxY || Mathf.Abs(normal.y) <= .00001f) && tangent.sqrMagnitude > .5f &&
+                   score >= _config.WallNormalThreshold;
+        }
+
+        private bool ProbeWall(out Vector3 normal, out int awayDirection)
+        {
+            normal = default;
+            awayDirection = 0;
+            Vector3 tangent = HorizontalTangent();
+            if (tangent.sqrMagnitude < .5f) return false;
+            var t = _controller.transform;
+            float scale = Mathf.Max(Mathf.Abs(t.lossyScale.x), Mathf.Abs(t.lossyScale.z));
+            float radius = _controller.radius * scale;
+            float half = Mathf.Max(_controller.height * Mathf.Abs(t.lossyScale.y) * .5f, radius);
+            Vector3 center = t.TransformPoint(_controller.center);
+            Vector3 upper = center + Vector3.up * (half - radius);
+            Vector3 lower = center - Vector3.up * (half - radius);
+            // 从略收缩的胶囊出发，避免 skin 内接触被 Cast 的起始重叠忽略。
+            // 收缩量只补偿起点，实际表面间隙最多 skinWidth + .02 世界单位；不跨大空隙。
+            float skin = _controller.skinWidth * scale;
+            float inset = Mathf.Min(radius * .5f, skin + .002f);
+            float distance = inset + skin + .02f;
+            float bestScore = -1f;
+            int bestId = int.MaxValue;
+            for (int direction = -1; direction <= 1; direction += 2)
+            {
+                int count = Physics.CapsuleCastNonAlloc(upper, lower, radius - inset,
+                    tangent * direction, _wallHits, distance, ~0, QueryTriggerInteraction.Ignore);
+                // 饱和意味着候选集合可能被截断，不能从随机子集选择所谓的稳定主面。
+                if (count >= _wallHits.Length)
+                {
+                    normal = default;
+                    if (!_warnedWallProbeOverflow)
+                    {
+                        _warnedWallProbeOverflow = true;
+                        Debug.LogWarning("[CharacterControllerMotor] 墙探测命中缓冲已满，本次拒绝墙接触；请减少角色附近重叠碰撞体。", _controller);
+                    }
+                    return false;
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = _wallHits[i];
+                    if (!IsBlockingCollider(hit.collider) ||
+                        !IsWallNormal(hit.normal, tangent, out float score)) continue;
+                    int id = hit.collider.GetInstanceID();
+                    // 不依赖物理查询返回顺序；不同面同分时以 collider ID 作稳定次序。
+                    if (score < bestScore || (score == bestScore && id >= bestId)) continue;
+                    bestScore = score;
+                    bestId = id;
+                    normal = hit.normal;
+                }
+            }
+            if (bestScore < 0f) return false;
+            awayDirection = Vector3.Dot(normal, tangent) > 0f ? 1 : -1;
+            return true;
         }
 
         public bool ProbeGround()
@@ -88,7 +162,7 @@ namespace TeachersCat.Gameplay
             } while (refine);
             float ds = clampedDelta / count;
             float dy = request.DeltaY / count;
-            _sideHit = false; _wallScore = 0; _wallNormal = default;
+            _sideHit = false;
             bool ceiling = false;
             bool ground = false;
             for (int i = 0; i < count; i++)
@@ -104,6 +178,7 @@ namespace TeachersCat.Gameplay
                 flat = Vector3.ClampMagnitude(flat, maxHorizontal);
                 delta.x = flat.x; delta.z = flat.z;
                 CollisionFlags flags = _controller.Move(delta);
+                _sideHit |= (flags & CollisionFlags.Sides) != 0;
                 ceiling |= (flags & CollisionFlags.Above) != 0;
                 ground = (flags & CollisionFlags.Below) != 0;
                 float actual = path.Project(transform.position, from, Mathf.Abs(ds) + .1f);
@@ -111,10 +186,12 @@ namespace TeachersCat.Gameplay
             }
             // 下落仅以 Move 的实际接触判定落地，不因邻近探测发现下方地面就落地。
             // 否则探测距离会缩短每次跳跃并造成悬浮。
-            if (_sideHit && !_hadWall) _wallEpoch++;
-            _hadWall = _sideHit;
+            bool wallContact = ProbeWall(out Vector3 wallNormal, out int wallAwayDirection);
+            if (wallContact && !_hadWall) _wallEpoch++;
+            _hadWall = wallContact;
             return new MotorResult(_follower.S - startS, transform.position.y - startY,
-                ground, ceiling, _sideHit, _wallNormal.x, _wallNormal.z, _wallEpoch);
+                ground, ceiling, _sideHit, wallNormal.x, wallNormal.z, _wallEpoch,
+                wallContact, wallAwayDirection);
         }
     }
 }

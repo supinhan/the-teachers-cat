@@ -14,7 +14,13 @@ namespace TeachersCat.Editor
         [MenuItem("Tools/TeachersCat/PlayerMotion/恢复初始权限（仅运行中）")]
         public static void RestoreInitial() => Apply(false);
 
-        private static void Apply(bool doubleJump)
+        [MenuItem("Tools/TeachersCat/PlayerMotion/临时启用蹬墙跳与 B（仅运行中）")]
+        public static void EnableWallJump() => Apply(true, true);
+
+        [MenuItem("Tools/TeachersCat/PlayerMotion/临时启用蹬墙跳但禁用 B（仅运行中）")]
+        public static void EnableWallJumpWithoutB() => Apply(false, true);
+
+        private static void Apply(bool doubleJump, bool wallReset = false)
         {
             var scene = SceneManager.GetActiveScene();
             if (!Application.isPlaying || !scene.path.StartsWith("Assets/_Project/Scenes/Sandbox/PlayerMotion/", System.StringComparison.Ordinal))
@@ -22,7 +28,10 @@ namespace TeachersCat.Editor
                 Debug.LogWarning("[PlayerMotionTestTools] 请在 PlayerMotion 试验场的运行模式中使用临时权限工具。");
                 return;
             }
-            var abilities = doubleJump ? new ChapterAbilitySet(new[] { SkillIds.Jump, SkillIds.DoubleJump }) : ChapterAbilitySet.Initial;
+            var skills = new System.Collections.Generic.List<string> { SkillIds.Jump };
+            if (doubleJump) skills.Add(SkillIds.DoubleJump);
+            if (wallReset) skills.Add(SkillIds.WallReset);
+            var abilities = new ChapterAbilitySet(skills);
             int count = 0;
             foreach (var player in Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None))
             {
@@ -35,7 +44,7 @@ namespace TeachersCat.Editor
                 player.SetAbilities(abilities);
                 count++;
             }
-            Debug.Log($"[PlayerMotionTestTools] 已为 {count} 个试验角色应用{(doubleJump ? "A+B" : "初始 A")}权限；未修改配置资产，退出运行或重新应用正式配置后恢复。");
+            Debug.Log($"[PlayerMotionTestTools] 已为 {count} 个试验角色应用 A{(doubleJump ? "+B" : "")}{(wallReset ? "+蹬墙跳" : "")}权限；未修改配置资产，退出运行或重新应用正式配置后恢复。");
         }
     }
 }

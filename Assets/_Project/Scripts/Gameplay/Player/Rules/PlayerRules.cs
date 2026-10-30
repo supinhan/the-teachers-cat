@@ -23,8 +23,14 @@ namespace TeachersCat.Gameplay
         public JumpPhase JumpPhase { get; private set; }
         public float JumpElapsed { get; private set; }
         public float JumpDuration => 2 * _config.ApexTime;
-        public bool CanDoubleJump => _bAvailable && JumpPhase == JumpPhase.A &&
+        public bool CanDoubleJump => _bAvailable && _jumping &&
             _abilities.Contains(SkillIds.Jump) && _abilities.Contains(SkillIds.DoubleJump);
+        private bool _wallJumpArmed, _pendingWallEligible;
+        private int _wallAwayDirection, _lastWallEpoch;
+        private long _wallRefreshSequence;
+        public bool WallJumpArmed => _wallJumpArmed && _abilities.Contains(SkillIds.WallReset) && _abilities.Contains(SkillIds.Jump);
+        public bool WallRefreshedThisStep { get; private set; }
+        public bool WallJumpStartedThisStep { get; private set; }
         private float _stepDt;
         public int Facing { get; private set; } = 1;
         public bool IsGrounded { get; private set; }
@@ -59,9 +65,10 @@ namespace TeachersCat.Gameplay
             if (_jumpHeld) return;
             _jumpHeld = true;
             // B 资格必须在新按下发生时就成立，不能把起跳前同批输入带到 A 段变成 B。
+            _pendingWallEligible = WallJumpArmed && sequence > _wallRefreshSequence;
             _pendingBEligible = CanDoubleJump;
             if (!IsGrounded && !(_coyoteAvailable && _coyoteRemaining > 0) &&
-                !_pendingBEligible && !_config.BufferUnavailableAirJump) return;
+                !_pendingWallEligible && !_pendingBEligible && !_config.BufferUnavailableAirJump) return;
             _pendingJump = sequence;
             _pendingJumpDirection = (int)_move;
             _bufferRemaining = _config.JumpBufferTime;
@@ -74,6 +81,8 @@ namespace TeachersCat.Gameplay
             AcceptMove(move);
             _jumpHeld = jumpHeld;
             _pendingBEligible = false;
+            _pendingWallEligible = false;
+            _wallJumpArmed = false;
             _hasBufferedJump = false;
             _bufferRemaining = 0;
         }
@@ -85,6 +94,9 @@ namespace TeachersCat.Gameplay
             _lockedDirection = 0; _coyoteAvailable = grounded;
             _coyoteRemaining = grounded ? _config.CoyoteTime : 0;
             JumpStartedThisStep = LandedThisStep = false;
+            WallRefreshedThisStep = WallJumpStartedThisStep = false;
+            _lastWallEpoch = 0; _wallRefreshSequence = _lastSeenJump;
+            _wallAwayDirection = 0;
         }
         public PathMotionRequest BeginStep(float dt)
         {
@@ -92,14 +104,19 @@ namespace TeachersCat.Gameplay
             _stepDt = dt;
             JumpStartedThisStep = LandedThisStep = false;
             bool canJump = IsGrounded || (_coyoteAvailable && _coyoteRemaining > 0);
-            bool startB = _pendingBEligible && CanDoubleJump;
-            if (_hasBufferedJump && _bufferRemaining >= 0 && (canJump || startB) && _abilities.Contains(SkillIds.Jump))
+            WallRefreshedThisStep = WallJumpStartedThisStep = false;
+            bool startWall = _pendingWallEligible && WallJumpArmed && _pendingJump > _wallRefreshSequence;
+            bool startB = !startWall && _pendingBEligible && CanDoubleJump;
+            if (_hasBufferedJump && _bufferRemaining >= 0 && (canJump || startWall || startB) && _abilities.Contains(SkillIds.Jump))
             {
                 _hasBufferedJump = false;
                 LastConsumedJumpSequence = _pendingJump;
                 _coyoteAvailable = false; _coyoteRemaining = 0;
                 _jumping = true; IsGrounded = false;
-                if (!startB || _pendingJumpDirection != 0) _lockedDirection = _pendingJumpDirection;
+                if (startWall) _lockedDirection = _wallAwayDirection;
+                else if (!startB || _pendingJumpDirection != 0) _lockedDirection = _pendingJumpDirection;
+                WallJumpStartedThisStep = startWall;
+                _wallJumpArmed = false; _pendingWallEligible = false;
                 JumpPhase = startB ? JumpPhase.B : JumpPhase.A;
                 _bAvailable = !startB && _abilities.Contains(SkillIds.DoubleJump);
                 _pendingBEligible = false;
@@ -133,6 +150,7 @@ namespace TeachersCat.Gameplay
                 _jumping = false; VerticalSpeed = 0;
                 JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
                 _pendingBEligible = false;
+                _wallJumpArmed = false; _pendingWallEligible = false;
                 _coyoteAvailable = true;
                 _coyoteRemaining = _config.CoyoteTime;
             }
@@ -149,11 +167,36 @@ namespace TeachersCat.Gameplay
                 if (_coyoteRemaining <= 0) _coyoteAvailable = false;
             }
             IsGrounded = grounded;
+            ReduceWallContact(result);
             if (_hasBufferedJump)
             {
                 _bufferRemaining -= _stepDt;
                 if (_bufferRemaining < 0) _hasBufferedJump = false;
             }
+        }
+
+        private void ReduceWallContact(in MotorResult result)
+        {
+            if (!result.WallContact)
+            {
+                // 工作策略：失墙立即清令牌，不提供额外贴墙宽限或悬停。
+                _wallJumpArmed = false; _pendingWallEligible = false;
+                return;
+            }
+            if (result.WallContactEpoch <= 0 || result.WallContactEpoch == _lastWallEpoch) return;
+            // 接触周期先消耗；不能通过贴墙后临时开权限或从地面起跳重复刷新。
+            _lastWallEpoch = result.WallContactEpoch;
+            if (IsGrounded || !_jumping || !_abilities.Contains(SkillIds.Jump) ||
+                !_abilities.Contains(SkillIds.WallReset) ||
+                (result.WallAwayDirection != -1 && result.WallAwayDirection != 1)) return;
+            _wallJumpArmed = true;
+            _wallAwayDirection = result.WallAwayDirection;
+            _wallRefreshSequence = _lastSeenJump;
+            _bAvailable = _abilities.Contains(SkillIds.DoubleJump);
+            // 刷新前的命令不能在刷新后变成墙跳或刚补回的 B。
+            _pendingWallEligible = _pendingBEligible = false;
+            _hasBufferedJump = false; _bufferRemaining = 0;
+            WallRefreshedThisStep = true;
         }
     }
 }
