@@ -18,6 +18,9 @@ namespace TeachersCat.Gameplay
         private readonly RaycastHit[] _wallHits = new RaycastHit[128];
         private bool _warnedWallProbeOverflow;
         private readonly Dictionary<Collider, bool> _oneWayPairs = new Dictionary<Collider, bool>(16);
+        // 每个 support pair 独立持有当前 fixedTime 的穿越租约；原始所有权只存于 _oneWayPairs。
+        private readonly Dictionary<Collider, float> _platformPassages = new Dictionary<Collider, float>(4);
+        private readonly HashSet<Collider> _passageRecovery = new HashSet<Collider>();
         private bool _disposed;
         private bool _carrying;
         private Collider _carryingSupport;
@@ -58,6 +61,29 @@ namespace TeachersCat.Gameplay
                 ? original : Physics.GetIgnoreCollision(_controller, collider);
         }
 
+        /// <summary>仅成功的平台提交可授予；预检查不得调用。原始 ignore owner 不会被覆盖。</summary>
+        internal void GrantPlatformPassage(Collider support, float fixedTime)
+        {
+            if (_disposed || !_controller || !support || fixedTime != Time.fixedTime) return;
+            if (!_oneWayPairs.TryGetValue(support, out bool original))
+            {
+                original = Physics.GetIgnoreCollision(_controller, support);
+                if (_oneWayPairs.Count == 0) OneWayPlatform.Unavailable += RestorePair;
+                _oneWayPairs.Add(support, original);
+            }
+            _platformPassages[support] = fixedTime;
+            if (!original) _passageRecovery.Add(support);
+            if (!original) Physics.IgnoreCollision(_controller, support, true);
+        }
+
+        /// <summary>Controller 完整 own step（包括两段 Move）结束后显式调用；不强制恢复仍穿插的pair。</summary>
+        internal void EndPlatformStep()
+        {
+            // 结束只释放租约，规则所有权保留至下次 PrepareOneWay；它依据真实脚底及下一步方向恢复。
+            // 即使实际运动被其他实体阻挡而未越顶，也不会在此刻挤出胶囊。
+            _platformPassages.Clear();
+        }
+
         private void PrepareOneWay(float deltaY)
         {
             float foot = FootY();
@@ -72,6 +98,9 @@ namespace TeachersCat.Gameplay
                     RestorePair(platform);
                     continue;
                 }
+                // 租约跨全部子步和 split 两段，过期后由当前真实姿态按普通规则接管。
+                if (_platformPassages.TryGetValue(box, out float leaseTime) && leaseTime == Time.fixedTime) continue;
+                _platformPassages.Remove(box);
                 if (!_oneWayPairs.TryGetValue(box, out bool original))
                 {
                     original = Physics.GetIgnoreCollision(_controller, box);
@@ -80,7 +109,11 @@ namespace TeachersCat.Gameplay
                 }
                 // 原本已忽略的碰撞对归原owner所有，绝不切换其状态。
                 if (original) continue;
-                bool ignore = !CanStandOn(top, foot, deltaY);
+                // Passage 后的实际运动可能被其他实体截断；只有脚底严格安全越顶才允许恢复。
+                bool recovering = _passageRecovery.Contains(box);
+                bool safelyAbove = foot > top + TopTolerance;
+                bool ignore = !CanStandOn(top, foot, deltaY) || (recovering && !safelyAbove);
+                if (recovering && safelyAbove) _passageRecovery.Remove(box);
                 if (Physics.GetIgnoreCollision(_controller, box) != ignore)
                     Physics.IgnoreCollision(_controller, box, ignore);
             }
@@ -93,6 +126,8 @@ namespace TeachersCat.Gameplay
             if (!box || !_oneWayPairs.TryGetValue(box, out bool original)) return;
             if (_controller && !original) Physics.IgnoreCollision(_controller, box, false);
             _oneWayPairs.Remove(box);
+            _platformPassages.Remove(box);
+            _passageRecovery.Remove(box);
             if (_oneWayPairs.Count == 0) OneWayPlatform.Unavailable -= RestorePair;
         }
 
@@ -103,6 +138,8 @@ namespace TeachersCat.Gameplay
                 if (_controller && pair.Key && !pair.Value)
                     Physics.IgnoreCollision(_controller, pair.Key, false);
             _oneWayPairs.Clear();
+            _platformPassages.Clear();
+            _passageRecovery.Clear();
             OneWayPlatform.Unavailable -= RestorePair;
             _lastDeltaY = 0;
             GroundSupportCollider = null;

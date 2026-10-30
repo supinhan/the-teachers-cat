@@ -275,22 +275,30 @@ namespace TeachersCat.Gameplay
             _stepPrepared = false;
             // 携带不计入短冲自身距离，但实际移动不能冒充整步安全静止。
             if (_passenger.ActualCarryDelta.sqrMagnitude > 1e-10f) _rules.NotifyActivity();
-            if (_rules.HasSplitMotion)
+            try
             {
-                // 到期前后的位移分别碰撞，不能把冲刺与反向普通移动相抵后漏过墙面。
-                var first = _motor.Move(_rules.FirstMotion, _rules.FirstMotionDuration);
-                var second = _motor.Move(_rules.SecondMotion, _rules.SecondMotionDuration);
-                var result = new MotorResult(first.ActualDeltaS + second.ActualDeltaS,
-                    first.ActualDeltaY + second.ActualDeltaY, second.Grounded,
-                    first.CeilingHit || second.CeilingHit, first.SideHit || second.SideHit,
-                    second.WallNormalX, second.WallNormalZ, second.WallContactEpoch,
-                    second.WallContact, second.WallAwayDirection, second.GroundSurface);
-                _rules.CompleteStep(result, first.ActualDeltaS);
+                if (_rules.HasSplitMotion)
+                {
+                    // 到期前后的位移分别碰撞，不能把冲刺与反向普通移动相抵后漏过墙面。
+                    var first = _motor.Move(_rules.FirstMotion, _rules.FirstMotionDuration);
+                    var second = _motor.Move(_rules.SecondMotion, _rules.SecondMotionDuration);
+                    var result = new MotorResult(first.ActualDeltaS + second.ActualDeltaS,
+                        first.ActualDeltaY + second.ActualDeltaY, second.Grounded,
+                        first.CeilingHit || second.CeilingHit, first.SideHit || second.SideHit,
+                        second.WallNormalX, second.WallNormalZ, second.WallContactEpoch,
+                        second.WallContact, second.WallAwayDirection, second.GroundSurface);
+                    _rules.CompleteStep(result, first.ActualDeltaS);
+                }
+                else
+                {
+                    var result = _motor.Move(_preparedMotion, Time.fixedDeltaTime);
+                    _rules.CompleteStep(result);
+                }
             }
-            else
+            finally
             {
-                var result = _motor.Move(_preparedMotion, Time.fixedDeltaTime);
-                _rules.CompleteStep(result);
+                // 两段自身运动均结束后再释放批准区间，异常也不能泄漏租约。
+                _passenger.EndPlatformStep();
             }
             _rules.SetGroundSurface(_motor.GroundSurface);
             // 起跳（含缓冲/墙A/B）、走落与落地均建立新的手势边界，保留按住但不合成首击。

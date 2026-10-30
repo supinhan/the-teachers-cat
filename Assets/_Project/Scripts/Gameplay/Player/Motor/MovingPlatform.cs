@@ -22,6 +22,8 @@ namespace TeachersCat.Gameplay
         private Rigidbody _body;
         private readonly List<Collider> _colliders = new List<Collider>(4);
         private readonly List<PlatformPassenger> _riders = new List<PlatformPassenger>(16);
+        // 与 _riders 分离：允许穿越者没有承载身份，统一用于包络/起点/扫掠查询scope。
+        private readonly List<PlatformPassenger> _passages = new List<PlatformPassenger>(8);
         private bool _prepared;
         private Vector3 _plannedDelta;
         private Vector3 _preparedPosition;
@@ -148,6 +150,9 @@ namespace TeachersCat.Gameplay
             Velocity = ActualDelta / _plannedDt;
             Physics.SyncTransforms();
             for (int i = 0; i < _riders.Count; i++) _riders[i].AfterCommit(this);
+            // 所有可能拒绝或执行失败的阶段均已结束；只对实际成功提交授予 own-step 租约。
+            for (int i = 0; i < _passages.Count; i++)
+                _passages[i].GrantPlatformPassage(_box, Time.fixedTime);
             return true;
         }
 
@@ -163,6 +168,8 @@ namespace TeachersCat.Gameplay
             if (!other || other == _box || !other.enabled || other.isTrigger) return false;
             for (int i = 0; i < _riders.Count; i++)
                 if (_riders[i].Controller == other) return false;
+            for (int i = 0; i < _passages.Count; i++)
+                if (_passages[i].Controller == other) return false;
             if (Physics.GetIgnoreLayerCollision(gameObject.layer, other.gameObject.layer)) return false;
             if (other is CharacterController controller)
             {
@@ -193,6 +200,7 @@ namespace TeachersCat.Gameplay
         private bool CanTraverse(Vector3 delta)
         {
             _riders.Clear();
+            _passages.Clear();
             for (int i = 0; i < PlatformPassenger.Count; i++)
             {
                 var passenger = PlatformPassenger.At(i);
@@ -214,11 +222,16 @@ namespace TeachersCat.Gameplay
                 var passenger = PlatformPassenger.At(i);
                 if (passenger.IsRider(this) || !Blocks(passenger.Controller)) continue;
                 bool hasEnvelope = passenger.TryGetOwnMotionEnvelope(out Bounds envelope);
-                // 动态单向组合与非乘员未来包络相交即拒绝，不把当前 ignore 或分离方向冒充动态 TOI。
-                // 普通平台仍保留既有的贴顶向上角色与下降平台安全分离规则。
-                // 平台静止时角色自身向上穿越仍完全交由 Motor 的既有单向判定。
-                if (hasEnvelope && swept.Intersects(envelope) &&
-                    (movingOneWay ? distance > 0f : !passenger.SeparatesAbove(platformBounds, delta))) return false;
+                if (hasEnvelope && swept.Intersects(envelope))
+                {
+                    if (movingOneWay)
+                    {
+                        if (!passenger.CanPassFromBelow(platformBounds, delta)) return false;
+                        // 同一批准scope同时适用于起点重叠、未来包络与BoxCast；不赋予rider身份。
+                        _passages.Add(passenger);
+                    }
+                    else if (!passenger.SeparatesAbove(platformBounds, delta)) return false;
+                }
                 // 固定步曾发布但失效的局部快照也不能按静止角色放行；帧外 prepare 仍由提交重检。
                 if (!hasEnvelope && Time.inFixedTimeStep && passenger.HasPublishedOwnStep &&
                     swept.Intersects(passenger.CurrentExpandedBounds)) return false;

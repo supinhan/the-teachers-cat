@@ -28,11 +28,12 @@ namespace TeachersCat.Gameplay
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetRegistry() => Passengers.Clear();
         private void OnEnable() { if (!Passengers.Contains(this)) Passengers.Add(this); }
-        private void OnDisable() { ClearOwnStep(); ClearSupport(); CarryAllowed = false; Passengers.Remove(this); }
+        private void OnDisable() { EndPlatformStep(); _motor?.RestoreCollisions(); ClearSupport(); CarryAllowed = false; Passengers.Remove(this); }
 
         public void Bind(CharacterControllerMotor motor)
         {
-            ClearOwnStep();
+            EndPlatformStep();
+            _motor?.RestoreCollisions();
             ClearSupport();
             _motor = motor ?? throw new ArgumentNullException(nameof(motor), "[PlatformPassenger] 运动适配器不能为空。");
             if (_motor.Controller.gameObject != gameObject)
@@ -54,7 +55,31 @@ namespace TeachersCat.Gameplay
             }
         }
 
-        public void ClearOwnStep() { _hasOwnStep = false; }
+        public void ClearOwnStep() { _motor?.EndPlatformStep(); _hasOwnStep = false; }
+
+        /// <summary>在 Controller 的完整 own step finally 调用，不可在 split 第一段 Move 后调用。</summary>
+        public void EndPlatformStep() => ClearOwnStep();
+
+        internal void GrantPlatformPassage(Collider support, float fixedTime) =>
+            _motor?.GrantPlatformPassage(support, fixedTime);
+
+        /// <summary>唯一动态穿越scope：有效当前快照、双方无水平位移、角色单调上升且从下方完整越顶。</summary>
+        internal bool CanPassFromBelow(Bounds platform, Vector3 delta)
+        {
+            if (delta.x != 0 || delta.z != 0 || delta.y > 0 || !TryGetOwnMotionEnvelope(out _)) return false;
+            var c = _ownStep;
+            if (c.FirstMotion.DeltaS != 0 || (c.HasSplit && c.SecondMotion.DeltaS != 0) ||
+                c.FirstMotion.DeltaY < 0 || (c.HasSplit && c.SecondMotion.DeltaY < 0)) return false;
+            float rise = c.FirstMotion.DeltaY + (c.HasSplit ? c.SecondMotion.DeltaY : 0);
+            if (rise <= 0) return false;
+            // DeltaS=0 仍可能有 Motor 的水平投影修正；必须排除偏离路径起点。
+            Vector3 projected = c.Table.Evaluate(c.CurrentS);
+            if (projected.x != c.StartPosition.x || projected.z != c.StartPosition.z) return false;
+            float tolerance = Mathf.Min(.05f, Mathf.Max(.002f, c.Skin + .002f));
+            float foot = c.StartPosition.y + c.Center.y - c.Height * .5f;
+            return foot < platform.max.y - tolerance &&
+                foot + rise > platform.max.y + delta.y + tolerance;
+        }
 
         /// <summary>由角色准备阶段发布；无拆分时 firstMotion 必须为完整请求。</summary>
         public void PublishOwnStep(float stepTime, Vector3 startPosition, float currentS,
