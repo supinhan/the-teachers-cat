@@ -82,14 +82,17 @@ namespace TeachersCat.Gameplay
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         private static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);
 
-        /// <summary>结构无效时拒绝运动；不支持父级旋转、缩放、剪切或 OneWayPlatform 混用。</summary>
+        /// <summary>结构无效时拒绝运动；启用的单向标记必须有效且引用同一 Box。</summary>
         public bool IsConfigurationValid()
         {
             GetComponentsInChildren(true, _colliders);
             if (!isActiveAndEnabled || !_box || !_box.enabled || _box.isTrigger ||
                 _colliders.Count != 1 || _colliders[0] != _box ||
-                !_body || !_body.isKinematic || _box.attachedRigidbody != _body ||
-                GetComponent<OneWayPlatform>()) return false;
+                !_body || !_body.isKinematic || _box.attachedRigidbody != _body) return false;
+            var marker = GetComponent<OneWayPlatform>();
+            // 禁用标记没有单向语义，仍按普通实体移动；有效组合不等于支持动态交叉落地。
+            if (marker && marker.isActiveAndEnabled &&
+                (marker.Collider != _box || !marker.TryGetTop(out _))) return false;
             var t = transform;
             return Finite(t.position) &&
                 (t.TransformVector(Vector3.right) - Vector3.right).sqrMagnitude < .00000001f &&
@@ -160,8 +163,15 @@ namespace TeachersCat.Gameplay
             if (!other || other == _box || !other.enabled || other.isTrigger) return false;
             for (int i = 0; i < _riders.Count; i++)
                 if (_riders[i].Controller == other) return false;
-            return !Physics.GetIgnoreLayerCollision(gameObject.layer, other.gameObject.layer) &&
-                !Physics.GetIgnoreCollision(_box, other);
+            if (Physics.GetIgnoreLayerCollision(gameObject.layer, other.gameObject.layer)) return false;
+            if (other is CharacterController controller)
+            {
+                // 单向 Motor 当前写入的临时 pair-ignore 不能隐藏即将被平台扫到的角色。
+                // 仅已绑定该 CC 的 passenger 能证明原始 ignore；未知角色一律保守阻挡。
+                var passenger = controller.GetComponent<PlatformPassenger>();
+                return !passenger || passenger.Controller != controller || !passenger.IsOriginallyIgnored(_box);
+            }
+            return !Physics.GetIgnoreCollision(_box, other);
         }
 
         private bool ClearAt(Vector3 center)
@@ -193,6 +203,8 @@ namespace TeachersCat.Gameplay
             float distance = delta.magnitude;
             if (!Finite(distance) || distance > SegmentLength * MaxSegments) return false;
             Bounds platformBounds = _box.bounds;
+            var marker = GetComponent<OneWayPlatform>();
+            bool movingOneWay = marker && marker.isActiveAndEnabled && marker.TryGetTop(out _);
             Bounds swept = platformBounds;
             var endBounds = platformBounds; endBounds.center += delta;
             swept.Encapsulate(endBounds.min); swept.Encapsulate(endBounds.max);
@@ -200,11 +212,13 @@ namespace TeachersCat.Gameplay
             for (int i = 0; i < PlatformPassenger.Count; i++)
             {
                 var passenger = PlatformPassenger.At(i);
-                // 仍尊重现有碰撞对；此处不承诺运行时被 OneWay 忽略的 MovingPlatform 混用。
                 if (passenger.IsRider(this) || !Blocks(passenger.Controller)) continue;
                 bool hasEnvelope = passenger.TryGetOwnMotionEnvelope(out Bounds envelope);
+                // 动态单向组合与非乘员未来包络相交即拒绝，不把当前 ignore 或分离方向冒充动态 TOI。
+                // 普通平台仍保留既有的贴顶向上角色与下降平台安全分离规则。
+                // 平台静止时角色自身向上穿越仍完全交由 Motor 的既有单向判定。
                 if (hasEnvelope && swept.Intersects(envelope) &&
-                    !passenger.SeparatesAbove(platformBounds, delta)) return false;
+                    (movingOneWay ? distance > 0f : !passenger.SeparatesAbove(platformBounds, delta))) return false;
                 // 固定步曾发布但失效的局部快照也不能按静止角色放行；帧外 prepare 仍由提交重检。
                 if (!hasEnvelope && Time.inFixedTimeStep && passenger.HasPublishedOwnStep &&
                     swept.Intersects(passenger.CurrentExpandedBounds)) return false;

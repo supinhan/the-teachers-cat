@@ -20,6 +20,8 @@ namespace TeachersCat.Gameplay
         public bool CarryAllowed { get; set; }
         public MovingPlatform Support { get; private set; }
         internal CharacterController Controller => _motor?.Controller;
+        // 只读原始所有权；不能把 Motor 的单向临时忽略当作外部永久忽略。
+        internal bool IsOriginallyIgnored(Collider collider) => _motor != null && _motor.IsOriginallyIgnored(collider);
         internal static int Count => Passengers.Count;
         internal static PlatformPassenger At(int i) => Passengers[i];
 

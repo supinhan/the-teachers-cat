@@ -50,6 +50,14 @@ namespace TeachersCat.Gameplay
         // 候选消失而意外恢复碰撞。判定使用每子步 Move 前的物理脚底（上一位置），
         // 而非目标脚底；从下方跨过顶面这一整步仍忽略，之后下降才允许恢复。
         // 首次登记碰撞对后，稳定步不分配；只在标记禁用或 owner 清理时移除。
+        /// <summary>平台预检使用原始所有权，不能把规则临时穿台忽略当成外部永久忽略。</summary>
+        internal bool IsOriginallyIgnored(Collider collider)
+        {
+            if (!collider || !_controller) return true;
+            return _oneWayPairs.TryGetValue(collider, out bool original)
+                ? original : Physics.GetIgnoreCollision(_controller, collider);
+        }
+
         private void PrepareOneWay(float deltaY)
         {
             float foot = FootY();

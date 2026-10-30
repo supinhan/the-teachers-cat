@@ -7,7 +7,8 @@ namespace TeachersCat.Gameplay
     /// <summary>
     /// 显式的世界向上单向平顶标记：仅支持同物体启用的非trigger BoxCollider，
     /// 且世界变换不能旋转、倾斜、剪切或反向缩放。无效标记退回普通碰撞体，
-    /// 本组件不修改碰撞体或层矩阵。不支持移动平台、旋转平台或主动下穿输入。
+    /// 本组件不修改碰撞体或层矩阵。可与同 Box 的有效平移平台组合并承载已接地角色；
+    /// 非乘员与运动平台相遇由平台保守拒绝，不承诺动态交叉落地、旋转平台或主动下穿。
     /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(BoxCollider))]
     public sealed class OneWayPlatform : MonoBehaviour
