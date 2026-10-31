@@ -202,7 +202,11 @@ namespace TeachersCat.Gameplay
                 {
                     case GameplayInputCommandKind.MoveChanged:
                         _rules.AcceptMove(command.Move);
-                        int dashDirection = _doubleTap.Observe(command.Move, command.Timestamp, command.Sequence);
+                        break;
+                    case GameplayInputCommandKind.DirectionPressed:
+                    case GameplayInputCommandKind.DirectionReleased:
+                        int dashDirection = _doubleTap.ObserveDirection(command.Direction,
+                            command.Kind == GameplayInputCommandKind.DirectionPressed, command.Timestamp, command.Sequence);
                         if (dashDirection != 0) _rules.AcceptDash(dashDirection);
                         break;
                     case GameplayInputCommandKind.JumpPressed:

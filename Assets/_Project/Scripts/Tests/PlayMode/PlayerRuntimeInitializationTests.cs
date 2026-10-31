@@ -123,6 +123,34 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
+        public IEnumerator OppositeOverlapDirectionEdgesStartDashInControllerFixedStep()
+        {
+            Assert.That(_player.TryInitialize(PlayerMotionConfig.Default,
+                new ChapterAbilitySet(new[] { SkillIds.Jump, SkillIds.Dash }), _path, Spawn), Is.True);
+            _root.SetActive(true);
+            Physics.SyncTransforms();
+            yield return null;
+            yield return Land();
+            float startS = _follower.S;
+            double now = GameServices.Input.CurrentTime;
+            // A -> A+D -> A -> 松A -> D；合成轴从未看到首次 +D，手势边沿仍须保留。
+            InputQueue.RecordMove(-1, now);
+            InputQueue.RecordDirection(-1, true, now);
+            InputQueue.RecordMove(0, now + .01);
+            InputQueue.RecordDirection(1, true, now + .01);
+            InputQueue.RecordMove(-1, now + .02);
+            InputQueue.RecordDirection(1, false, now + .02);
+            InputQueue.RecordMove(0, now + .03);
+            InputQueue.RecordDirection(-1, false, now + .03);
+            InputQueue.RecordMove(1, now + .04);
+            InputQueue.RecordDirection(1, true, now + .04);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(_player.Snapshot.DashActive, Is.True);
+            Assert.That(_follower.S, Is.GreaterThan(startS + PlayerMotionConfig.Default.WalkSpeed * Time.fixedDeltaTime));
+        }
+
+        [UnityTest]
         public IEnumerator StandaloneInitializesBeforeAwakeAndConsumesRealJumpInputAfterLanding()
         {
             Assert.That(_player.IsReady, Is.False);

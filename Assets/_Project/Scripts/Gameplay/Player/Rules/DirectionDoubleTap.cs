@@ -10,6 +10,7 @@ namespace TeachersCat.Gameplay
         private double _firstTime;
         private long _lastSequence;
         private bool _released;
+        private int _pressedDirections;
 
         public DirectionDoubleTap(double window)
         {
@@ -43,10 +44,42 @@ namespace TeachersCat.Gameplay
             return 0;
         }
 
+        /// <summary>独立方向边沿不受左右移动轴抵消影响；释放另一方向不应覆盖当前候选。</summary>
+        public int ObserveDirection(int direction, bool pressed, double timestamp, long sequence)
+        {
+            if (direction != -1 && direction != 1) throw new ArgumentOutOfRangeException(nameof(direction));
+            if (double.IsNaN(timestamp) || double.IsInfinity(timestamp)) throw new ArgumentOutOfRangeException(nameof(timestamp));
+            if (sequence <= _lastSequence) return 0;
+            _lastSequence = sequence;
+            int bit = direction < 0 ? 1 : 2;
+            if (!pressed)
+            {
+                _pressedDirections &= ~bit;
+            }
+            else
+            {
+                if ((_pressedDirections & bit) != 0) return 0;
+                _pressedDirections |= bit;
+            }
+            if (!pressed)
+            {
+                if (_candidate == direction) _released = true;
+                return 0;
+            }
+            if (_released && direction == _candidate && timestamp >= _firstTime && timestamp - _firstTime <= _window)
+            {
+                _candidate = 0; _released = false;
+                return direction;
+            }
+            _candidate = direction; _firstTime = timestamp; _released = false;
+            return 0;
+        }
+
         /// <summary>暂停/溢出/重绑后只同步按住方向，不把恢复时按住的键变成首击。</summary>
         public void Reset(float heldMove = 0)
         {
             _held = Sign(heldMove); _candidate = 0; _released = false;
+            _pressedDirections = _held < 0 ? 1 : _held > 0 ? 2 : 0;
         }
         private static int Sign(float move) => move > .01f ? 1 : move < -.01f ? -1 : 0;
     }

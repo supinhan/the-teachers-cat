@@ -7,6 +7,8 @@ namespace TeachersCat.Core
         JumpReleased,
         CrouchPressed,
         CrouchReleased,
-        Reset
+        Reset,
+        DirectionPressed,
+        DirectionReleased
     }
 }
