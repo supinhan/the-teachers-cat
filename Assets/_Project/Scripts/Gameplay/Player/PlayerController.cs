@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TeachersCat.Gameplay
 {
-    /// <summary>单路径角色运行时：固定步调用规则与 Motor，LateUpdate 同步显示；暂不切换路径。</summary>
+    /// <summary>角色运行时：固定步调用规则与 Motor，跨路径保留动作状态，LateUpdate 同步显示。</summary>
     [RequireComponent(typeof(CharacterController), typeof(PathFollower))]
     [RequireComponent(typeof(PlayerPlatformStepPreparation), typeof(PlatformPassenger))]
     public class PlayerController : MonoBehaviour
@@ -182,6 +182,8 @@ namespace TeachersCat.Gameplay
         }
         internal void PreparePlatformFixedStep()
         {
+            // 上次准备若在暂停/禁用前未执行，也不能让它占用下一次自身步。
+            _motor?.EndMotionStep();
             _stepPrepared = false;
             if (!_ready || _suspended || !_controlEnabled || !isActiveAndEnabled)
             {
@@ -219,6 +221,7 @@ namespace TeachersCat.Gameplay
             _rules.SetGroundSurface(_motor.GroundSurface);
             _wasGrounded = _rules.IsGrounded;
             _preparedMotion = _rules.BeginStep(Time.fixedDeltaTime);
+            _motor.BeginMotionStep(Time.fixedDeltaTime);
             _passenger.PublishOwnStep(Time.fixedTime, transform.position, _follower.S,
                 _rules.HasSplitMotion ? _rules.FirstMotion : _preparedMotion,
                 _rules.HasSplitMotion ? _rules.SecondMotion : default, _rules.HasSplitMotion);
@@ -233,6 +236,7 @@ namespace TeachersCat.Gameplay
             _stepPrepared = false;
             // 携带不计入短冲自身距离，但实际移动不能冒充整步安全静止。
             if (_passenger.ActualCarryDelta.sqrMagnitude > 1e-10f) _rules.NotifyActivity();
+            var ownStartPath = _follower.Path;
             try
             {
                 if (_rules.HasSplitMotion)
@@ -257,6 +261,12 @@ namespace TeachersCat.Gameplay
             {
                 // 两段自身运动均结束后再释放批准区间，异常也不能泄漏租约。
                 _passenger.EndPlatformStep();
+                _motor.EndMotionStep();
+                if (_follower.Path != ownStartPath)
+                {
+                    _passenger.ClearSupport();
+                    _passenger.CarryAllowed = false;
+                }
             }
             _rules.SetGroundSurface(_motor.GroundSurface);
             // 起跳（含缓冲/墙A/B）、走落与落地均建立新的手势边界，保留按住但不合成首击。
@@ -302,6 +312,7 @@ namespace TeachersCat.Gameplay
         {
             _suspended = true;
             _stepPrepared = false;
+            _motor?.EndMotionStep();
             if (_passenger) { _passenger.ClearOwnStep(); _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
             _input?.SetGameplayEnabled(false);
             _rules?.ClearInput();

@@ -5,6 +5,8 @@
         "TeachersCat.Core",
         "TeachersCat.Gameplay",
         "Unity.InputSystem",
+        "Unity.Splines",
+        "Unity.Mathematics",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

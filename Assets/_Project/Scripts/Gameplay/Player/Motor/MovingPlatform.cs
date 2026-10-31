@@ -246,7 +246,9 @@ namespace TeachersCat.Gameplay
             for (int i = 0; i < PlatformPassenger.Count; i++)
             {
                 var passenger = PlatformPassenger.At(i);
-                if (passenger.IsRider(this) || !Blocks(passenger.Controller)) continue;
+                if (!Blocks(passenger.Controller)) continue;
+                if (passenger.HasPotentialPathTransition) return false;
+                if (passenger.IsRider(this)) continue;
                 bool hasEnvelope = passenger.TryGetOwnMotionEnvelope(out Bounds envelope);
                 if (hasEnvelope && swept.Intersects(envelope))
                 {

@@ -44,6 +44,21 @@ namespace TeachersCat.Gameplay
         private bool _hasOwnStep;
 
         internal bool HasPublishedOwnStep => _hasOwnStep;
+        // 当前平台只证明单路径轨迹；潜在切换本步拒绝动态平台提交，避免遗漏目标路径的包络。
+        internal bool HasPotentialPathTransition
+        {
+            get
+            {
+                if (!_hasOwnStep || !_ownStep.Path) return false;
+                float start = _ownStep.CurrentS;
+                float end = start + _ownStep.FirstMotion.DeltaS;
+                float last = end + (_ownStep.HasSplit ? _ownStep.SecondMotion.DeltaS : 0);
+                float low = Mathf.Min(start, Mathf.Min(end, last)), high = Mathf.Max(start, Mathf.Max(end, last));
+                foreach (var link in _ownStep.Path.OutgoingLinks)
+                    if (link && link.isActiveAndEnabled && link.FromS >= low && link.FromS <= high) return true;
+                return false;
+            }
+        }
         internal Bounds CurrentExpandedBounds
         {
             get
@@ -145,6 +160,14 @@ namespace TeachersCat.Gameplay
                 (c.HasSplit && (!Finite(c.SecondMotion.DeltaS) || !Finite(c.SecondMotion.DeltaY)))) return false;
             float s1 = c.Table.Clamp(c.CurrentS + c.FirstMotion.DeltaS);
             float s2 = c.HasSplit ? c.Table.Clamp(s1 + c.SecondMotion.DeltaS) : s1;
+            // 跨路径的自身轨迹不能冒充原路径直线包络。平台在此步保守拒绝相遇。
+            foreach (var link in c.Path.OutgoingLinks)
+            {
+                if (!link || !link.isActiveAndEnabled) continue;
+                float low = Mathf.Min(c.CurrentS, Mathf.Min(s1, s2));
+                float high = Mathf.Max(c.CurrentS, Mathf.Max(s1, s2));
+                if (link.FromS >= low && link.FromS <= high) return false;
+            }
             if (!Straight(c.Table, c.CurrentS, s1) || !Straight(c.Table, s1, s2)) return false;
             Vector3 first = c.Table.Evaluate(s1); first.y = c.StartPosition.y + c.FirstMotion.DeltaY;
             Vector3 second = c.Table.Evaluate(s2); second.y = first.y + (c.HasSplit ? c.SecondMotion.DeltaY : 0);

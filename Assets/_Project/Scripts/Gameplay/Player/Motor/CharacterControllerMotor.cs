@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TeachersCat.Gameplay
 {
-    /// <summary>通过三维 CharacterController 执行单路径子步运动，不执行自动路径切换。</summary>
+    /// <summary>通过三维 CharacterController 执行碰撞子步，在真实到达连接缝后提交路径切换。</summary>
     public sealed class CharacterControllerMotor : IPlayerMotor, IDisposable
     {
         private readonly CharacterController _controller;
@@ -23,6 +23,33 @@ namespace TeachersCat.Gameplay
         private readonly HashSet<Collider> _passageRecovery = new HashSet<Collider>();
         private bool _disposed;
         private bool _carrying;
+        private bool _motionStepOpen;
+        private int _motionStepLinks;
+        private bool _motionStepStopped;
+        private bool _warnedLinkStop;
+
+        /// <summary>一次自身固定步只调用一次，跨平台承载与规则的 split Move 共享冷却和连接预算。</summary>
+        public void BeginMotionStep(float deltaTime)
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
+            if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime <= 0)
+                throw new ArgumentOutOfRangeException(nameof(deltaTime));
+            if (_motionStepOpen) return;
+            _motionStepOpen = true;
+            _motionStepLinks = 0;
+            _motionStepStopped = false;
+            _follower.BeginMotionStep(deltaTime);
+        }
+
+        public void EndMotionStep() => _motionStepOpen = false;
+
+        private void StopLinks(bool limit = false)
+        {
+            _motionStepStopped = true;
+            if (!limit || _warnedLinkStop) return;
+            _warnedLinkStop = true;
+            Debug.LogWarning("[CharacterControllerMotor] 本步路径切换次数达到上限，剩余运动已停止。", _controller);
+        }
         private Collider _carryingSupport;
         public Collider GroundSupportCollider { get; private set; }
         internal CharacterController Controller => _controller;
@@ -32,13 +59,15 @@ namespace TeachersCat.Gameplay
 
         private float _lastDeltaY;
 
-        private float FootY()
+        private Vector3 FootPoint()
         {
             var t = _controller.transform;
             float radius = _controller.radius * Mathf.Max(Mathf.Abs(t.lossyScale.x), Mathf.Abs(t.lossyScale.z));
             float half = Mathf.Max(_controller.height * Mathf.Abs(t.lossyScale.y) * .5f, radius);
-            return t.TransformPoint(_controller.center).y - half;
+            return t.TransformPoint(_controller.center) - Vector3.up * half;
         }
+
+        private float FootY() => FootPoint().y;
 
         private float TopTolerance => Mathf.Min(.05f, Mathf.Max(.002f,
             _controller.skinWidth * Mathf.Max(Mathf.Abs(_controller.transform.lossyScale.x),
@@ -381,72 +410,158 @@ namespace TeachersCat.Gameplay
         public MotorResult Move(in PathMotionRequest request, float deltaTime)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
-            GroundSurface = GroundSurfaceMotion.Normal;
-            GroundSupportCollider = null;
             if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime <= 0 ||
                 float.IsNaN(request.DeltaS) || float.IsInfinity(request.DeltaS) ||
                 float.IsNaN(request.DeltaY) || float.IsInfinity(request.DeltaY))
                 throw new ArgumentOutOfRangeException(nameof(request), "[CharacterControllerMotor] 位移和时间步长必须为有限数值，且时间步长必须大于零。");
             if (!_follower.HasPath) return default;
-            var path = _follower.Path;
+            // 承载不推进冷却、不消耗自身连接预算，也永不查询或提交连接。
+            bool ownStep = !_carrying && !_motionStepOpen;
+            if (ownStep) BeginMotionStep(deltaTime);
+            try { return MoveSubsteps(request, deltaTime); }
+            finally { if (ownStep) EndMotionStep(); }
+        }
+
+        private MotorResult MoveSubsteps(in PathMotionRequest request, float deltaTime)
+        {
+            GroundSurface = GroundSurfaceMotion.Normal;
+            GroundSupportCollider = null;
             var transform = _controller.transform;
-            float startS = _follower.S;
             float startY = transform.position.y;
-            float targetS = path.Table.Clamp(startS + request.DeltaS);
-            float clampedDelta = targetS - startS;
-            int count = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(clampedDelta), Mathf.Abs(request.DeltaY)) / _config.MaxPathStep));
-            // 持续细分，直到中点相对弦线的偏差满足配置容差。
-            bool refine;
-            do
-            {
-                refine = false;
-                if (count > 512) throw new InvalidOperationException("[CharacterControllerMotor] 运动请求超出安全子步数量上限。");
-                for (int j = 0; j < count; j++)
-                {
-                    float a = startS + clampedDelta * j / count;
-                    float b = startS + clampedDelta * (j + 1) / count;
-                    Vector3 midpoint = path.Evaluate((a + b) * .5f);
-                    Vector3 chord = (path.Evaluate(a) + path.Evaluate(b)) * .5f;
-                    midpoint.y = chord.y = 0;
-                    if ((midpoint - chord).sqrMagnitude <= _config.MaxPathChordError * _config.MaxPathChordError) continue;
-                    refine = true; count *= 2; break;
-                }
-            } while (refine);
-            float ds = clampedDelta / count;
-            float dy = request.DeltaY / count;
+            float actualDeltaS = 0;
+            float remaining = 1f;
+            int moves = 0;
             _sideHit = false;
             bool ceiling = false;
-            bool ground = false;
-            for (int i = 0; i < count; i++)
+            bool ground = _controller.isGrounded;
+            bool horizontalBlocked = false;
+            // 无连接路径保留旧端点行为：水平先夹紧，但完整请求的垂直位移仍继续。
+            float horizontalRequest = request.DeltaS;
+            if (_carrying || _follower.Path.OutgoingLinks.Count == 0)
+                horizontalRequest = _follower.Path.Table.Clamp(_follower.S + request.DeltaS) - _follower.S;
+            float size = Mathf.Max(Mathf.Abs(horizontalRequest), Mathf.Abs(request.DeltaY));
+            int count = Mathf.Max(1, Mathf.CeilToInt(size / _config.MaxPathStep));
+            if (count > 512) throw StepLimit();
+            float slice = 1f / count;
+            while (remaining > .0000001f && (_carrying || !_motionStepStopped))
             {
+                var path = _follower.Path;
                 float from = _follower.S;
-                float next = path.Table.Clamp(from + ds);
-                Vector3 expected = path.Evaluate(next);
-                Vector3 delta = expected - transform.position;
-                delta.y = dy;
-                // 当前路径的投影修正同样经过碰撞检测，不直接传送。
-                float maxHorizontal = Mathf.Abs(ds) + .02f;
-                Vector3 flat = new Vector3(delta.x, 0, delta.z);
-                flat = Vector3.ClampMagnitude(flat, maxHorizontal);
-                delta.x = flat.x; delta.z = flat.z;
-                PrepareOneWay(delta.y);
-                CollisionFlags flags = _controller.Move(delta);
-                _sideHit |= (flags & CollisionFlags.Sides) != 0;
-                ceiling |= (flags & CollisionFlags.Above) != 0;
-                ground = (flags & CollisionFlags.Below) != 0;
-                float actual = path.Project(transform.position, from, Mathf.Abs(ds) + .1f);
-                _follower.CommitPosition(actual);
+                float part = Mathf.Min(slice, remaining);
+                // 若小段在源端点被夹紧，只消费真正到达端点所需的请求时间。
+                // seam 后的剩余时间和距离继续留给目标路径。
+                if (!horizontalBlocked && horizontalRequest != 0)
+                {
+                    float endpoint = path.Table.Clamp(from + horizontalRequest * part);
+                    float endpointPart = (endpoint - from) / horizontalRequest;
+                    if (endpointPart > .0000001f && endpointPart < part) part = endpointPart;
+                }
+                float next;
+                // 每到一条新路径，都重新验证这一小段的弦误差；细分也共享 512 次上限。
+                while (true)
+                {
+                    next = path.Table.Clamp(from + (horizontalBlocked ? 0 : horizontalRequest * part));
+                    Vector3 error = path.Evaluate((from + next) * .5f) -
+                        (path.Evaluate(from) + path.Evaluate(next)) * .5f;
+                    error.y = 0;
+                    if (error.sqrMagnitude <= _config.MaxPathChordError * _config.MaxPathChordError) break;
+                    part *= .5f;
+                    if (part <= 0 || remaining / part > 512 - moves) throw StepLimit();
+                }
+                float ds = next - from;
+                float dy = request.DeltaY * part;
+                Vector3 delta = PathDelta(path, next, ds, dy);
+                Vector3 foot = FootPoint();
+                // 只能使用这一段开始时的真实 CC 接地，不能把段末落地回填到先前扫掠。
+                bool segmentGrounded = _controller.isGrounded && dy <= .000001f;
+                PathLink link = null;
+                float fraction = 0, targetS = 0;
+                bool blocked = false;
+                // 起点恰在路径端点时仍需查询 fraction=0 的连接；仅预测沿切线的虚拟段，不执行越界位移。
+                bool atEndpoint = ds == 0 && horizontalRequest != 0 && !horizontalBlocked;
+                float queryEnd = atEndpoint ? from + horizontalRequest * part : next;
+                Vector3 queryEndFoot = atEndpoint ? foot + path.Tangent(from) * (horizontalRequest * part) + Vector3.up * dy : foot + delta;
+                bool crossing = !_carrying && !horizontalBlocked && (ds != 0 || atEndpoint) &&
+                    _follower.TryFindLink(from, queryEnd, foot, queryEndFoot, request.DeltaS / deltaTime,
+                        segmentGrounded, out link, out fraction, out targetS, out blocked);
+                if (blocked) { StopLinks(); break; }
+                if (crossing && _motionStepLinks >= 4) { StopLinks(true); break; }
+                float consumed = part;
+                if (crossing)
+                {
+                    consumed *= fraction;
+                    next = link.FromS;
+                    ds = next - from;
+                    dy = request.DeltaY * consumed;
+                    delta = PathDelta(path, next, ds, dy);
+                }
+                if (!crossing || fraction > 0)
+                {
+                    if (++moves > 512) throw StepLimit();
+                    PrepareOneWay(delta.y);
+                    CollisionFlags flags = _controller.Move(delta);
+                    _sideHit |= (flags & CollisionFlags.Sides) != 0;
+                    ceiling |= (flags & CollisionFlags.Above) != 0;
+                    ground = (flags & CollisionFlags.Below) != 0;
+                    // 闭区间防止碰撞后的局部投影跳到回折分支，或把修正误算为额外动作距离。
+                    float actual = path.OutgoingLinks.Count == 0 && !_carrying
+                        ? path.Project(transform.position, from, Mathf.Abs(ds) + .1f)
+                        : path.Table.ProjectIntervalXZ(transform.position, Mathf.Min(from, next), Mathf.Max(from, next));
+                    // 远坐标的浮点舍入不应把无碰撞的正常短冲误判为阻挡；仅吸收亚毫米投影残差。
+                    Vector3 endpointError = path.Evaluate(next) - transform.position;
+                    endpointError.y = 0;
+                    if ((flags & CollisionFlags.Sides) == 0 && Mathf.Abs(actual - next) <= .0002f &&
+                        endpointError.sqrMagnitude <= .00000004f) actual = next;
+                    _follower.CommitPosition(actual);
+                    actualDeltaS += actual - from;
+                }
+                remaining = consumed >= remaining ? 0 : remaining - consumed;
+                if (!crossing) continue;
+                foot = FootPoint();
+                Vector3 seam = path.Evaluate(link.FromS);
+                Vector3 gap = foot - seam;
+                gap.y = 0;
+                // 墙挡在 seam 前，即使预测扫掠穿过 gate 也绝不切路径。
+                // 未到缝时本请求余下水平停止，垂直仍按剩余时间继续碰撞。
+                if (gap.sqrMagnitude > .0001f || Mathf.Abs(_follower.S - link.FromS) > .01f ||
+                    !link.CanTraverse(foot, request.DeltaS / deltaTime, segmentGrounded && ground))
+                {
+                    horizontalBlocked = true;
+                    if (consumed == 0) { StopLinks(); break; }
+                    continue;
+                }
+                float actualTarget = link.To.Table.ProjectIntervalXZ(foot,
+                    link.ToS - link.Range, link.ToS + link.Range);
+                Vector3 targetGap = link.To.Evaluate(actualTarget) - foot;
+                targetGap.y = 0;
+                Vector3 offeredGap = link.To.Evaluate(targetS) - foot;
+                offeredGap.y = 0;
+                if (targetGap.sqrMagnitude > .0001f || offeredGap.sqrMagnitude > .0001f ||
+                    !_follower.CommitLink(link, targetS))
+                {
+                    StopLinks(); break;
+                }
+                _motionStepLinks++;
+                // 路径只提交弧长与事件；下一段的微小投影修正仍经 CC.Move。
+                // 零 fraction 的连接也计数，最多四次即可截断环，且不重复消费时间。
             }
-            // 下落仅以 Move 的实际接触判定落地，不因邻近探测发现下方地面就落地。
-            // 否则探测距离会缩短每次跳跃并造成悬浮。
-            // 仅在 Move 已确认接地后采样表面，探针本身不能把提前发现的地面变成落地。
             if (ground) ProbeGround();
             bool wallContact = ProbeWall(out Vector3 wallNormal, out int wallAwayDirection);
             if (wallContact && !_hadWall) _wallEpoch++;
             _hadWall = wallContact;
-            return new MotorResult(_follower.S - startS, transform.position.y - startY,
+            return new MotorResult(actualDeltaS, transform.position.y - startY,
                 ground, ceiling, _sideHit, wallNormal.x, wallNormal.z, _wallEpoch,
                 wallContact, wallAwayDirection, GroundSurface);
         }
+
+        private Vector3 PathDelta(GameplayPath path, float next, float ds, float dy)
+        {
+            Vector3 delta = path.Evaluate(next) - _controller.transform.position;
+            Vector3 flat = Vector3.ClampMagnitude(new Vector3(delta.x, 0, delta.z), Mathf.Abs(ds) + .02f);
+            return new Vector3(flat.x, dy, flat.z);
+        }
+
+        private static InvalidOperationException StepLimit() =>
+            new InvalidOperationException("[CharacterControllerMotor] 运动请求超出安全子步数量上限。");
     }
 }

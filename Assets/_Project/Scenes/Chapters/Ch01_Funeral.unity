@@ -1408,6 +1408,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _from: {fileID: 1635652867}
   _to: {fileID: 1059812325}
+  _fromS: 1.5
+  _toS: 14.5
+  _range: 0.5
   _size: {x: 3, y: 3.4, z: 2}
   _direction: 2
   _requireGrounded: 0
@@ -1519,6 +1522,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _from: {fileID: 1059812325}
   _to: {fileID: 1635652867}
+  _fromS: 14.5
+  _toS: 1.5
+  _range: 0.5
   _size: {x: 3, y: 2, z: 2}
   _direction: 1
   _requireGrounded: 1
@@ -2365,6 +2371,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _from: {fileID: 1635652867}
   _to: {fileID: 1059812325}
+  _fromS: 32.350975
+  _toS: 45
+  _range: 0.5
   _size: {x: 2, y: 2, z: 2}
   _direction: 1
   _requireGrounded: 0
