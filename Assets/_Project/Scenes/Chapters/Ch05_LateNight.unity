@@ -1302,6 +1302,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6752c49c84c44e4819063aa3c4ef7f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.ChapterDirector
+  _setup: {fileID: 0}
   _player: {fileID: 1781468730}
   _gameConfig: {fileID: 11400000, guid: 2704971afe77502428f2114eafcc94c3, type: 2}
   _chapterDatabase: {fileID: 11400000, guid: a8a5a87c3e0ad4947a2ed5f5f8f41c19, type: 2}
@@ -1404,6 +1405,7 @@ GameObject:
   - component: {fileID: 1738990139}
   - component: {fileID: 1953591218}
   - component: {fileID: 1953591217}
+  - component: {fileID: 1953591219}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -1581,24 +1583,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _visual: {fileID: 1513178823}
-  _gameConfig: {fileID: 11400000, guid: 2704971afe77502428f2114eafcc94c3, type: 2}
-  _chapterDatabase: {fileID: 11400000, guid: a8a5a87c3e0ad4947a2ed5f5f8f41c19, type: 2}
-  _chapterId: 5
-  _debugAbilities:
-    OverrideChapter: 0
-    Jump: 1
-    DoubleJump: 0
-    WallReset: 0
-    Dash: 0
-    AirDash: 0
-    Roll: 0
-    Crouch: 0
-    IdleStretch: 0
-  _runSpeed: 4.5
-  _jumpHeight: 2
-  _gravity: 30
-  _coyoteTime: 0.1
-  _jumpBufferTime: 0.12
 --- !u!4 &1786130082
 Transform:
   m_ObjectHideFlags: 0
@@ -1710,6 +1694,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d233c4afbbfc48b18a83abf3ce7170f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerPlatformStepPreparation
+--- !u!114 &1953591219
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1396949854}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2b6cf7dfe25462ea126c68691bd31a5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerRuntimeSetup
+  _gameConfig: {fileID: 11400000, guid: 2704971afe77502428f2114eafcc94c3, type: 2}
+  _chapterDatabase: {fileID: 11400000, guid: a8a5a87c3e0ad4947a2ed5f5f8f41c19, type: 2}
+  _chapterId: 5
+  _debugAbilities:
+    OverrideChapter: 0
+    Jump: 1
+    DoubleJump: 0
+    WallReset: 0
+    Dash: 0
+    AirDash: 0
+    Roll: 0
+    Crouch: 0
+    IdleStretch: 0
+  _runSpeed: 4.5
+  _jumpHeight: 2
+  _gravity: 30
+  _coyoteTime: 0.1
+  _jumpBufferTime: 0.12
 --- !u!114 &1983696024
 MonoBehaviour:
   m_ObjectHideFlags: 0

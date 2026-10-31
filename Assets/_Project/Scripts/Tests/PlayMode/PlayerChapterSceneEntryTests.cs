@@ -76,14 +76,16 @@ namespace TeachersCat.Tests
 
                     ChapterDirector director = directors[0];
                     PlayerController player = players[0];
+                    PlayerRuntimeSetup setup = player.GetComponent<PlayerRuntimeSetup>();
+                    Assert.That(setup, Is.Not.Null, scenePath);
                     GameplayPath path = paths[0];
                     Assert.That(director.isActiveAndEnabled, Is.True, scenePath);
                     Assert.That(player.IsReady, Is.True, scenePath);
-                    Assert.That(player.IsChapterActive, Is.True, scenePath);
+                    Assert.That(setup.IsChapterActive, Is.True, scenePath);
                     Assert.That(director.CurrentChapterId, Is.EqualTo(chapterId), scenePath);
-                    Assert.That(player.CurrentChapterId, Is.EqualTo(chapterId), scenePath);
+                    Assert.That(setup.CurrentChapterId, Is.EqualTo(chapterId), scenePath);
                     // Other loaded chapters may also own the global input gate.
-                    Assert.That(player.IsChapterInputEnabled,
+                    Assert.That(setup.IsChapterInputEnabled,
                         Is.EqualTo(chapterId != 5 && chapterId != 7), scenePath);
                     Assert.That(Read<PlayerController>(director, "_player"), Is.SameAs(player));
                     Assert.That(Read<GameplayPath>(director, "_path"), Is.SameAs(path));
@@ -112,8 +114,8 @@ namespace TeachersCat.Tests
                     Assert.That(database, Is.Not.Null, scenePath);
                     Assert.That(config.name, Is.EqualTo("GameConfig_Player"));
                     Assert.That(database.name, Is.EqualTo("ChapterDatabase_Player"));
-                    Assert.That(Read<GameConfig>(player, "_gameConfig"), Is.SameAs(config));
-                    Assert.That(Read<ChapterDatabase>(player, "_chapterDatabase"), Is.SameAs(database));
+                    Assert.That(Read<GameConfig>(setup, "_gameConfig"), Is.SameAs(config));
+                    Assert.That(Read<ChapterDatabase>(setup, "_chapterDatabase"), Is.SameAs(database));
                     Assert.That(database.Validate(), Is.Empty, scenePath);
                     Assert.That(Read<ChapterDefinition[]>(database, "_chapters"), Has.Length.EqualTo(7));
                     Assert.That(Read<SkillDefinition[]>(database, "_skills"), Has.Length.EqualTo(SkillIds.All.Count));

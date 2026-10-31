@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TeachersCat.Editor
 {
     /// <summary>保留默认角色检查面板，额外提供仅运行时可用的手动配置应用入口。</summary>
-    [CustomEditor(typeof(PlayerController))]
+    [CustomEditor(typeof(PlayerRuntimeSetup))]
     public sealed class PlayerControllerEditor : UnityEditor.Editor
     {
         private static void DrawSkill(SerializedProperty debug, string field, string label) =>
@@ -35,26 +35,27 @@ namespace TeachersCat.Editor
                 }
                 bool changed = EditorGUI.EndChangeCheck();
                 serializedObject.ApplyModifiedProperties();
-                if (changed && Application.isPlaying) ((PlayerController)target).ApplyDebugAbilityOverride();
+                if (changed && Application.isPlaying) ((PlayerRuntimeSetup)target).ApplyDebugAbilityOverride();
                 EditorGUILayout.HelpBox("开启后忽略技能解锁章数，未勾选的前置不会自动开启，依赖不满足的技能不生效。运行中修改立即应用；不修改配置资产、不写存档、不重置动作次数。发布构建忽略此覆盖。", MessageType.Info);
             }
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox("修改 GameConfig 资产后，点击下方按钮重新应用。仅在角色接地且未执行跳跃时可用；同时重新解析当前章节权限，清空输入缓冲，不改变角色位置。配置资产的运行时编辑可能保留到退出运行模式后。", MessageType.Info);
-            var player = (PlayerController)target;
-            if (Application.isPlaying)
+            var setup = (PlayerRuntimeSetup)target;
+            var player = setup.GetComponent<PlayerController>();
+            if (Application.isPlaying && player)
             {
                 var snapshot = player.Snapshot;
                 EditorGUILayout.LabelField("安全待机计时", snapshot.IdleElapsed.ToString("F2") + " / 5 秒");
                 EditorGUILayout.LabelField("伸懒腰", snapshot.IdleStretchActive ? "已触发（输入立即打断）" : "未触发");
                 Repaint();
             }
-            using (new EditorGUI.DisabledScope(!Application.isPlaying || !player.isActiveAndEnabled))
+            using (new EditorGUI.DisabledScope(!Application.isPlaying || !setup.isActiveAndEnabled || !player || !player.isActiveAndEnabled))
             {
                 if (GUILayout.Button("运行时重新应用配置"))
                 {
                     // 默认面板的修改先提交，保证按钮读取的是当前引用和章节值。
                     serializedObject.ApplyModifiedProperties();
-                    player.ReapplyRuntimeConfiguration();
+                    setup.ReapplyRuntimeConfiguration();
                 }
             }
         }

@@ -7,6 +7,8 @@ namespace TeachersCat.Gameplay
     [DefaultExecutionOrder(-300), DisallowMultipleComponent]
     public sealed class ChapterDirector : MonoBehaviour
     {
+        [SerializeField] private PlayerRuntimeSetup _setup;
+        // 保留已有场景角色引用，仅用于找到或补齐装配组件。
         [SerializeField] private PlayerController _player;
         [SerializeField] private GameConfig _gameConfig;
         [SerializeField] private ChapterDatabase _chapterDatabase;
@@ -22,19 +24,27 @@ namespace TeachersCat.Gameplay
         private GameplayPath _activePath;
         private Vector3 _activeSpawnPosition;
 
-        public int CurrentChapterId => _hasChapter ? _activeChapterId : 0;
+        public int CurrentChapterId => _hasChapter && _setup ? _setup.CurrentChapterId : 0;
 
-        // 先锁定正式章入口，避免运行中激活对象时 Player.Start 早于 Director.Start 而回退。
-        private void Awake()
+        // Awake 只锁定装配来源；不能清理已经运行的角色。
+        private void Awake() => ResolveSetup();
+
+        private PlayerRuntimeSetup ResolveSetup()
         {
-            if (_player && !_player.IsReady) _player.LeaveChapter();
+            if (!_setup && _player)
+            {
+                _setup = _player.GetComponent<PlayerRuntimeSetup>();
+                if (!_setup) _setup = _player.gameObject.AddComponent<PlayerRuntimeSetup>();
+            }
+            // AddComponent 不同步执行 Start；必须在返回前锁住 Sandbox 初始化。
+            if (_setup) _setup.MarkExternallyManaged();
+            return _setup;
         }
 
-        // 所有场景 Awake 已结束，先于 PlayerController.Start 完成注入，避免初始化两次。
+        // 所有场景 Awake 已结束，先于 Setup.Start 完成正式注入。
         private void Start()
         {
-            if (!_entryAttempted && !EnterChapter() && _player && !_player.IsReady)
-                _player.LeaveChapter();
+            if (!_entryAttempted) EnterChapter();
         }
 
         public bool EnterChapter() => EnterChapter(_gameConfig, _chapterDatabase, _chapterId, _path, _spawnTransform);
@@ -44,22 +54,19 @@ namespace TeachersCat.Gameplay
             GameplayPath path, Transform spawnTransform)
         {
             _entryAttempted = true;
-            if (!_player || !spawnTransform)
+            var setup = ResolveSetup();
+            if (!setup || !spawnTransform)
             {
-                Debug.LogError("[ChapterDirector] 进入章节失败：必须绑定角色和出生 Transform。", this);
-                if (_player && !_player.IsReady) _player.LeaveChapter();
+                Debug.LogError("[ChapterDirector] 进入章节失败：必须绑定角色装配和出生 Transform。", this);
                 return false;
             }
-            if (!_player.TryEnterChapter(gameConfig, database, chapterId, path, spawnTransform.position))
-            {
-                if (!_player.IsReady) _player.LeaveChapter();
-                return false;
-            }
+            Vector3 spawnPosition = spawnTransform.position;
+            if (!setup.TryEnterChapter(gameConfig, database, chapterId, path, spawnPosition)) return false;
             _activeConfig = gameConfig;
             _activeDatabase = database;
             _activeChapterId = chapterId;
             _activePath = path;
-            _activeSpawnPosition = spawnTransform.position;
+            _activeSpawnPosition = spawnPosition;
             _hasChapter = true;
             return true;
         }
@@ -68,19 +75,20 @@ namespace TeachersCat.Gameplay
         public bool RestartChapter()
         {
             _entryAttempted = true;
-            if (!_hasChapter || !_player)
+            if (!_hasChapter || !ResolveSetup())
             {
                 Debug.LogError("[ChapterDirector] 重开章节失败：尚无成功进入的章节或角色未绑定。", this);
                 return false;
             }
-            return _player.TryEnterChapter(_activeConfig, _activeDatabase, _activeChapterId, _activePath, _activeSpawnPosition);
+            return _setup.TryEnterChapter(_activeConfig, _activeDatabase, _activeChapterId, _activePath, _activeSpawnPosition);
         }
 
         /// <summary>回到标题等外部流程前撤销角色输入；场景和存档由调用方管理。</summary>
         public void LeaveChapter()
         {
             _entryAttempted = true;
-            if (_player) _player.LeaveChapter();
+            var setup = ResolveSetup();
+            if (setup) setup.Shutdown();
             _hasChapter = false;
             _activeConfig = null;
             _activeDatabase = null;

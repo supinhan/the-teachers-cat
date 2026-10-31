@@ -195,6 +195,9 @@ GameObject:
   - component: {fileID: 213927961}
   - component: {fileID: 213927960}
   - component: {fileID: 213927959}
+  - component: {fileID: 213927964}
+  - component: {fileID: 213927963}
+  - component: {fileID: 213927962}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -232,14 +235,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerController
   _visual: {fileID: 1653806667}
-  _gameConfig: {fileID: 11400000, guid: bc6f6c8efd0ab0a4b94c6393ffdca03e, type: 2}
-  _chapterDatabase: {fileID: 11400000, guid: a2bd5125f22719e49a400b9eee748a24, type: 2}
-  _chapterId: 1
-  _runSpeed: 4.5
-  _jumpHeight: 2
-  _gravity: 30
-  _coyoteTime: 0.1
-  _jumpBufferTime: 0.12
 --- !u!114 &213927960
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -279,6 +274,60 @@ CharacterController:
   m_SkinWidth: 0.02
   m_MinMoveDistance: 0
   m_Center: {x: 0, y: 0.75, z: 0}
+--- !u!114 &213927962
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213927957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2b6cf7dfe25462ea126c68691bd31a5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerRuntimeSetup
+  _gameConfig: {fileID: 11400000, guid: bc6f6c8efd0ab0a4b94c6393ffdca03e, type: 2}
+  _chapterDatabase: {fileID: 11400000, guid: a2bd5125f22719e49a400b9eee748a24, type: 2}
+  _chapterId: 1
+  _debugAbilities:
+    OverrideChapter: 0
+    Jump: 1
+    DoubleJump: 0
+    WallReset: 0
+    Dash: 0
+    AirDash: 0
+    Roll: 0
+    Crouch: 0
+    IdleStretch: 0
+  _runSpeed: 4.5
+  _jumpHeight: 2
+  _gravity: 30
+  _coyoteTime: 0.1
+  _jumpBufferTime: 0.12
+--- !u!114 &213927963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213927957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90ac81ce2d5341448d2bc5c192b5a663, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlatformPassenger
+--- !u!114 &213927964
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213927957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d233c4afbbfc48b18a83abf3ce7170f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerPlatformStepPreparation
 --- !u!1 &225499610
 GameObject:
   m_ObjectHideFlags: 0
@@ -1192,6 +1241,9 @@ MonoBehaviour:
   _spriteRenderer: {fileID: 1653806668}
   _ppu: 32
   _artFacesLeft: 1
+  _dashEffect: {fileID: 0}
+  _dashBlockedEffect: {fileID: 0}
+  _idleStretchEffect: {fileID: 0}
 --- !u!23 &1653806668
 MeshRenderer:
   m_ObjectHideFlags: 0

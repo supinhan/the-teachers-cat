@@ -292,7 +292,13 @@ namespace TeachersCat.Editor
             Transform spawn = spawns[0];
             if (!path.IsValid || !Finite(spawn.position) || !Finite(path.Project(spawn.position))) { plan.Skip = "路径或出生位置无效"; return; }
             if (!player.GetComponent<CharacterController>() || !player.GetComponent<PathFollower>()) { plan.Skip = "角色缺少 CharacterController / PathFollower"; return; }
-            var playerData = new SerializedObject(player);
+            var runtimeSetup = player.GetComponent<PlayerRuntimeSetup>();
+            if (!runtimeSetup)
+            {
+                plan.Skip = "缺少 PlayerRuntimeSetup；请先运行 Player Runtime Setup/Migrate Loaded and Disk Scenes，再执行正式章节装配。";
+                return;
+            }
+            var playerData = new SerializedObject(runtimeSetup);
             if (!CheckBinding(playerData, "角色", plan, assets)) return;
             SerializedProperty debug = Field(playerData, "_debugAbilities").FindPropertyRelative("OverrideChapter");
             if (debug == null) throw new InvalidOperationException(Prefix + "未找到隐藏调试字段 _debugAbilities.OverrideChapter。");

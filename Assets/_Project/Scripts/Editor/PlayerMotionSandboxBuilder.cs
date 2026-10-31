@@ -169,11 +169,10 @@ namespace TeachersCat.Editor
             Child(player.transform, "FxRoot");
             var gameplay = player.AddComponent<PlayerController>();
             SetReference(gameplay, "_visual", visual, true);
-            // S04 迁移期间由控制器确定序列化字段名，此处兼容两种约定写法。
-            if (!SetReference(gameplay, "_gameConfig", config, false) && !SetReference(gameplay, "_config", config, false))
-                throw new InvalidOperationException("[PlayerMotionSandboxBuilder] 生成试验场前，PlayerController 必须提供序列化字段 _gameConfig 或 _config。");
-            SetReference(gameplay, "_chapterDatabase", AssetDatabase.LoadAssetAtPath<ChapterDatabase>(DatabasePath), true);
-            var playerData = new SerializedObject(gameplay);
+            var setup = player.AddComponent<PlayerRuntimeSetup>();
+            SetReference(setup, "_gameConfig", config, true);
+            SetReference(setup, "_chapterDatabase", AssetDatabase.LoadAssetAtPath<ChapterDatabase>(DatabasePath), true);
+            var playerData = new SerializedObject(setup);
             playerData.FindProperty("_chapterId").intValue = 1;
             playerData.ApplyModifiedPropertiesWithoutUndo();
             player.SetActive(true);
@@ -196,7 +195,8 @@ namespace TeachersCat.Editor
                 var probe = new GameObject("PlayerMotion_FieldPreflight");
                 probe.SetActive(false);
                 SceneManager.MoveGameObjectToScene(probe, preview);
-                CheckFields(probe.AddComponent<PlayerController>(), "_visual", "_gameConfig", "_chapterDatabase", "_chapterId");
+                CheckFields(probe.AddComponent<PlayerController>(), "_visual");
+                CheckFields(probe.AddComponent<PlayerRuntimeSetup>(), "_gameConfig", "_chapterDatabase", "_chapterId", "_debugAbilities");
                 CheckFields(probe.GetComponent<PathFollower>(), "_path");
                 CheckFields(probe.AddComponent<PlayerVisual>(), "_spriteRenderer");
                 CheckFields(probe.AddComponent<SpriteBillboard>(), "_camera");

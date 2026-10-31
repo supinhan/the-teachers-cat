@@ -15,6 +15,7 @@ namespace TeachersCat.Tests
         private GameObject _root;
         private GameConfig _config;
         private PlayerController _player;
+        private PlayerRuntimeSetup _setup;
         private PathFollower _follower;
         private PlatformPassenger _passenger;
         private MovingPlatform _platform;
@@ -57,7 +58,8 @@ namespace TeachersCat.Tests
             _player = playerObject.AddComponent<PlayerController>();
             _config = ScriptableObject.CreateInstance<GameConfig>();
             // 在 Start 前绑定真实配置，不能依赖 legacy 参数及其警告分支。
-            Field(typeof(PlayerController), "_gameConfig").SetValue(_player, _config);
+            _setup = playerObject.AddComponent<PlayerRuntimeSetup>();
+            Field(typeof(PlayerRuntimeSetup), "_gameConfig").SetValue(_setup, _config);
             _passenger = playerObject.GetComponent<PlatformPassenger>();
             Physics.SyncTransforms();
         }
@@ -221,7 +223,7 @@ namespace TeachersCat.Tests
             yield return StartAndLand();
             var previous = Motor;
             Vector3 before = _player.transform.position;
-            Assert.That(_player.ReapplyRuntimeConfiguration(), Is.True);
+            Assert.That(_setup.ReapplyRuntimeConfiguration(), Is.True);
             Assert.That(Motor, Is.Not.SameAs(previous));
             Assert.That(Field(typeof(PlatformPassenger), "_motor").GetValue(_passenger), Is.SameAs(Motor), "乘员不能保留已 Dispose 的旧 Motor。");
             Assert.That(_player.transform.position, Is.EqualTo(before));
@@ -240,7 +242,7 @@ namespace TeachersCat.Tests
             yield return StartAndLand();
             // 设为 1.5dt，确保第二步同时包含短冲段与到期后的普通运动段。
             Field(typeof(GameConfig), "_dashDuration").SetValue(_config, Time.fixedDeltaTime * 1.5f);
-            Assert.That(_player.ReapplyRuntimeConfiguration(), Is.True);
+            Assert.That(_setup.ReapplyRuntimeConfiguration(), Is.True);
             _player.SetAbilities(new ChapterAbilitySet(new[] { SkillIds.Jump, SkillIds.Dash }));
             yield return new WaitForFixedUpdate();
             Rules.AcceptDash(1);

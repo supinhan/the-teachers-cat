@@ -21,7 +21,7 @@ namespace TeachersCat.Tests
         private void Start()
         {
             SawReady = Player.IsReady;
-            SawChapter = Player.CurrentChapterId;
+            SawChapter = Player.GetComponent<PlayerRuntimeSetup>().CurrentChapterId;
         }
     }
 
@@ -35,6 +35,7 @@ namespace TeachersCat.Tests
         private GameplayPath _path;
         private Transform _spawn;
         private PlayerController _player;
+        private PlayerRuntimeSetup _setup;
         private PlatformPassenger _passenger;
         private MovingPlatform _platform;
         private bool _inputWasEnabled;
@@ -101,7 +102,8 @@ namespace TeachersCat.Tests
             playerObject.AddComponent<PathFollower>().Initialize(_path, 4);
             _player = playerObject.AddComponent<PlayerController>();
             // 即使旧 Start 错误回退也不走 legacy 警告；chapter2 权限和 probe 会检测回退。
-            Field(typeof(PlayerController), "_gameConfig").SetValue(_player, _config);
+            _setup = playerObject.AddComponent<PlayerRuntimeSetup>();
+            Field(typeof(PlayerRuntimeSetup), "_gameConfig").SetValue(_setup, _config);
             _passenger = playerObject.GetComponent<PlatformPassenger>();
             Physics.SyncTransforms();
         }
@@ -161,9 +163,9 @@ namespace TeachersCat.Tests
 
         private void AssertBlocked(int chapterId, bool ready)
         {
-            Assert.That(_player.CurrentChapterId, Is.EqualTo(chapterId));
+            Assert.That(_setup.CurrentChapterId, Is.EqualTo(chapterId));
             Assert.That(_player.IsReady, Is.EqualTo(ready));
-            Assert.That(_player.IsChapterInputEnabled, Is.False);
+            Assert.That(_setup.IsChapterInputEnabled, Is.False);
             Assert.That(GameServices.Input.GameplayEnabled, Is.False);
             Assert.That(_passenger.CarryAllowed, Is.False);
             Assert.That(_passenger.Support, Is.Null);
@@ -215,8 +217,8 @@ namespace TeachersCat.Tests
             Assert.That(probe.SawReady, Is.True, "Director 必须在 Player.Start 之前完成正式初始化。");
             Assert.That(probe.SawChapter, Is.EqualTo(2));
             Assert.That(_player.IsReady, Is.True);
-            Assert.That(_player.CurrentChapterId, Is.EqualTo(2));
-            Assert.That(_player.IsChapterInputEnabled, Is.True);
+            Assert.That(_setup.CurrentChapterId, Is.EqualTo(2));
+            Assert.That(_setup.IsChapterInputEnabled, Is.True);
             Assert.That(GameServices.Input.GameplayEnabled, Is.True);
             Assert.That(Abilities.Contains(SkillIds.Jump), Is.True);
             Assert.That(Abilities.Contains(SkillIds.DoubleJump), Is.True);
@@ -255,7 +257,7 @@ namespace TeachersCat.Tests
             Assert.That(Rules.LastConsumedJumpSequence, Is.Zero);
             Assert.That(_passenger.Support, Is.Null);
             Assert.That(_passenger.CarryAllowed, Is.False);
-            Assert.That(_player.IsChapterInputEnabled, Is.True);
+            Assert.That(_setup.IsChapterInputEnabled, Is.True);
             Assert.That(GameServices.Input.GameplayEnabled, Is.True);
             // ClearGameplayState 可保留 Reset 同步命令，但旧 JumpPressed 必须全部丢弃。
             while (GameServices.Input.TryDequeue(out var command))
@@ -277,7 +279,7 @@ namespace TeachersCat.Tests
             yield return new WaitForFixedUpdate();
             Assert.That(Rules.CanDoubleJump, Is.True);
             Assert.That(director.EnterChapter(_config, _database, 1, _path, _spawn), Is.True);
-            Assert.That(_player.CurrentChapterId, Is.EqualTo(1));
+            Assert.That(_setup.CurrentChapterId, Is.EqualTo(1));
             Assert.That(Abilities.Contains(SkillIds.Jump), Is.True);
             Assert.That(Abilities.Contains(SkillIds.DoubleJump), Is.False);
             yield return Land();
@@ -337,13 +339,13 @@ namespace TeachersCat.Tests
             var rules = Rules;
             float elapsed = rules.JumpElapsed;
             int pending = GameServices.Input.PendingCommandCount;
-            LogAssert.Expect(LogType.Error, new Regex(@"\[PlayerController\].*进入章节失败"));
-            Assert.That(_player.TryEnterChapter(_config, _database, 6, _path, _spawn.position + Vector3.right * 3), Is.False);
+            LogAssert.Expect(LogType.Error, new Regex(@"\[PlayerRuntimeSetup\].*进入章节失败"));
+            Assert.That(_setup.TryEnterChapter(_config, _database, 6, _path, _spawn.position + Vector3.right * 3), Is.False);
             Assert.That(_player.transform.position, Is.EqualTo(position));
             Assert.That(_player.transform.rotation, Is.EqualTo(rotation));
-            Assert.That(_player.CurrentChapterId, Is.EqualTo(2));
+            Assert.That(_setup.CurrentChapterId, Is.EqualTo(2));
             Assert.That(_player.IsReady, Is.True);
-            Assert.That(_player.IsChapterInputEnabled, Is.True);
+            Assert.That(_setup.IsChapterInputEnabled, Is.True);
             Assert.That(GameServices.Input.GameplayEnabled, Is.True);
             Assert.That(Rules, Is.SameAs(rules));
             Assert.That(Rules.JumpElapsed, Is.EqualTo(elapsed));
@@ -356,10 +358,10 @@ namespace TeachersCat.Tests
         public IEnumerator FailedDirectorStartDoesNotFallBackOrAutoEnablePlayer()
         {
             NewDirector(6); // 有效范围内但数据库未定义，不能回落到旧 Sandbox Start。
-            LogAssert.Expect(LogType.Error, new Regex(@"\[PlayerController\].*进入章节失败"));
+            LogAssert.Expect(LogType.Error, new Regex(@"\[PlayerRuntimeSetup\].*进入章节失败"));
             yield return null;
             Assert.That(_player.IsReady, Is.False);
-            Assert.That(_player.IsChapterInputEnabled, Is.False);
+            Assert.That(_setup.IsChapterInputEnabled, Is.False);
             Assert.That(GameServices.Input.GameplayEnabled, Is.False);
             _player.enabled = false;
             yield return null;
