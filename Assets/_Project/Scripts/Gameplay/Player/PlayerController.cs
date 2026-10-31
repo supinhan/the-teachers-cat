@@ -37,6 +37,12 @@ namespace TeachersCat.Gameplay
         private DirectionDoubleTap _doubleTap;
         private bool _ready;
         private bool _suspended;
+        private bool _chapterManaged;
+        private bool _chapterInputEnabled = true;
+        public bool IsChapterActive => _chapterManaged && _ready;
+        public int CurrentChapterId => _ready ? _chapterId : 0;
+        public bool IsReady => _ready;
+        public bool IsChapterInputEnabled => _chapterInputEnabled && _ready;
         private ChapterAbilitySet _abilities = ChapterAbilitySet.Initial;
         public bool IsGrounded => _rules != null && _rules.IsGrounded;
         public int Facing => _rules != null ? _rules.Facing : 1;
@@ -51,7 +57,10 @@ namespace TeachersCat.Gameplay
         public event Action<PlayerPresentationEvent> PresentationEvent;
         private long _presentationSequence;
 
-        private void Awake()
+        private void Awake() => EnsureComponents();
+
+        // 显式入口也可早于 Awake 调用；不依赖 Start 建立组件与输入服务。
+        private void EnsureComponents()
         {
             _controller = GetComponent<CharacterController>();
             _follower = GetComponent<PathFollower>();
@@ -63,6 +72,8 @@ namespace TeachersCat.Gameplay
         }
         private void Start()
         {
+            if (_chapterManaged || _ready) return;
+            EnsureComponents();
             if (!_follower.HasPath)
             {
                 Debug.LogError("[PlayerController] 必须为角色指定有效的 GameplayPath。", this);
@@ -84,7 +95,7 @@ namespace TeachersCat.Gameplay
             {
                 enabled = false; return;
             }
-            if (_chapterDatabase && !DebugOverrideActive)
+            if (_chapterDatabase && (_chapterManaged || !DebugOverrideActive))
             {
                 if (!_chapterDatabase.TryGetSkillsFor(_chapterId, out _abilities, out var errors))
                 {
@@ -106,6 +117,104 @@ namespace TeachersCat.Gameplay
             _input.ClearGameplayState();
             _ready = true;
         }
+        /// <summary>正式章节入口：先完整校验，再重建运动状态；历史存档和调试覆盖不参与授权。</summary>
+        public bool TryEnterChapter(GameConfig gameConfig, ChapterDatabase database, int chapterId,
+            GameplayPath path, Vector3 spawnPosition)
+        {
+            PlayerMotionConfig config;
+            ChapterAbilitySet abilities;
+            ChapterDefinition chapter;
+            float spawnS;
+            Vector3 projectedSpawn;
+            CharacterController controller = GetComponent<CharacterController>();
+            PathFollower follower = GetComponent<PathFollower>();
+            try
+            {
+                if (!gameConfig || !database || !path || !controller || !follower)
+                    throw new ArgumentException("章节入口必须绑定 GameConfig、ChapterDatabase、有效路径和角色组件。");
+                if (!Finite(spawnPosition)) throw new ArgumentException("出生位置必须为有限数值。");
+                config = gameConfig.CreateMotionConfig();
+                if (!database.TryGetSkillsFor(chapterId, out abilities, out var errors))
+                    throw new ArgumentException("正式章节权限校验失败：" + string.Join("；", errors));
+                if (!database.TryGetChapter(chapterId, out chapter))
+                    throw new ArgumentException("章节标识未知或重复：" + chapterId);
+                if (!path.IsValid) throw new ArgumentException("出生路径无效。");
+                spawnS = path.Project(spawnPosition);
+                projectedSpawn = path.Evaluate(spawnS);
+                projectedSpawn.y = spawnPosition.y;
+                if (!Finite(spawnS) || !Finite(projectedSpawn)) throw new ArgumentException("出生路径投影无效。");
+            }
+            catch (Exception exception) when (exception is ArgumentException || exception is InvalidOperationException)
+            {
+                Debug.LogError("[PlayerController] 进入章节失败，保留当前状态：" + exception.Message, this);
+                return false;
+            }
+
+            // 预检完成前不清理输入、支撑、碰撞或运行中规则。
+            EnsureComponents();
+            var motor = new CharacterControllerMotor(controller, follower, config);
+            var rules = new PlayerRules(config, abilities);
+            var doubleTap = new DirectionDoubleTap(config.DoubleTapWindow);
+            _stepPrepared = false;
+            _preparedMotion = default;
+            _passenger.ClearOwnStep();
+            _passenger.CarryAllowed = false;
+            _passenger.ClearSupport();
+            _motor?.Dispose();
+            bool controllerEnabled = controller.enabled;
+            try
+            {
+                controller.enabled = false;
+                follower.Initialize(path, spawnS);
+                transform.position = projectedSpawn;
+            }
+            finally { controller.enabled = controllerEnabled; }
+            _motor = motor;
+            _rules = rules;
+            _doubleTap = doubleTap;
+            _passenger.Bind(motor);
+            _gameConfig = gameConfig;
+            _chapterDatabase = database;
+            _chapterId = chapterId;
+            _abilities = abilities;
+            _chapterManaged = true;
+            _chapterInputEnabled = chapter.PlayerInputEnabled;
+            Physics.SyncTransforms();
+            _rules.Reset(_motor.ProbeGround());
+            _wasGrounded = _rules.IsGrounded;
+            _ready = true;
+            _suspended = true;
+            _input.ClearGameplayState();
+            _rules.ClearInput(_input.Move, _input.JumpHeld);
+            _doubleTap.Reset(_input.Move);
+            // 曾由旧初始化失败禁用的组件仍可被正式入口重新启用。
+            if (!enabled) enabled = true;
+            ResumeInput();
+            if (_visual) _visual.Render(new PlayerRenderSnapshot(_rules));
+            return true;
+        }
+
+        /// <summary>离开游玩入口，撤销输入与临时碰撞；之后仍可通过 TryEnterChapter 重新进入。</summary>
+        public void LeaveChapter()
+        {
+            _chapterManaged = true; // 阻止尚未执行的旧 Sandbox Start 自动重新初始化。
+            _chapterInputEnabled = false;
+            EnsureComponents();
+            SuspendInput();
+            _input.ClearGameplayState();
+            _motor?.Dispose();
+            _motor = null;
+            _rules?.Reset(false);
+            if (_visual && _rules != null) _visual.Render(new PlayerRenderSnapshot(_rules));
+            _rules = null;
+            _doubleTap = null;
+            _preparedMotion = default;
+            _ready = false;
+        }
+
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        private static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);
+
         /// <summary>运行中手动重新读取配置；失败时不替换当前配置，不改变角色位置。</summary>
         public bool ReapplyRuntimeConfiguration()
         {
@@ -132,8 +241,8 @@ namespace TeachersCat.Gameplay
             try
             {
                 var config = _gameConfig.CreateMotionConfig();
-                var abilities = DebugOverrideActive ? CreateDebugAbilities() : ChapterAbilitySet.Initial;
-                if (_chapterDatabase && !DebugOverrideActive)
+                var abilities = !_chapterManaged && DebugOverrideActive ? CreateDebugAbilities() : ChapterAbilitySet.Initial;
+                if (_chapterDatabase && (_chapterManaged || !DebugOverrideActive))
                 {
                     if (!_chapterDatabase.TryGetSkillsFor(_chapterId, out abilities, out var errors))
                     {
@@ -191,7 +300,7 @@ namespace TeachersCat.Gameplay
         public bool ApplyDebugAbilityOverride()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (!_ready) return false;
+            if (!_ready || _chapterManaged) return false;
             ChapterAbilitySet abilities;
             if (DebugOverrideActive) abilities = CreateDebugAbilities();
             else if (_chapterDatabase)
@@ -219,13 +328,14 @@ namespace TeachersCat.Gameplay
         /// <summary>章入口注入当前游玩章权限，历史存档不能参与动作鉴权。</summary>
         public void SetAbilities(ChapterAbilitySet abilities)
         {
+            if (_chapterManaged) return; // 正式章节权限仅由已校验的章节入口替换。
             _abilities = abilities ?? ChapterAbilitySet.Empty;
             _rules?.SetAbilities(_abilities);
         }
         internal void PreparePlatformFixedStep()
         {
             _stepPrepared = false;
-            if (!_ready || _suspended || !isActiveAndEnabled)
+            if (!_ready || _suspended || !_chapterInputEnabled || !isActiveAndEnabled)
             {
                 if (_passenger) { _passenger.ClearOwnStep(); _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
                 return;
@@ -271,7 +381,7 @@ namespace TeachersCat.Gameplay
         }
         private void FixedUpdate()
         {
-            if (!_stepPrepared || !_ready || _suspended) return;
+            if (!_stepPrepared || !_ready || _suspended || !_chapterInputEnabled) return;
             _stepPrepared = false;
             // 携带不计入短冲自身距离，但实际移动不能冒充整步安全静止。
             if (_passenger.ActualCarryDelta.sqrMagnitude > 1e-10f) _rules.NotifyActivity();
@@ -325,7 +435,8 @@ namespace TeachersCat.Gameplay
             if (_input != null && _input.DiagnosticPressed) LogInputDiagnostics();
             if (_ready && _visual) _visual.Render(new PlayerRenderSnapshot(_rules));
             if (_ready && Time.timeScale <= 0 && !_suspended) SuspendInput();
-            else if (_ready && Time.timeScale > 0 && _suspended && Application.isFocused) ResumeInput();
+            else if (_ready && _chapterInputEnabled && Time.timeScale > 0 && _suspended &&
+                (Application.isBatchMode || Application.isFocused)) ResumeInput();
         }
         /// <summary>运行时通过组件菜单采集输入与角色状态，不干扰正常操作。</summary>
         [ContextMenu("输出角色输入诊断")]
@@ -350,10 +461,17 @@ namespace TeachersCat.Gameplay
         }
         private void ResumeInput()
         {
-            _input?.SetGameplayEnabled(true);
-            _rules?.ClearInput(_input.Move, _input.JumpHeld);
-            _rules?.SetCrouchHeld(_input.CrouchHeld);
-            _doubleTap?.Reset(_input.Move);
+            if (!_ready || !_chapterInputEnabled || !isActiveAndEnabled || Time.timeScale <= 0 ||
+                (!Application.isBatchMode && !Application.isFocused))
+            {
+                SuspendInput();
+                return;
+            }
+            _input.SetGameplayEnabled(true);
+            _input.ClearGameplayState();
+            _rules.ClearInput(_input.Move, _input.JumpHeld);
+            _rules.SetCrouchHeld(_input.CrouchHeld);
+            _doubleTap.Reset(_input.Move);
             _suspended = false;
         }
         private void OnApplicationFocus(bool focus)
