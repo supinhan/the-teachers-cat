@@ -97,6 +97,8 @@ namespace TeachersCat.Gameplay
                 Debug.LogError("[PlayerRuntimeSetup] 进入章节失败，保留当前状态：" + exception.Message, this);
                 return false;
             }
+            // 调试只替换技能集合，正式数据校验和章节输入门禁仍然生效。
+            if (DebugOverrideActive) abilities = CreateDebugAbilities();
             if (!Player.TryInitialize(config, abilities, path, spawnPosition, chapter.PlayerInputEnabled)) return false;
             _externallyManaged = true;
             _gameConfig = gameConfig;
@@ -149,8 +151,8 @@ namespace TeachersCat.Gameplay
             try
             {
                 var config = _gameConfig.CreateMotionConfig();
-                var abilities = !_externallyManaged && DebugOverrideActive ? CreateDebugAbilities() : ChapterAbilitySet.Initial;
-                if (_chapterDatabase && (_externallyManaged || !DebugOverrideActive))
+                var abilities = ChapterAbilitySet.Initial;
+                if (_chapterDatabase)
                 {
                     if (!_chapterDatabase.TryGetSkillsFor(_chapterId, out abilities, out var errors))
                         throw new ArgumentException("章节能力校验失败：" + string.Join("；", errors));
@@ -160,6 +162,7 @@ namespace TeachersCat.Gameplay
                         return false;
                     }
                 }
+                if (DebugOverrideActive) abilities = CreateDebugAbilities();
                 if (!Player.TryReconfigure(config, abilities)) return false;
                 Debug.Log("[PlayerRuntimeSetup] 已重新应用运动配置和当前章节权限；已清空跳跃缓冲，角色位置保持不变。", this);
                 return true;
@@ -192,11 +195,15 @@ namespace TeachersCat.Gameplay
 #endif
         }
 
-        /// <summary>调试覆盖只作用于 Sandbox；正式入口不使用此权限来源。</summary>
+        /// <summary>开发环境可临时覆盖任意已初始化角色的技能；不会绕过章节输入门禁。</summary>
         public bool ApplyDebugAbilityOverride()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (!Player.IsReady || _externallyManaged) return false;
+            if (!Application.isPlaying || !Player.IsReady || !isActiveAndEnabled || !Player.isActiveAndEnabled)
+            {
+                Debug.LogWarning("[PlayerRuntimeSetup] 技能调试未应用：请在运行模式等待角色初始化完成并启用。", this);
+                return false;
+            }
             ChapterAbilitySet abilities;
             if (DebugOverrideActive) abilities = CreateDebugAbilities();
             else if (_chapterDatabase)

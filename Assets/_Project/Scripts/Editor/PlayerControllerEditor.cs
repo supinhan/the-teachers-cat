@@ -35,8 +35,9 @@ namespace TeachersCat.Editor
                 }
                 bool changed = EditorGUI.EndChangeCheck();
                 serializedObject.ApplyModifiedProperties();
-                if (changed && Application.isPlaying) ((PlayerRuntimeSetup)target).ApplyDebugAbilityOverride();
-                EditorGUILayout.HelpBox("开启后忽略技能解锁章数，未勾选的前置不会自动开启，依赖不满足的技能不生效。运行中修改立即应用；不修改配置资产、不写存档、不重置动作次数。发布构建忽略此覆盖。", MessageType.Info);
+                if (changed && Application.isPlaying && !((PlayerRuntimeSetup)target).ApplyDebugAbilityOverride())
+                    EditorGUILayout.HelpBox("技能调试尚未应用，请检查控制台中的原因。", MessageType.Warning);
+                EditorGUILayout.HelpBox("适用于 Sandbox 和正式章节。开启后忽略技能解锁章数，未勾选的前置不会自动开启，依赖不满足的技能不生效。运行中修改立即应用，重开保持当前覆盖；关闭后恢复当前章节权限。不会解除章节输入禁用，不修改配置资产、不写存档、不补动作次数。普通发布构建忽略此覆盖。", MessageType.Info);
             }
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox("修改 GameConfig 资产后，点击下方按钮重新应用。仅在角色接地且未执行跳跃时可用；同时重新解析当前章节权限，清空输入缓冲，不改变角色位置。配置资产的运行时编辑可能保留到退出运行模式后。", MessageType.Info);
