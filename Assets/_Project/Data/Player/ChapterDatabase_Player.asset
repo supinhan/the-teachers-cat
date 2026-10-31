@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34ed45d87519471587947280201c09e5, type: 3}
+  m_Name: ChapterDatabase_Player
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.ChapterDatabase
+  _chapters:
+  - _chapterId: 1
+    _playerInputEnabled: 1
+  - _chapterId: 2
+    _playerInputEnabled: 1
+  - _chapterId: 3
+    _playerInputEnabled: 1
+  - _chapterId: 4
+    _playerInputEnabled: 1
+  - _chapterId: 5
+    _playerInputEnabled: 0
+  - _chapterId: 6
+    _playerInputEnabled: 1
+  - _chapterId: 7
+    _playerInputEnabled: 0
+  _skills:
+  - {fileID: 11400000, guid: e1147ccc399ac864488946dce353e7f6, type: 2}
+  - {fileID: 11400000, guid: 143ca9771d8d09c41922509f9b1cac78, type: 2}
+  - {fileID: 11400000, guid: 10dfe7670a666a6478216d1ac174083b, type: 2}
+  - {fileID: 11400000, guid: f35eb1fd70e6b35469f4c30bdfc8ed39, type: 2}
+  - {fileID: 11400000, guid: 47fcc7eb9d558dc4a9b9ca1b806af695, type: 2}
+  - {fileID: 11400000, guid: 14081b9b3e2faef4e85c97a7e38a86f4, type: 2}
+  - {fileID: 11400000, guid: 4924951fad5be8f41914732404399e20, type: 2}
+  - {fileID: 11400000, guid: 021593a802724e54cae4f8f553180027, type: 2}
