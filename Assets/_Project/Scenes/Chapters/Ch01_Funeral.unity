@@ -153,6 +153,57 @@ Transform:
   - {fileID: 842248138}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &144300396
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 144300398}
+  - component: {fileID: 144300397}
+  m_Layer: 0
+  m_Name: ChapterDirector
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &144300397
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 144300396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6752c49c84c44e4819063aa3c4ef7f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.ChapterDirector
+  _setup: {fileID: 1904284429}
+  _player: {fileID: 1904284428}
+  _gameConfig: {fileID: 11400000, guid: 2704971afe77502428f2114eafcc94c3, type: 2}
+  _chapterDatabase: {fileID: 11400000, guid: a8a5a87c3e0ad4947a2ed5f5f8f41c19, type: 2}
+  _chapterId: 1
+  _path: {fileID: 1059812325}
+  _spawnTransform: {fileID: 938264226}
+--- !u!4 &144300398
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 144300396}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &258808515
 GameObject:
   m_ObjectHideFlags: 0
@@ -2417,8 +2468,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2b6cf7dfe25462ea126c68691bd31a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerRuntimeSetup
-  _gameConfig: {fileID: 0}
-  _chapterDatabase: {fileID: 0}
+  _gameConfig: {fileID: 11400000, guid: 2704971afe77502428f2114eafcc94c3, type: 2}
+  _chapterDatabase: {fileID: 11400000, guid: a8a5a87c3e0ad4947a2ed5f5f8f41c19, type: 2}
   _chapterId: 1
   _debugAbilities:
     OverrideChapter: 0
@@ -2493,3 +2544,4 @@ SceneRoots:
   - {fileID: 1372688574}
   - {fileID: 1447957920}
   - {fileID: 1089716791}
+  - {fileID: 144300398}
