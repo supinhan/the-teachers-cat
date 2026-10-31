@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TeachersCat.Gameplay
 {
     /// <summary>
-    /// 普通平移平台：只接受无旋转、单位世界缩放的单 BoxCollider 运动学刚体。
+    /// 平移平台：只接受世界轴对齐、固定正缩放的单 BoxCollider 运动学刚体。
     /// 仅携带真实接地且获授权的路径乘员；只读预检全体后统一提交，不推挤非乘员。
     /// 外部先 prepare，再由 FixedUpdate 或固定步协调器 commit；没有请求时保持静止。
     /// </summary>
@@ -27,6 +27,9 @@ namespace TeachersCat.Gameplay
         private bool _prepared;
         private Vector3 _plannedDelta;
         private Vector3 _preparedPosition;
+        private Vector3 _preparedCenter, _preparedExtents;
+        private Vector3 _fixedScale, _fixedBoxCenter, _fixedBoxSize;
+        private bool _geometryCaptured;
         private float _plannedDt;
         private float _lastCommitTime = float.NegativeInfinity;
 
@@ -61,6 +64,8 @@ namespace TeachersCat.Gameplay
             _body.interpolation = RigidbodyInterpolation.None;
             ResetMotion();
             _lastCommitTime = float.NegativeInfinity;
+            // 本次启用首次有效配置建立固定几何；禁用后可重新配置。
+            _geometryCaptured = false;
             if (!Platforms.Contains(this)) Platforms.Add(this);
         }
 
@@ -96,12 +101,30 @@ namespace TeachersCat.Gameplay
             if (marker && marker.isActiveAndEnabled &&
                 (marker.Collider != _box || !marker.TryGetTop(out _))) return false;
             var t = transform;
-            return Finite(t.position) &&
-                (t.TransformVector(Vector3.right) - Vector3.right).sqrMagnitude < .00000001f &&
-                (t.TransformVector(Vector3.up) - Vector3.up).sqrMagnitude < .00000001f &&
-                (t.TransformVector(Vector3.forward) - Vector3.forward).sqrMagnitude < .00000001f &&
-                Finite(_box.center) && Finite(_box.size) &&
-                _box.size.x > 0f && _box.size.y > 0f && _box.size.z > 0f;
+            // 不能仅看lossyScale：带旋转的非均匀父缩放可能产生剪切，负缩放也不能互相抵消。
+            for (var ancestor = t; ancestor; ancestor = ancestor.parent)
+            {
+                Vector3 s = ancestor.localScale;
+                if (!Finite(s) || s.x <= 0 || s.y <= 0 || s.z <= 0) return false;
+            }
+            Vector3 x = t.TransformVector(Vector3.right), y = t.TransformVector(Vector3.up),
+                z = t.TransformVector(Vector3.forward);
+            if (!Finite(t.position) || !Finite(x) || !Finite(y) || !Finite(z) ||
+                x.x <= 0 || y.y <= 0 || z.z <= 0 ||
+                (x.normalized - Vector3.right).sqrMagnitude >= .00000001f ||
+                (y.normalized - Vector3.up).sqrMagnitude >= .00000001f ||
+                (z.normalized - Vector3.forward).sqrMagnitude >= .00000001f ||
+                !Finite(_box.center) || !Finite(_box.size) ||
+                _box.size.x <= 0 || _box.size.y <= 0 || _box.size.z <= 0) return false;
+            Vector3 scale = new Vector3(x.x, y.y, z.z);
+            Vector3 center = t.TransformPoint(_box.center);
+            Vector3 extents = Vector3.Scale(_box.size * .5f, scale);
+            if (!Finite(center) || !Finite(extents) || extents.x <= 0 || extents.y <= 0 || extents.z <= 0) return false;
+            if (_geometryCaptured)
+                return scale.Equals(_fixedScale) && _box.center.Equals(_fixedBoxCenter) && _box.size.Equals(_fixedBoxSize);
+            _fixedScale = scale; _fixedBoxCenter = _box.center; _fixedBoxSize = _box.size;
+            _geometryCaptured = true;
+            return true;
         }
 
         /// <summary>
@@ -117,6 +140,8 @@ namespace TeachersCat.Gameplay
             Physics.SyncTransforms();
             if (!CanTraverse(plannedDelta)) return false;
             _preparedPosition = transform.position;
+            _preparedCenter = _box.bounds.center;
+            _preparedExtents = _box.bounds.extents;
             _plannedDelta = plannedDelta;
             _plannedDt = dt;
             _prepared = true;
@@ -140,6 +165,7 @@ namespace TeachersCat.Gameplay
             ResetMotion();
             if (!IsConfigurationValid() || transform.position != _preparedPosition) return false;
             Physics.SyncTransforms();
+            if (!_box.bounds.center.Equals(_preparedCenter) || !_box.bounds.extents.Equals(_preparedExtents)) return false;
             if (!CanTraverse(_plannedDelta)) return false;
             // 全部乘员和平台均已完成只读预检，再提交；不能先挪部分角色再发现阻挡。
             // 角色先移动且临时忽略支撑，下降时平台不会卡住胶囊。
@@ -181,9 +207,9 @@ namespace TeachersCat.Gameplay
             return !Physics.GetIgnoreCollision(_box, other);
         }
 
-        private bool ClearAt(Vector3 center)
+        private bool ClearAt(Vector3 center, Vector3 extents)
         {
-            int count = Physics.OverlapBoxNonAlloc(center, _box.size * .5f, _overlaps,
+            int count = Physics.OverlapBoxNonAlloc(center, extents, _overlaps,
                 Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
             // 缓冲饱和时无法证明安全，整步拒绝。
             if (count >= _overlaps.Length) return false;
@@ -246,8 +272,9 @@ namespace TeachersCat.Gameplay
             // 注册顺序不是事务提交顺序；身份排序使交换启用顺序不改变结果。
             _riders.Sort((a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
             for (int i = 0; i < _riders.Count; i++) if (!_riders[i].Preflight(delta, this)) return false;
-            Vector3 center = transform.TransformPoint(_box.center);
-            if (!ClearAt(center)) return false;
+            // 世界轴对齐已验证；所有起点/扫掠/端点查询使用同一世界包围盒。
+            Vector3 center = platformBounds.center, extents = platformBounds.extents;
+            if (!ClearAt(center, extents)) return false;
             if (distance <= 0f) return true;
             int segments = Mathf.Max(1, Mathf.CeilToInt(distance / SegmentLength));
             Vector3 direction = delta / distance;
@@ -255,13 +282,13 @@ namespace TeachersCat.Gameplay
             Vector3 start = center;
             for (int segment = 0; segment < segments; segment++)
             {
-                int count = Physics.BoxCastNonAlloc(start, _box.size * .5f, direction, _hits,
+                int count = Physics.BoxCastNonAlloc(start, extents, direction, _hits,
                     Quaternion.identity, length, ~0, QueryTriggerInteraction.Ignore);
                 if (count >= _hits.Length) return false;
                 for (int i = 0; i < count; i++)
                     if (Blocks(_hits[i].collider)) return false;
                 start = center + delta * ((segment + 1f) / segments);
-                if (!ClearAt(start)) return false;
+                if (!ClearAt(start, extents)) return false;
             }
             return true;
         }
