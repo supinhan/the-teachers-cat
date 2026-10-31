@@ -61,6 +61,19 @@ namespace TeachersCat.Gameplay
                 ? original : Physics.GetIgnoreCollision(_controller, collider);
         }
 
+        /// <summary>只读查询：只有成功提交曾从下批准且尚未安全脱离的 pair 才能继续动态穿越。</summary>
+        internal bool HasOngoingPlatformPassage(Collider support)
+        {
+            if (_disposed || !_controller || !support || !_passageRecovery.Contains(support) ||
+                !_oneWayPairs.TryGetValue(support, out bool original) || original) return false;
+            float foot = FootY();
+            float head = foot + Mathf.Max(_controller.height * Mathf.Abs(_controller.transform.lossyScale.y),
+                2 * _controller.radius * Mathf.Max(Mathf.Abs(_controller.transform.lossyScale.x),
+                    Mathf.Abs(_controller.transform.lossyScale.z)));
+            return foot <= support.bounds.max.y + TopTolerance &&
+                head >= support.bounds.min.y - TopTolerance;
+        }
+
         /// <summary>仅成功的平台提交可授予；预检查不得调用。原始 ignore owner 不会被覆盖。</summary>
         internal void GrantPlatformPassage(Collider support, float fixedTime)
         {
@@ -109,11 +122,16 @@ namespace TeachersCat.Gameplay
                 }
                 // 原本已忽略的碰撞对归原owner所有，绝不切换其状态。
                 if (original) continue;
-                // Passage 后的实际运动可能被其他实体截断；只有脚底严格安全越顶才允许恢复。
+                // Passage 后可能停在台内或向下退出；只有完整胶囊安全离开才释放跨步所有权。
                 bool recovering = _passageRecovery.Contains(box);
                 bool safelyAbove = foot > top + TopTolerance;
-                bool ignore = !CanStandOn(top, foot, deltaY) || (recovering && !safelyAbove);
-                if (recovering && safelyAbove) _passageRecovery.Remove(box);
+                bool safelyBelow = _controller.bounds.max.y < box.bounds.min.y - TopTolerance;
+                if (recovering && (safelyAbove || safelyBelow))
+                {
+                    _passageRecovery.Remove(box);
+                    recovering = false;
+                }
+                bool ignore = !CanStandOn(top, foot, deltaY) || recovering;
                 if (Physics.GetIgnoreCollision(_controller, box) != ignore)
                     Physics.IgnoreCollision(_controller, box, ignore);
             }

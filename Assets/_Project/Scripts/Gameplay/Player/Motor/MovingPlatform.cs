@@ -257,7 +257,7 @@ namespace TeachersCat.Gameplay
                     }
                     else if (movingOneWay)
                     {
-                        if (!passenger.CanPassFromBelow(platformBounds, delta)) return false;
+                        if (!passenger.CanPassFromBelow(_box, platformBounds, delta)) return false;
                         // 同一批准scope同时适用于起点重叠、未来包络与BoxCast；不赋予rider身份。
                         _passages.Add(passenger);
                     }

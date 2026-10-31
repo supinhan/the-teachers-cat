@@ -146,7 +146,7 @@ namespace TeachersCat.Tests
         }
 
         [Test]
-        public void FutureEnvelopesRejectCrossingButDisjointOwnRiseAllowsPlatformMotion()
+        public void FutureEnvelopeAllowsBelowHorizontalRiseWithoutTakingPairDuringPrepare()
         {
             var character = CreateCharacter(-4, 16);
             character.Motor.Move(new PathMotionRequest(0, .01f), .02f);
@@ -154,8 +154,11 @@ namespace TeachersCat.Tests
             character.Passenger.PublishOwnStep(Time.fixedTime, character.Controller.transform.position,
                 character.Follower.S, new PathMotionRequest(-6, 6), default, false);
             Assert.That(character.Passenger.TryGetOwnMotionEnvelope(out _), Is.True);
-            Assert.That(_platform.TryMove(Vector3.right * .5f, .02f), Is.False,
-                "当前分离但未来包络相交，不能借单向 ignore 放行动态交叉。");
+            Assert.That(_platform.TryMove(Vector3.right * .5f, .02f), Is.True,
+                "从下方上升的横跳按穿越规则批准，不再因未来包络相交停止平台。");
+            Assert.That(Physics.GetIgnoreCollision(character.Controller, _platform.Collider), Is.True,
+                "预检保持进入前的规则过滤状态。");
+            _platform.CancelPreparedMove();
             character.Passenger.PublishOwnStep(Time.fixedTime, character.Controller.transform.position,
                 character.Follower.S, new PathMotionRequest(0, 1), default, false);
             Assert.That(_platform.TryMove(Vector3.left * .5f, .02f), Is.True,

@@ -63,22 +63,20 @@ namespace TeachersCat.Gameplay
         internal void GrantPlatformPassage(Collider support, float fixedTime) =>
             _motor?.GrantPlatformPassage(support, fixedTime);
 
-        /// <summary>唯一动态穿越scope：有效当前快照、双方无水平位移、角色单调上升且从下方完整越顶。</summary>
-        internal bool CanPassFromBelow(Bounds platform, Vector3 delta)
+        /// <summary>首次从下方上穿，后续按角色—平台所有权维持至安全脱离；不要求单步越顶。</summary>
+        internal bool CanPassFromBelow(Collider support, Bounds platform, Vector3 delta)
         {
-            if (delta.x != 0 || delta.z != 0 || delta.y > 0 || !TryGetOwnMotionEnvelope(out _)) return false;
+            if (!Finite(delta) || !TryGetOwnMotionEnvelope(out _)) return false;
             var c = _ownStep;
-            if (c.FirstMotion.DeltaS != 0 || (c.HasSplit && c.SecondMotion.DeltaS != 0) ||
-                c.FirstMotion.DeltaY < 0 || (c.HasSplit && c.SecondMotion.DeltaY < 0)) return false;
+            // 只认成功从下提交的 recovery，不能用普通单向临时 ignore 冒充上穿身份。
+            // 已批准者允许在顶面阈值继续上升，也允许仍穿插时向下退出。
+            if (_motor.HasOngoingPlatformPassage(support)) return true;
+            if (c.FirstMotion.DeltaY < 0 || (c.HasSplit && c.SecondMotion.DeltaY < 0)) return false;
             float rise = c.FirstMotion.DeltaY + (c.HasSplit ? c.SecondMotion.DeltaY : 0);
             if (rise <= 0) return false;
-            // DeltaS=0 仍可能有 Motor 的水平投影修正；必须排除偏离路径起点。
-            Vector3 projected = c.Table.Evaluate(c.CurrentS);
-            if (projected.x != c.StartPosition.x || projected.z != c.StartPosition.z) return false;
             float tolerance = Mathf.Min(.05f, Mathf.Max(.002f, c.Skin + .002f));
             float foot = c.StartPosition.y + c.Center.y - c.Height * .5f;
-            return foot < platform.max.y - tolerance &&
-                foot + rise > platform.max.y + delta.y + tolerance;
+            return foot < platform.max.y - tolerance;
         }
 
         /// <summary>

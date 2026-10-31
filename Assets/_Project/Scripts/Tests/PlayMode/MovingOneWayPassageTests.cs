@@ -117,19 +117,20 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
-        public IEnumerator UnsafeDirectionsInvalidContextAndHorizontalMotionRejectWithoutTakingPair()
+        public IEnumerator BelowEntryAllowsPlatformDirectionsAndHorizontalJumpWithoutTakingPairDuringPrepare()
         {
             _step.Run = () =>
             {
                 Publish();
-                Assert.That(_platform.TryPrepareMove(Vector3.up * .2f, .02f), Is.False);
-                Assert.That(_platform.TryPrepareMove(Vector3.right * .2f, .02f), Is.False);
+                Assert.That(_platform.TryPrepareMove(Vector3.up * .2f, .02f), Is.True);
+                Assert.That(_platform.TryPrepareMove(Vector3.right * .2f, .02f), Is.True);
                 Publish(-.1f, 2.1f);
                 Assert.That(_platform.TryPrepareMove(Vector3.down * .4f, .02f), Is.False);
                 Publish(.2f, -.1f);
                 Assert.That(_platform.TryPrepareMove(Vector3.down * .4f, .02f), Is.False);
                 Publish(.2f, 1.8f, .1f);
-                Assert.That(_platform.TryPrepareMove(Vector3.down * .4f, .02f), Is.False);
+                Assert.That(_platform.TryPrepareMove(Vector3.down * .4f, .02f), Is.True);
+                Assert.That(Ignored, Is.False, "预检不能授予穿越过滤。");
                 Publish();
                 _passenger.ClearOwnStep();
                 Assert.That(_platform.TryPrepareMove(Vector3.down * .4f, .02f), Is.False);
