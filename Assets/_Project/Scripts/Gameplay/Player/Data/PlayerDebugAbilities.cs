@@ -8,7 +8,7 @@ namespace TeachersCat.Gameplay
     [Serializable]
     public sealed class PlayerDebugAbilities
     {
-        [Tooltip("仅在 Editor 或 Development Build 生效；关闭时使用当前章节配置。")] public bool OverrideChapter;
+        [Tooltip("仅在 Unity Editor 内生效；关闭或打包后使用当前章节配置，开发构建同样禁用。")] public bool OverrideChapter;
         public bool Jump = true;
         public bool DoubleJump;
         public bool WallReset;

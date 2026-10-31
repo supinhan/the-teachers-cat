@@ -11,7 +11,7 @@ namespace TeachersCat.Gameplay
         [SerializeField] private GameConfig _gameConfig;
         [SerializeField] private ChapterDatabase _chapterDatabase;
         [SerializeField, Range(1, 7)] private int _chapterId = 1;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
         [SerializeField, HideInInspector] private PlayerDebugAbilities _debugAbilities = new PlayerDebugAbilities();
 #endif
         // 仅用于未指定配置资产的旧 Sandbox；场景迁移保持原值。
@@ -178,7 +178,7 @@ namespace TeachersCat.Gameplay
         {
             get
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
                 return _debugAbilities != null && _debugAbilities.OverrideChapter;
 #else
                 return false;
@@ -188,17 +188,17 @@ namespace TeachersCat.Gameplay
 
         private ChapterAbilitySet CreateDebugAbilities()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
             return _debugAbilities.CreateAbilities();
 #else
             return ChapterAbilitySet.Empty;
 #endif
         }
 
-        /// <summary>开发环境可临时覆盖任意已初始化角色的技能；不会绕过章节输入门禁。</summary>
+        /// <summary>仅编辑器内可临时覆盖任意已初始化角色的技能；不会绕过章节输入门禁。</summary>
         public bool ApplyDebugAbilityOverride()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR
             if (!Application.isPlaying || !Player.IsReady || !isActiveAndEnabled || !Player.isActiveAndEnabled)
             {
                 Debug.LogWarning("[PlayerRuntimeSetup] 技能调试未应用：请在运行模式等待角色初始化完成并启用。", this);
