@@ -59,6 +59,7 @@ namespace TeachersCat.Tests
             r.BeginStep(dt);
             r.CompleteStep(new MotorResult(0, 0, false, wallContactEpoch: 1,
                 wallContact: true, wallAwayDirection: -1));
+            r.AcceptMove(0); // Neutral input preserves the initial away velocity throughout this trajectory check.
             FreshPress(r, 2);
             var c = PlayerMotionConfig.Default;
             float y = 0, s = 0;
@@ -111,7 +112,7 @@ namespace TeachersCat.Tests
 
         [TestCase(-1, -1)] [TestCase(-1, 0)] [TestCase(-1, 1)]
         [TestCase(1, -1)] [TestCase(1, 0)] [TestCase(1, 1)]
-        public void FreshWallEdgeHasPriorityOverBAndForcesAwayDespiteMove(int away, int move)
+        public void FreshWallEdgeHasPriorityOverBAndLatestMoveSteersImmediately(int away, int move)
         {
             var r = StartB();
             Step(r, contact: true, epoch: 1, away: away);
@@ -121,10 +122,12 @@ namespace TeachersCat.Tests
             var q = Step(r, contact: true, epoch: 1, away: away);
             Assert.That(r.WallJumpStartedThisStep, Is.True);
             Assert.That(r.JumpPhase, Is.EqualTo(JumpPhase.A));
-            Assert.That(q.DeltaS, Is.EqualTo(away * PlayerMotionConfig.Default.HorizontalJumpSpeed * Dt).Within(.00001f));
+            int expectedDirection = move == 0 ? away : -move;
+            Assert.That(q.DeltaS, Is.EqualTo(expectedDirection * PlayerMotionConfig.Default.HorizontalJumpSpeed * Dt).Within(.00001f));
+            Assert.That(r.AirHorizontalSpeed, Is.EqualTo(expectedDirection * PlayerMotionConfig.Default.HorizontalJumpSpeed).Within(.00001f));
             Assert.That(q.DeltaY, Is.EqualTo(PlayerMotionConfig.Default.JumpSpeed * Dt -
                 .5f * PlayerMotionConfig.Default.Gravity * Dt * Dt).Within(.00001f));
-            Assert.That(r.Facing, Is.EqualTo(away));
+            Assert.That(r.Facing, Is.EqualTo(expectedDirection));
             Assert.That(r.CanDoubleJump, Is.True);
             Assert.That(r.WallJumpArmed, Is.False);
         }
@@ -133,6 +136,7 @@ namespace TeachersCat.Tests
         {
             var r = StartB();
             Step(r, contact: true, epoch: 1, away: -1);
+            r.AcceptMove(0);
             FreshPress(r, 3); Step(r, contact: true, epoch: 1, away: -1);
             r.AcceptMove(0);
             FreshPress(r, 4);

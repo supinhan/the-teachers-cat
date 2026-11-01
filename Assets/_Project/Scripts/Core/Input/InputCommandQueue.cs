@@ -93,7 +93,14 @@ namespace TeachersCat.Core
             return TryDequeue(out command);
         }
 
-        private void Record(GameplayInputCommandKind kind, double timestamp)
+        /// <summary>独立方向边沿用于手势，不改变合成移动轴。</summary>
+        public void RecordDirection(int direction, bool pressed, double timestamp)
+        {
+            if (direction != -1 && direction != 1) throw new ArgumentOutOfRangeException(nameof(direction));
+            Record(pressed ? GameplayInputCommandKind.DirectionPressed : GameplayInputCommandKind.DirectionReleased, timestamp, direction);
+        }
+
+        private void Record(GameplayInputCommandKind kind, double timestamp, int direction = 0)
         {
             if (!GameplayEnabled) return;
             if (_count == Capacity)
@@ -104,10 +111,10 @@ namespace TeachersCat.Core
                 Append(GameplayInputCommandKind.Reset, timestamp);
                 return;
             }
-            Append(kind, timestamp);
+            Append(kind, timestamp, direction);
         }
 
-        private void Append(GameplayInputCommandKind kind, double timestamp)
+        private void Append(GameplayInputCommandKind kind, double timestamp, int direction = 0)
         {
             // 迟到的回调保留先进先出顺序，并从前一个边沿的时间开始允许消费。
             if (double.IsNaN(timestamp) || double.IsInfinity(timestamp))
@@ -115,7 +122,7 @@ namespace TeachersCat.Core
             timestamp = Math.Max(timestamp, _lastTimestamp);
             _lastTimestamp = timestamp;
             _commands[(_head + _count) % Capacity] =
-                new GameplayInputCommand(++_sequence, timestamp, kind, Move, JumpHeld, CrouchHeld);
+                new GameplayInputCommand(++_sequence, timestamp, kind, Move, JumpHeld, CrouchHeld, direction);
             ++_count;
         }
     }

@@ -7,15 +7,17 @@ namespace TeachersCat.Core
         public readonly double Timestamp;
         public readonly GameplayInputCommandKind Kind;
         public readonly float Move;
+        public readonly int Direction;
         public readonly bool JumpHeld, CrouchHeld;
 
         public GameplayInputCommand(long sequence, double timestamp, GameplayInputCommandKind kind, float move,
-            bool jumpHeld = false, bool crouchHeld = false)
+            bool jumpHeld = false, bool crouchHeld = false, int direction = 0)
         {
             Sequence = sequence;
             Timestamp = timestamp;
             Kind = kind;
             Move = move;
+            Direction = direction;
             JumpHeld = jumpHeld;
             CrouchHeld = crouchHeld;
         }

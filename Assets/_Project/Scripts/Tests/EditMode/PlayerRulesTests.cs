@@ -3,7 +3,7 @@ using TeachersCat.Gameplay;
 
 namespace TeachersCat.Tests
 {
-    /// <summary>固定 A 跳、方向锁定、权限与一次性缓冲的纯规则回归。</summary>
+    /// <summary>固定 A 跳、空中转向、权限与一次性缓冲的纯规则回归。</summary>
     public sealed class PlayerRulesTests
     {
         private static PlayerRules NewRules(float coyote = .1f, float buffer = .12f)
@@ -18,13 +18,15 @@ namespace TeachersCat.Tests
             Assert.That(r.BeginStep(.02f).DeltaY, Is.GreaterThan(0));
             Assert.That(r.LastConsumedJumpSequence, Is.EqualTo(1));
         }
-        [Test] public void DirectionIsLockedAndNoSecondAIsStarted()
+        [Test] public void AirDirectionReversesWithoutStartingASecondA()
         {
             var r = NewRules(); r.AcceptMove(1); r.PressJump(1);
             var first = r.BeginStep(.02f); r.CompleteStep(new MotorResult(first.DeltaS, first.DeltaY, false));
             r.AcceptMove(-1); r.PressJump(2);
             var second = r.BeginStep(.02f);
-            Assert.That(second.DeltaS, Is.GreaterThan(0));
+            Assert.That(second.DeltaS, Is.EqualTo(-PlayerMotionConfig.Default.HorizontalJumpSpeed * .02f).Within(.00001f));
+            Assert.That(r.AirHorizontalSpeed, Is.EqualTo(-PlayerMotionConfig.Default.HorizontalJumpSpeed).Within(.00001f));
+            Assert.That(r.ActionInstanceId, Is.EqualTo(1));
             Assert.That(r.LastConsumedJumpSequence, Is.EqualTo(1));
             Assert.That(r.JumpStartedThisStep, Is.False);
         }
@@ -81,10 +83,13 @@ namespace TeachersCat.Tests
             r.CompleteStep(new MotorResult(0, 0, true)); r.BeginStep(.02f);
             Assert.That(r.JumpStartedThisStep, Is.False);
         }
-        [Test] public void JumpUsesDirectionAtPressNotLaterQueuedMove()
+        [Test] public void JumpUsesLatestQueuedMoveAtTakeoff()
         {
             var r = NewRules(); r.AcceptMove(1); r.PressJump(1); r.AcceptMove(-1);
-            Assert.That(r.BeginStep(.02f).DeltaS, Is.GreaterThan(0));
+            Assert.That(r.BeginStep(.02f).DeltaS,
+                Is.EqualTo(-PlayerMotionConfig.Default.HorizontalJumpSpeed * .02f).Within(.00001f));
+            Assert.That(r.JumpStartedThisStep, Is.True);
+            Assert.That(r.ActionInstanceId, Is.EqualTo(1));
         }
         [Test] public void NonFiniteStepIsRejected()
         {

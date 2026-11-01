@@ -14,9 +14,11 @@ namespace TeachersCat.Gameplay
             float doubleTapWindow = .25f, float dashSpeed = 10f, float dashDuration = .2f,
             float ballSpeed = 4.5f, float idleStretchDelay = 5f,
             float maxPathChordError = .01f, float wallNormalThreshold = .5f,
-            bool bufferUnavailableAirJump = true)
+            bool bufferUnavailableAirJump = true, float airControlAcceleration = 30f, bool instantAirControl = true)
         {
             BufferUnavailableAirJump = bufferUnavailableAirJump;
+            AirControlAcceleration = Check(airControlAcceleration, nameof(airControlAcceleration), true);
+            InstantAirControl = instantAirControl;
             WalkSpeed = Check(walkSpeed, nameof(walkSpeed), true);
             JumpHeight = Check(jumpHeight, nameof(jumpHeight));
             ApexTime = Check(apexTime, nameof(apexTime));
@@ -46,6 +48,9 @@ namespace TeachersCat.Gameplay
         public float HorizontalRange { get; }
         public float CoyoteTime { get; }
         public float JumpBufferTime { get; }
+        /// <summary>非瞬时模式下空中水平速度的调整加速度，单位米每平方秒；零不调整。</summary>
+        public float AirControlAcceleration { get; }
+        public bool InstantAirControl { get; }
         public float MaxPathStep { get; }
         public float GroundProbeDistance { get; }
         public float DoubleTapWindow { get; }

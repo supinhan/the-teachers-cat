@@ -14,6 +14,8 @@ namespace TeachersCat.Gameplay
         /// <summary>由外层每步注入真实脚下表面；只影响接地行走，不修改空中固定弹道或短冲。</summary>
         public void SetGroundSurface(GroundSurfaceMotion surface) => _groundSurface = surface;
         private int _lockedDirection;
+        /// <summary>跳跃的当前水平速度；松开方向时保持，不含冲刺速度。</summary>
+        public float AirHorizontalSpeed { get; private set; }
         private float _coyoteRemaining;
         private float _bufferRemaining;
         private long _pendingJump;
@@ -162,7 +164,7 @@ namespace TeachersCat.Gameplay
         public void Reset(bool grounded)
         {
             ClearInput();
-            GroundSpeed = 0; _groundSurface = GroundSurfaceMotion.Normal;
+            GroundSpeed = 0; AirHorizontalSpeed = 0; _groundSurface = GroundSurfaceMotion.Normal;
             IdleStretchStartedThisStep = false; IdleStretchActionId = 0;
             IsGrounded = grounded; VerticalSpeed = 0; _jumping = false;
             JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
@@ -215,6 +217,9 @@ namespace TeachersCat.Gameplay
                 _bAvailable = !startB && _abilities.Contains(SkillIds.DoubleJump);
                 _pendingBEligible = false;
                 JumpElapsed = 0;
+                // 中立 B 继承当前空中速度；新 A/墙跳按初始方向建立速度，随后统一空中操控。
+                if (!startB || _pendingJumpDirection != 0)
+                    AirHorizontalSpeed = _lockedDirection * _config.HorizontalJumpSpeed;
                 if (_lockedDirection != 0) Facing = _lockedDirection;
                 VerticalSpeed = _config.JumpSpeed;
                 ActionInstanceId++;
@@ -246,7 +251,20 @@ namespace TeachersCat.Gameplay
                 if (_move != 0) Facing = (int)_move;
                 VerticalSpeed = 0;
             }
-            else horizontal = _jumping ? _lockedDirection * _config.HorizontalJumpSpeed : _lockedDirection * _config.WalkSpeed;
+            else if (_jumping)
+            {
+                if (_move != 0)
+                {
+                    float target = _move * _config.HorizontalJumpSpeed;
+                    if (_config.InstantAirControl) AirHorizontalSpeed = target;
+                    else if (_config.AirControlAcceleration > 0)
+                        AirHorizontalSpeed = MoveTowards(AirHorizontalSpeed, target, _config.AirControlAcceleration, dt);
+                }
+                // 中立输入保持速度，不引入空中摩擦。
+                horizontal = AirHorizontalSpeed;
+                if (horizontal != 0) Facing = Math.Sign(horizontal);
+            }
+            else horizontal = _lockedDirection * _config.WalkSpeed;
             float dy = IsGrounded ? -.5f * _config.Gravity * dt * dt : VerticalSpeed * dt - .5f * _config.Gravity * dt * dt;
             if (!IsGrounded) VerticalSpeed -= _config.Gravity * dt;
             return new PathMotionRequest(horizontal * dt, dy);
@@ -282,6 +300,7 @@ namespace TeachersCat.Gameplay
         private void StartDash(int direction)
         {
             GroundSpeed = 0;
+            AirHorizontalSpeed = 0;
             DashActive = true; DashAirborne = !IsGrounded; DashFall = false;
             DashBlocked = false; DashElapsed = 0; _dashDirection = direction;
             Facing = direction; _lockedDirection = direction;
@@ -355,7 +374,7 @@ namespace TeachersCat.Gameplay
             if (grounded)
             {
                 LandedThisStep = !wasGrounded;
-                _jumping = false; VerticalSpeed = 0;
+                _jumping = false; VerticalSpeed = 0; AirHorizontalSpeed = 0;
                 JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
                 _pendingBEligible = false;
                 _wallJumpArmed = false; _pendingWallEligible = false;

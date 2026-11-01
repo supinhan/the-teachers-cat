@@ -13,6 +13,8 @@ namespace TeachersCat.Core
     {
         private readonly TeachersCatInputActions _actions = new();
         private readonly InputCommandQueue _queue = new();
+        private readonly InputAction _negativeDirection = new("NegativeDirection", InputActionType.Button);
+        private readonly InputAction _positiveDirection = new("PositiveDirection", InputActionType.Button);
         private bool _hasFocus = true;
         private bool _synchronizeAfterUpdate;
         private bool _disposed;
@@ -29,6 +31,17 @@ namespace TeachersCat.Core
             _actions.Gameplay.Crouch.canceled += OnCrouch;
             Application.focusChanged += OnFocusChanged;
             InputSystem.onAfterUpdate += OnAfterInputUpdate;
+            // 每个方向单独聚合同义键；避免合成轴将反向按键重叠抵消后丢失手势首击。
+            _negativeDirection.AddBinding("<Keyboard>/a");
+            _negativeDirection.AddBinding("<Keyboard>/leftArrow");
+            _positiveDirection.AddBinding("<Keyboard>/d");
+            _positiveDirection.AddBinding("<Keyboard>/rightArrow");
+            _negativeDirection.performed += OnNegativeDirection;
+            _negativeDirection.canceled += OnNegativeDirection;
+            _positiveDirection.performed += OnPositiveDirection;
+            _positiveDirection.canceled += OnPositiveDirection;
+            _negativeDirection.Enable();
+            _positiveDirection.Enable();
             _actions.Gameplay.Enable();
             _actions.DebugCamera.Enable();
         }
@@ -74,6 +87,14 @@ namespace TeachersCat.Core
             if (GameplayEnabled == enabled) return;
             _queue.SetGameplayEnabled(enabled, CurrentTime);
             ClearGameplayState();
+        }
+
+        private void OnNegativeDirection(InputAction.CallbackContext context) => OnDirection(context, -1);
+        private void OnPositiveDirection(InputAction.CallbackContext context) => OnDirection(context, 1);
+        private void OnDirection(InputAction.CallbackContext context, int direction)
+        {
+            if (_hasFocus && !_synchronizeAfterUpdate)
+                _queue.RecordDirection(direction, context.action.IsPressed(), context.time);
         }
 
         private void OnMove(InputAction.CallbackContext context)
@@ -134,6 +155,12 @@ namespace TeachersCat.Core
             _actions.Gameplay.Jump.canceled -= OnJump;
             _actions.Gameplay.Crouch.performed -= OnCrouch;
             _actions.Gameplay.Crouch.canceled -= OnCrouch;
+            _negativeDirection.performed -= OnNegativeDirection;
+            _negativeDirection.canceled -= OnNegativeDirection;
+            _positiveDirection.performed -= OnPositiveDirection;
+            _positiveDirection.canceled -= OnPositiveDirection;
+            _negativeDirection.Dispose();
+            _positiveDirection.Dispose();
             _actions.Disable();
             // 生成包装类使用延迟销毁；编辑模式必须立即销毁运行时创建的输入资产。
             if (Application.isPlaying) _actions.Dispose();
