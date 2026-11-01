@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>像素猫 · Editor 4.0 · 关卡设计工作台</title>
+<style>#overlay.triangle{cursor:crosshair}.triangle-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}#triangleList{display:grid;gap:5px;margin:10px 0}.triangle-shape{cursor:move}header{flex-wrap:wrap}</style>
+<style>
+:root{--paper:#f2f3ef;--white:#fff;--ink:#263b36;--muted:#697971;--border:#dce3dc;--green:#23796a;--orange:#c57532;--blue:#426ca4;--red:#b44e4e}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font:13px/1.5 'Microsoft YaHei','PingFang SC',system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--border);background:white;border-radius:7px;padding:7px 11px;cursor:pointer;transition:background .12s}button:hover{background:#edf3ef;border-color:#a8bfb2}button:disabled{opacity:.4;cursor:default}button.active,button[aria-pressed="true"]{background:#e4f0e9;border-color:var(--green);color:#175f51}button.primary{background:var(--green);border-color:var(--green);color:white}button.primary:hover{background:#196052}button.danger{color:var(--red)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #7bb4a6;outline-offset:2px}input,select,textarea{border:1px solid var(--border);border-radius:6px;background:#fff;padding:7px 9px;max-width:100%}input[type=checkbox]{accent-color:var(--green)}textarea{resize:vertical;min-height:110px;width:100%;line-height:1.7}
+header{padding:12px 20px;display:flex;align-items:center;gap:18px;background:white;border-bottom:1px solid var(--border);flex-shrink:0}h1{margin:0;font-size:18px;letter-spacing:.5px;font-weight:650;white-space:nowrap}h1 small{display:block;font-weight:400;font-size:10px;letter-spacing:1.5px;color:var(--muted)}.project-head{border-left:1px solid var(--border);padding-left:18px;min-width:160px}.project-head input{border-color:transparent;font-weight:600;padding:2px 5px;width:230px}.save-state{font-size:11px;color:var(--muted);padding-left:5px}.file-actions{display:flex;flex-wrap:wrap;gap:7px;margin-left:auto;align-items:center}.toolbar{padding:8px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:7px;background:#fafbf8;border-bottom:1px solid var(--border);flex-shrink:0}.toolbar button{padding:5px 10px}.divider{width:1px;height:20px;background:var(--border);margin:0 5px}.grow{flex:1}.toolbar label{display:flex;align-items:center;gap:4px;font-size:12px}.toolbar .size{width:61px;padding:4px}.zoom-label{width:43px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.workspace{display:grid;grid-template-columns:208px minmax(0,1fr) 260px;min-height:0;flex:1}.left,.right{background:#fff;overflow:auto;min-height:0}.left{border-right:1px solid var(--border);padding:16px 12px}.right{border-left:1px solid var(--border);padding:16px}.section-title{font-size:11px;letter-spacing:1px;color:var(--muted);margin:0 0 9px;font-weight:500;text-transform:uppercase}.mode-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mode-tool{display:flex;align-items:center;gap:7px;text-align:left;padding:10px 7px}.mode-tool .icon{font-size:21px;line-height:1}.mode-tool small{display:block;color:var(--muted);font-size:10px}.mode-tool.walk .icon{color:var(--green)}.mode-tool.jump .icon{color:var(--orange)}.mode-tool.note{grid-column:1/-1}.tool-help{margin:11px 0 17px;font-size:11px;color:var(--muted);line-height:1.8;min-height:59px}.palette{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tile-tool{padding:6px 3px;display:flex;flex-direction:column;align-items:center;font-size:11px;gap:3px}.tile-tool canvas{width:29px;height:29px;image-rendering:pixelated}.tile-tool small{font-size:9px;color:var(--muted)}details{border-top:1px solid var(--border);padding-top:12px;margin-top:14px}summary{cursor:pointer;font-size:12px;color:var(--muted)}.layer-switches{display:flex;flex-direction:column;gap:7px;margin-top:12px;font-size:12px}
+.center{display:flex;flex-direction:column;min-width:0;min-height:0}.canvas-top{display:flex;align-items:center;gap:16px;padding:10px 15px;flex-shrink:0;font-size:11px;color:var(--muted)}.legend-item{display:flex;align-items:center;gap:5px}.sample-line{width:22px;height:0;border-top:2px solid var(--green)}.sample-curve{width:23px;height:10px;border:2px solid var(--orange);border-bottom:0;border-radius:20px 20px 0 0}#viewport{overflow:auto;flex:1;min-height:0;position:relative;padding:28px;background-color:#e8ece6;background-image:radial-gradient(#c9d3c8 .8px,transparent .8px);background-size:16px 16px;overscroll-behavior:contain}#stage{position:relative;background:white;box-shadow:0 4px 24px #334a3214;flex-shrink:0}#mapCanvas{display:block;width:100%;height:100%;image-rendering:pixelated}#overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;overflow:hidden}#overlay .annotation{cursor:default}#overlay.select .annotation{cursor:move}#overlay .handle{cursor:grab}#overlay .handle:active{cursor:grabbing}#overlay.pan{cursor:grab}#overlay.tile,#overlay.walk,#overlay.jump,#overlay.note{cursor:crosshair}#instruction{padding:9px 15px;background:#f9fbf8;border-top:1px solid var(--border);font-size:12px;min-height:38px;color:#476356;flex-shrink:0}
+.panel-title{margin:0 0 10px;font-size:14px;font-weight:600}.empty-panel{border:1px dashed #cdd8ce;border-radius:8px;padding:14px 12px;color:var(--muted);font-size:12px;line-height:1.9;background:#fafbf8}.field{display:block;margin:10px 0;font-size:12px}.field>span{display:block;margin-bottom:5px;color:var(--muted)}.field input,.field select{width:100%}.selection-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.selection-actions button{flex:1;font-size:12px}.tip{font-size:11px;color:var(--muted);line-height:1.8}.list-heading{display:flex;align-items:center;justify-content:space-between;margin-top:23px;border-top:1px solid var(--border);padding-top:16px}.list-heading h2{font-size:13px;margin:0}.count{font-size:11px;color:var(--muted)}#objectList{display:flex;flex-direction:column;gap:5px;margin-top:10px}.object-row{width:100%;text-align:left;display:flex;gap:8px;align-items:flex-start;padding:8px}.object-row .dot{margin-top:5px;width:7px;height:7px;border-radius:50%;flex-shrink:0}.object-row .object-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.object-row small{display:block;font-size:10px;color:var(--muted)}.quick-start{font-size:12px;color:var(--muted);line-height:2;margin:10px 0;padding-left:20px}
+footer{display:flex;gap:18px;padding:6px 18px;background:white;border-top:1px solid var(--border);font-size:11px;color:var(--muted);flex-shrink:0}footer .grow{text-align:right}#toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:#253f35;color:white;padding:10px 18px;border-radius:8px;box-shadow:0 3px 15px #0002;opacity:0;pointer-events:none;z-index:20;max-width:85vw;transition:opacity .15s}#toast.visible{opacity:1}dialog{border:1px solid var(--border);border-radius:12px;padding:24px;width:min(460px,90vw);box-shadow:0 20px 80px #0003;color:var(--ink)}dialog::backdrop{background:#203b3459}dialog h2{font-size:18px;margin:0 0 12px}dialog p{font-size:13px;line-height:1.8;white-space:pre-line}dialog .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:19px}.dialog-caption{font-size:11px;color:var(--muted);margin-top:7px}.storage-error{color:var(--red)}[hidden]{display:none!important}
+@media(max-width:1200px){.workspace{grid-template-columns:180px minmax(0,1fr) 230px}header{gap:10px;padding:10px 14px}.project-head{padding-left:10px}.project-head input{width:170px}.file-actions button{padding:6px 9px;font-size:12px}.right{padding:13px}.left{padding:13px 9px}}
+@media(max-width:900px){h1{font-size:15px}header{flex-wrap:wrap}.workspace{grid-template-columns:158px minmax(0,1fr) 210px}.mode-tools{grid-template-columns:1fr}.mode-tool.note{grid-column:auto}.mode-tool small{display:none}.mode-tool{padding:6px}.tool-help{min-height:0}.project-head{order:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:5px 0 0;border-left:0;border-top:1px solid var(--border)}.toolbar{padding:6px 10px}.canvas-top{gap:9px;padding:8px;font-size:10px}.right{padding:10px}#viewport{padding:18px}.tile-tool{font-size:10px}.file-actions{gap:4px}footer .grow{display:none}}
+@media(max-width:650px){body{height:auto;min-height:100dvh;overflow:auto}header{flex-wrap:wrap}.file-actions{margin-left:0;width:100%}.workspace{grid-template-columns:116px minmax(0,1fr);min-height:600px}.right{grid-column:1/-1;border-left:0;border-top:1px solid var(--border);max-height:380px}.center{min-height:470px}.left{padding:12px 6px}.palette{grid-template-columns:1fr 1fr}.tile-tool canvas{width:24px;height:24px}.tile-tool small{display:none}.mode-tool{font-size:11px}.mode-tool .icon{font-size:17px}.canvas-top{flex-wrap:wrap;gap:6px}.toolbar .grow{display:none}.divider{margin:0 2px}.toolbar label{font-size:11px}footer{gap:8px;font-size:10px}#viewport{padding:12px}#instruction{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+<h1>像素猫 · 关卡设计工作台<small>Editor 4.0 / 旧 JSON 自动识别 / 1 单位 = 32 像素</small></h1>
+<div class="project-head"><input id="projectName" aria-label="关卡名称" maxlength="80" value="未命名关卡"><div id="saveState" class="save-state" role="status">本机草稿尚未保存</div></div>
+<div class="file-actions"><button id="newProject">新建</button><button id="openProject">打开 JSON</button><button id="saveProject" class="primary" title="下载地图、动线和备注，Ctrl+S">保存完整工程</button><button id="exportMap" title="仅导出原版 v4 地图，不包含动线和备注">导出 v4 地图</button><input id="fileInput" type="file" accept=".json,application/json" hidden></div>
+<div class="file-actions"><span class="tip">旧版 JSON 自动兼容</span><button id="exportEditor2" title="导出 v5 地图、地图注释、区域框和移动平台；工作台动线和讨论备注请保存完整工程">导出 v5 地图</button></div>
+</header>
+<div class="toolbar">
+<button id="undo" title="Ctrl+Z" disabled>↶ 撤销</button><button id="redo" title="Ctrl+Shift+Z / Ctrl+Y" disabled>↷ 重做</button><span class="divider"></span>
+<button id="zoomOut" aria-label="缩小画布">−</button><span id="zoomLabel" class="zoom-label">100%</span><button id="zoomIn" aria-label="放大画布">＋</button><button id="fitView">适应窗口</button><button id="actualSize">原始大小</button>
+<span class="grow"></span><label>宽 <input id="colsInput" class="size" type="number" min="4" max="256" value="60"></label><label>高 <input id="rowsInput" class="size" type="number" min="4" max="128" value="18"></label><button id="resizeMap">调整尺寸</button><span class="divider"></span><button id="clearMap" class="danger" title="清空地图、动线和备注，可撤销">清空关卡</button>
+</div>
+<main class="workspace">
+<aside class="left" aria-label="绘制工具">
+<h2 class="section-title">设计标注</h2>
+<div class="mode-tools">
+<button class="mode-tool" data-mode="select" title="选择与移动标注 (V)"><span class="icon">↖</span><span>选择 / 移动<small>V</small></span></button>
+<button class="mode-tool" data-mode="pan" title="拖动画布 (H)"><span class="icon">✥</span><span>拖动画布<small>H</small></span></button>
+<button class="mode-tool walk" data-mode="walk" title="绘制行走直线 (W)"><span class="icon">⟶</span><span>行走直线<small>W · 左右走</small></span></button>
+<button class="mode-tool jump" data-mode="jump" data-action="jump1" title="单跳 Jump1 (J)"><span class="icon">⌒</span><span>单跳 Jump1<small>高 3 / 跨 5</small></span></button>
+<button class="mode-tool jump" data-mode="jump" data-action="jump2" title="二段跳 Jump2，点击已有轨迹选择触发点"><span class="icon">⌒</span><span>二段跳 Jump2<small>高 2 / 跨 3</small></span></button>
+<button class="mode-tool jump" data-mode="jump" data-action="wall" title="蹬墙跳，点击墙面接触点"><span class="icon">↗</span><span>蹬墙跳<small>高 2 / 跨 3 · 向外</small></span></button>
+<button class="mode-tool jump" data-mode="jump" data-action="dash" title="冲刺动线：最多 2 单位，遇实体截断，可接任意跳跃阶段"><span class="icon" style="color:var(--blue)">➠</span><span>冲刺 Dash<small>水平 2 单位 · 可空中接续</small></span></button>
+<button class="mode-tool note" data-mode="note" title="添加文字备注 (N)"><span class="icon">▤</span><span>文字备注<small>N · 点击地图添加</small></span></button>
+<button class="mode-tool note" data-mode="triangle" title="拖拽绘制实心直角三角形 (T)"><span class="icon">◢</span><span>三角形实体<small>T · 拖出屋顶 / 斜坡</small></span></button>
+<button class="mode-tool note" data-mode="region" title="虚线框分区 (O)"><span class="icon">▢</span><span>虚线框分区<small>O · 圈注美术需求</small></span></button>
+<button class="mode-tool note" data-mode="mnote" title="地图标注 (Y)"><span class="icon">◉</span><span>地图标注<small>Y · v5 注释</small></span></button>
+</div>
+<div id="jumpSettings" hidden style="margin-top:10px"><div class="mode-tools"><button id="jumpLeft" aria-pressed="false">← 向左跳</button><button id="jumpRight" aria-pressed="true">向右跳 →</button></div><p id="jumpActionHelp" class="tip"></p><p id="jumpPreviewStatus" class="tip" role="status"></p></div>
+<div id="triangleSettings" hidden><label class="field"><span>新三角形朝向（直角位置）</span><select id="triangleDrawCorner"><option value="bl">◣ 左下 · 屋顶右半 ↘</option><option value="br">◢ 右下 · 屋顶左半 ↗</option><option value="tl">◤ 左上 · 倒三角</option><option value="tr">◥ 右上 · 倒三角</option></select></label></div>
+<p id="toolHelp" class="tool-help"></p>
+<h2 class="section-title">地图图块</h2><div id="palette" class="palette"></div>
+<details open><summary>图层显示</summary><div class="layer-switches"><label><input id="showGrid" type="checkbox" checked> 网格</label><label><input id="showRoutes" type="checkbox" checked> 玩家动线</label><label><input id="showNotes" type="checkbox" checked> 文字备注</label></div></details>
+<details open><summary>地图扩展图层</summary><div class="layer-switches"><label><input id="showEditorLayers" type="checkbox" checked> 地图注释 / 区域 / 平台范围</label></div><p id="editor2Status" class="tip">旧版 JSON 默认自动识别。</p><p class="tip">直接打开旧文件，无需转换或补字段。分区框、地图标注和移动平台均可在本页修改。保存完整工程保留所有图层。</p></details>
+</aside>
+<section class="center" aria-label="地图编辑区"><div class="canvas-top"><span class="legend-item"><i class="sample-line"></i> 行走 · 直线</span><span class="legend-item"><i class="sample-curve"></i> 跳跃 · 曲线</span><span class="grow"></span><span>标注仅供设计讨论</span></div><div id="viewport"><div id="stage"><canvas id="mapCanvas" aria-label="关卡图块"></canvas><svg id="overlay" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="可编辑的玩家动线与文字备注"></svg></div></div><div id="instruction" role="status"></div></section>
+<aside class="right" aria-label="标注属性与列表">
+<h2 class="panel-title">标注属性</h2>
+<div id="trianglePanel" hidden><div class="tip">实心碰撞体 · 1 单位 = 32 像素</div><div class="triangle-fields"><label class="field"><span>X · 外接框左上角</span><input id="triangleX" type="number" min="0" step="1"></label><label class="field"><span>Y · 外接框左上角</span><input id="triangleY" type="number" min="0" step="1"></label><label class="field"><span>宽 · 设计单位</span><input id="triangleWidth" type="number" min="1" step="1"></label><label class="field"><span>高 · 设计单位</span><input id="triangleHeight" type="number" min="1" step="1"></label></div><label class="field"><span>直角位置 / 朝向</span><select id="triangleCorner"><option value="bl">◣ 左下 · 屋顶右半 ↘</option><option value="br">◢ 右下 · 屋顶左半 ↗</option><option value="tl">◤ 左上 · 倒三角</option><option value="tr">◥ 右上 · 倒三角</option></select></label><div class="selection-actions"><button id="deleteTriangle" class="danger">删除三角形</button></div><p class="tip">拖动实体整体移动；拖动外接框右下白点改尺寸。实体与空白区按真实三角形区分，斜面接触需实机复核。</p></div>
+<div id="emptySelection" class="empty-panel">点击左侧的动线或备注工具开始。<br>选中已有标注后，可在这里修改。</div>
+<div id="selectionPanel" hidden><div id="selectionType" class="tip"></div><label id="routeLabelField" class="field"><span>动线名称</span><input id="routeLabel" maxlength="60" placeholder="例如：主路第一跳"></label><div id="notePreview" class="empty-panel" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></div><label class="field"><span>标注颜色</span><select id="annotationColor"><option value="#23796a">森林绿</option><option value="#c57532">琥珀橙</option><option value="#426ca4">湖水蓝</option><option value="#9a5596">紫罗兰</option></select></label><div class="selection-actions"><button id="editNote" hidden>编辑文字</button><button id="reverseRoute">反转方向</button><button id="deleteAnnotation" class="danger">删除</button></div><p id="selectionTip" class="tip"></p></div>
+<div class="list-heading"><h2>动线与备注</h2><span id="annotationCount" class="count">0 项</span></div><div id="objectList"></div>
+<div class="list-heading"><h2>三角形碰撞实体</h2><span id="triangleCount" class="count">0 项</span></div><div id="triangleList"></div><p class="tip">三角形、动线和全部地图图层请用“保存完整工程”。旧版游戏不识别三角形，不能有损导出。</p>
+<details open><summary>三步开始</summary><ol class="quick-start"><li>打开旧地图，或直接搭建。</li><li>用直线、曲线和备注表达想法。</li><li>保存完整工程，发给组员。</li></ol><p class="tip">本机自动草稿只留在当前浏览器。传给同事或备份时，请下载完整工程。</p></details>
+</aside>
+</main>
+<footer><span id="statusSize">60 × 18 格</span><span id="statusCoins">金币 0</span><span id="statusCursor">光标 —</span><span class="grow">Ctrl+S 保存工程 · Ctrl+Z 撤销 · Esc 取消</span></footer>
+<div id="toast" role="status"></div>
+<dialog id="moverDialog"><form id="moverForm"><h2 id="moverTitle">移动平台参数</h2><label class="field"><span>移动速度（格/秒）</span><input id="moverSpeed" type="number" min="0.1" step="0.1" value="2" required></label><label class="field"><span>每端停留时间（秒）</span><input id="moverPause" type="number" min="0" step="0.1" value="0.5" required></label><label class="field"><span>移动范围（格）</span><input id="moverRange" type="number" min="1" step="1" value="3" required></label><label class="field"><span>平台长度（格）</span><input id="moverLen" type="number" min="1" max="100" step="1" value="1" required></label><div class="dialog-caption">拖动画出的长度已预填，确定前可继续调整。</div><div class="dialog-actions"><button type="button" id="moverCancel">取消</button><button type="submit" class="primary">确定</button></div></form></dialog>
+<dialog id="regionDialog"><form id="regionForm"><h2 id="regionTitle">虚线框分区</h2><label class="field"><span>美术需求说明（可留空）</span><input id="regionText" maxlength="120" placeholder="例如：此处需要洞穴内景"></label><div class="dialog-actions"><button type="button" id="regionDelete" class="danger" hidden>删除</button><button type="button" id="regionCancel">取消</button><button type="submit" class="primary">确定</button></div></form></dialog>
+<dialog id="mnoteDialog"><form id="mnoteForm"><h2 id="mnoteTitle">地图标注</h2><label class="field"><span>标注文字（清空则删除）</span><input id="mnoteText" maxlength="120" placeholder="例如：到达一定速度才能飞跃"></label><div class="dialog-actions"><button type="button" id="mnoteCancel">取消</button><button type="submit" class="primary">确定</button></div></form></dialog>
+<dialog id="noteDialog"><form id="noteForm"><h2 id="noteDialogTitle">添加文字备注</h2><label for="noteText">设计说明</label><textarea id="noteText" maxlength="600" placeholder="例如：这里先让玩家看到金币，再引导向左跳跃。" required></textarea><div class="dialog-caption">最多 600 字；备注可移动，长备注会在地图上折叠展示。</div><div class="dialog-actions"><button id="cancelNote" type="button">取消</button><button type="submit" class="primary">保存备注</button></div></form></dialog>
+<dialog id="confirmDialog"><h2 id="confirmTitle">确认操作</h2><p id="confirmMessage"></p><div class="dialog-actions"><button id="confirmNo">取消</button><button id="confirmYes" class="primary">继续</button></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), TILE=32, NS='http://www.w3.org/2000/svg';
+const COLORS=['#23796a','#c57532','#426ca4','#9a5596'];
+const STORAGE_KEY='pixelCatWorkbench.editor4.project.v1';
+const TOOLS=[
+ {code:1,name:'地形块',key:'1'},{code:13,name:'斜坡 ↗',key:'A'},{code:14,name:'斜坡 ↘',key:'S'},
+ {code:2,name:'弧坡 ↗',key:'2'},{code:3,name:'弧坡 ↖',key:'3'},{code:4,name:'弧坡 ↘',key:'4'},{code:5,name:'弧坡 ↙',key:'5'},
+ {code:6,name:'横向平台',key:'6'},{code:7,name:'竖平台·左',key:'7'},{code:15,name:'竖平台·右',key:'D'},
+ {code:16,name:'背景块',key:'B'},{code:8,name:'金币',key:'8'},{code:9,name:'起点',key:'9'},{code:10,name:'终点',key:'0'},
+ {code:11,name:'加速垫',key:'X'},{code:12,name:'绳索',key:'R'},{code:18,name:'缝隙',key:'F',tip:'上半有体积·下半可趴行'},
+ {code:20,name:'移动平台·上下',key:'M',tip:'拖动画长度·速度/停留/范围可调'},{code:21,name:'移动平台·左右',key:'K',tip:'拖动画长度·速度/停留/范围可调'},
+ {code:0,name:'橡皮擦',key:'E'}
+];
+const canvas=$('mapCanvas'),ctx=canvas.getContext('2d'),svg=$('overlay'),viewport=$('viewport');
+let project,mode='select',tileTool=1,zoom=1,selectedId=null,pendingStart=null,hoverPoint=null,gesture=null;
+let undoStack=[],redoStack=[],saveTimer,toastTimer,noteDraft=null,downloadedSnapshot='',storageOK=true,initialSnapshot='';
+let jumpDirection=1;
+let jumpAction='jump1';
+const actionDirections={jump1:1,jump2:1,dash:1},ACTION={jump1:{height:3,range:5,name:'单跳 Jump1'},jump2:{height:2,range:3,name:'二段跳 Jump2'},wall:{height:2,range:3,name:'蹬墙跳'},dash:{height:0,range:2,name:'冲刺 Dash'}};
+let fullJumpMemo=new Map();
+const JUMP={height:3,range:5};let jumpMemo=new Map();
+const copy=value=>JSON.parse(JSON.stringify(value));
+const snapshot=()=>JSON.stringify(project);
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const id=()=>globalThis.crypto?.randomUUID?.()||'item-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+function starter(){
+ const tiles=Array.from({length:18},()=>Array(60).fill(0));
+ for(let x=0;x<60;x++)tiles[16][x]=tiles[17][x]=1;
+ tiles[15][7]=13;tiles[15][8]=tiles[15][9]=tiles[14][9]=1;tiles[15][10]=14;
+ for(let x=14;x<18;x++)tiles[12][x]=6;
+ for(let y=11;y<14;y++)tiles[y][18]=7;
+ for(let x=22;x<25;x++)tiles[9][x]=6;
+ tiles[13][15]=tiles[14][15]=tiles[10][23]=tiles[11][23]=12;
+ for(const [x,y] of [[15,11],[23,8],[28,14],[29,13],[30,14],[39,14]])tiles[y][x]=8;
+ tiles[15][33]=11;tiles[15][38]=3;tiles[15][40]=2;
+ for(let x=44;x<=48;x++)tiles[10][x]=1;
+ for(let x=43;x<=49;x++)tiles[11][x]=tiles[12][x]=16;
+ tiles[11][45]=4;tiles[11][47]=5;tiles[15][2]=9;tiles[15][57]=10;
+ return {format:'pixel-cat-project',version:1,name:'未命名关卡',map:{v:4,cols:60,rows:18,tiles},routes:[],notes:[]};
+}
+function mapData(){
+ assertTriangleExportSafe();
+ if(project.map.v===5)throw Error('当前含 v5 地图数据，请使用“导出 v5 JSON”或“保存完整工程”，避免丢失内容。');
+ return {v:4,cols:project.map.cols,rows:project.map.rows,tiles:project.map.tiles};
+}
+function editor2MapData(){
+ assertTriangleExportSafe();
+ const m=project.map;return {v:5,cols:m.cols,rows:m.rows,tiles:copy(m.tiles),notes:copy(m.notes||[]),regions:copy(m.regions||[]),movers:copy(m.movers||{})};
+}
+function validateEditorMap(m){
+ if(!Number.isInteger(m.cols)||!Number.isInteger(m.rows)||m.cols<4||m.cols>1024||m.rows<4||m.rows>1024||m.cols*m.rows>262144)throw Error('地图须为宽 4–1024、高 4–1024 格，总格数不超过 262144（总画布面积不超过 32768 × 32768 像素）；不会自动裁剪。');
+ const codes=new Set([...Array(17).keys(),18,20,21]);
+ if(!Array.isArray(m.tiles)||m.tiles.length!==m.rows||m.tiles.some(row=>!Array.isArray(row)||row.length!==m.cols||row.some(t=>!Number.isInteger(t)||!codes.has(t))))throw Error('v5 图块数据不完整，或含有无效编号（17、19 是工具编号，不能写入地图）。');
+ const int=Number.isInteger,validText=s=>typeof s==='string'&&s.length<=120;
+ if(m.notes!==undefined&&(!Array.isArray(m.notes)||m.notes.some(n=>!n||!int(n.x)||!int(n.y)||!validText(n.text))))throw Error('v5 地图注释无效。');
+ if(m.regions!==undefined&&(!Array.isArray(m.regions)||m.regions.some(r=>!r||!['x0','y0','x1','y1'].every(k=>int(r[k]))||r.x0>r.x1||r.y0>r.y1||!validText(r.text))))throw Error('v5 区域框数据无效。');
+ if(m.movers!==undefined){
+  if(!m.movers||typeof m.movers!=='object'||Array.isArray(m.movers))throw Error('v5 移动平台参数无效。');
+  for(const [key,c] of Object.entries(m.movers)){
+   if(!/^(0|[1-9]\d*),(0|[1-9]\d*)$/.test(key)||!c||!['v','h'].includes(c.axis)||(c.lax!==undefined&&!['v','h'].includes(c.lax))||!Number.isFinite(c.speed)||c.speed<=0||!Number.isFinite(c.pause)||c.pause<0||!int(c.range)||c.range<1||(c.len!==undefined&&(!int(c.len)||c.len<1||c.len>100)))throw Error('v5 移动平台参数无效。');
+   const [x,y]=key.split(',').map(Number),lax=c.lax||c.axis,len=c.len||1,t=c.axis==='v'?20:21;
+   for(let i=0;i<len;i++){const bx=x+(lax==='h'?i:0),by=y+(lax==='v'?i:0);if(bx>=m.cols||by>=m.rows||m.tiles[by]?.[bx]!==t)throw Error('移动平台参数与平台图块不一致。');}
+  }
+ }
+}
+function parseProject(text,allowEditor2=true){
+ text=text.replace(/^\uFEFF/,'');
+ const raw=JSON.parse(text);
+ if(raw?.format!=='pixel-cat-project'||!Array.isArray(raw.routes)||!raw.routes.some(r=>r&&'autoJump' in r))return parseProjectData(text,allowEditor2);
+ const launches=new Map(),m=raw.map;
+ const routes=raw.routes.map((r,i)=>{
+  if(!r||!('autoJump' in r))return r;
+  const a=r.autoJump;
+  if(!['jump','dash'].includes(r.type)||(r.type==='dash')!==(a?.action==='dash')||![1,2].includes(a?.version)||![1,-1].includes(a.direction)||a.version===2&&!Object.hasOwn(ACTION,a.action)||!m||!Number.isFinite(r.start?.x)||!Number.isFinite(r.start?.y)||r.start.x<.5||r.start.x>m.cols-.5||r.start.y<1||r.start.y>m.rows)throw Error('自动动作起点或参数无效。');
+  if(a.version===2&&a.parentId!==undefined&&(typeof a.parentId!=='string'||!a.parentId||!Number.isFinite(a.at)||a.at<0))throw Error('动作串接参数无效。');
+  const metadata=a.version===1?{version:1,direction:a.direction}:{version:2,action:a.action,direction:a.direction,...(a.parentId!==undefined?{parentId:a.parentId,at:a.at}:{})};
+  launches.set(i,{start:copy(r.start),autoJump:metadata});
+  const p=snapPoint(r.start,m.cols,m.rows);return {...r,start:p,end:p,control:p};
+ });
+ const p=parseProjectData(JSON.stringify({...raw,routes}),allowEditor2);
+ for(const [i,launch] of launches)Object.assign(p.routes[i],launch);
+ validateJumpLinks(p);rebuildAutoRoutes(p);
+ return p;
+}
+function parseProjectData(text){
+ const d=JSON.parse(text),full=d?.format==='pixel-cat-project',m=full?d.map:d;
+ if(!d||typeof d!=='object'||Array.isArray(d)||(!full&&('format' in d||'map' in d)))return parseLegacyProject(text,true);
+ if(!m||m.v!==undefined&&(!Number.isInteger(m.v)||m.v<1||m.v>5))throw Error('不支持这个地图版本。');
+ validateEditorMap(m);
+ const extended=m.v===5||m.notes!==undefined||m.regions!==undefined||m.movers!==undefined||m.tiles.some(row=>row.some(t=>t>16));
+ if(!extended)return parseLegacyProject(text,true);
+ const legacyMap={v:4,cols:m.cols,rows:m.rows,tiles:m.tiles.map(row=>row.map(t=>t>16?0:t))};
+ const p=parseLegacyProject(JSON.stringify(full?{...d,map:legacyMap}:legacyMap),true);
+ p.map={v:5,cols:m.cols,rows:m.rows,tiles:copy(m.tiles),notes:copy(m.notes||[]),regions:copy(m.regions||[]),movers:copy(m.movers||{})};
+ return p;
+}
+function syncCompatibility(){
+ $('colsInput').max='1024';$('rowsInput').max='1024';
+ const m=project.map;
+ $('editor2Status').textContent='自动兼容 v1–v5 / 两版完整工程 · 地图标注 '+(m.notes||[]).length+' · 区域 '+(m.regions||[]).length+' · 平台参数 '+Object.keys(m.movers||{}).length;
+}
+function parseLegacyProject(text,largeMap=false){
+ const d=JSON.parse(text),full=d?.format==='pixel-cat-project';
+ if(!d||typeof d!=='object'||Array.isArray(d))throw Error('文件不是有效的地图或工程。');
+ if(!full&&('format' in d||'map' in d))throw Error('不支持的工程格式。请使用本工具保存的完整工程。');
+ if(full&&d.version!==1)throw Error('不支持这个工程版本。');
+ const m=full?d.map:d;
+ if(!m||!Number.isInteger(m.cols)||!Number.isInteger(m.rows)||m.cols<4||m.cols>1024||m.rows<4||m.rows>1024||m.cols*m.rows>262144)throw Error('地图须为宽 4–256、高 4–128 格，总格数不超过 20000。');
+ if(m.v!==undefined&&(!Number.isInteger(m.v)||m.v<1||m.v>4))throw Error('不支持这个地图版本。');
+ if(!Array.isArray(m.tiles)||m.tiles.length!==m.rows||m.tiles.some(row=>!Array.isArray(row)||row.length!==m.cols||row.some(t=>!Number.isInteger(t)||t<0||t>16)))throw Error('图块数据不完整，或含有不支持的图块编号。');
+ const p={format:'pixel-cat-project',version:1,name:full?d.name:'导入的关卡',map:{v:4,cols:m.cols,rows:m.rows,tiles:copy(m.tiles)},routes:[],notes:[]};
+ const validString=(s,max)=>typeof s==='string'&&s.length<=max;
+ if(!validString(p.name,80)||!p.name.trim())throw Error('关卡名称须为 1–80 字。');
+ const seen=new Set();
+ function checkId(item){if(!item||!validString(item.id,100)||!item.id||seen.has(item.id))throw Error('标注编号无效或重复。');seen.add(item.id);}
+ function point(value){if(!value||!Number.isFinite(value.x)||!Number.isFinite(value.y)||value.x<0||value.y<0||value.x>m.cols||value.y>m.rows)throw Error('标注坐标不在地图范围内。');return {x:value.x,y:value.y};}
+ if(full){
+  if(!Array.isArray(d.routes)||d.routes.length>2000||!Array.isArray(d.notes)||d.notes.length>1000)throw Error('动线或备注列表无效，或数量过多。');
+  for(const r of d.routes){
+   checkId(r);
+   if(!['walk','jump','dash'].includes(r.type)||!COLORS.includes(r.color)||!validString(r.label,60)||r.type==='dash'&&!r.autoJump)throw Error('动线类型、颜色或名称无效。');
+   const rawStart=point(r.start),rawEnd=point(r.end);
+   if(r.type==='walk'&&Math.abs(rawStart.y-rawEnd.y)>.000001)throw Error('行走动线应为水平直线。');
+   const start=rawStart,end=rawEnd;
+   if(r.type==='walk')end.y=start.y;
+   p.routes.push({id:r.id,type:r.type,start,end,control:r.type==='jump'?point(r.control):null,label:r.label,color:r.color});
+  }
+  for(const n of d.notes){checkId(n);const pos=point(n);if(!validString(n.text,600)||!n.text.trim()||!COLORS.includes(n.color))throw Error('备注文字或颜色无效。');p.notes.push({id:n.id,...pos,text:n.text,color:n.color});}
+ }
+ return p;
+}
+function selected(){return project.routes.find(r=>r.id===selectedId)||project.notes.find(n=>n.id===selectedId)||null;}
+function commit(before){
+ if(before===snapshot())return false;
+ undoStack.push(before);if(undoStack.length>60)undoStack.shift();redoStack=[];
+ refresh();scheduleSave();return true;
+}
+function change(fn){const before=snapshot();fn();return commit(before);}
+function cancelGesture(){
+ if(gesture?.before)project=JSON.parse(gesture.before);
+ gesture=null;pendingStart=null;hoverPoint=null;
+ if(svg.hasPointerCapture?.(activePointer))svg.releasePointerCapture(activePointer);
+}
+function undo(){cancelGesture();if(!undoStack.length){refresh();return;}redoStack.push(snapshot());project=JSON.parse(undoStack.pop());selectedId=null;refresh();scheduleSave();}
+function redo(){cancelGesture();if(!redoStack.length){refresh();return;}undoStack.push(snapshot());project=JSON.parse(redoStack.pop());selectedId=null;refresh();scheduleSave();}
+function toast(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3200);}
+function setMode(next){
+ cancelGesture();mode=next;
+ if(next==='walk'||next==='jump')$('showRoutes').checked=true;
+ if(next==='note')$('showNotes').checked=true;
+ if(!['select','pan'].includes(next)){selectedId=null;selectedTriangleId=null;}
+ refresh();
+}
+function selectItem(itemId,focus=false){
+ const item=project.routes.find(r=>r.id===itemId)||project.notes.find(n=>n.id===itemId);if(!item)return;
+ cancelGesture();mode='select';selectedId=itemId;
+ $('showRoutes').checked=item.type?true:$('showRoutes').checked;$('showNotes').checked=item.type?$('showNotes').checked:true;
+ refresh();
+ if(focus){const pos=item.type?{x:(item.start.x+item.end.x)/2,y:(item.start.y+item.end.y)/2}:item;viewport.scrollTo({left:pos.x*TILE*zoom-viewport.clientWidth/2+28,top:pos.y*TILE*zoom-viewport.clientHeight/2+28,behavior:'smooth'});}
+}
+function snapPoint(point,cols=project.map.cols,rows=project.map.rows){return {x:clamp(Math.round(point.x),0,cols),y:clamp(Math.round(point.y),0,rows)};}
+function routeEnd(start,pos,type){const end=snapPoint(pos);if(type==='walk')end.y=start.y;return end;}
+function isAutoJump(r){return ['jump','dash'].includes(r?.type)&&[1,2].includes(r.autoJump?.version);}
+function actionOf(r){return r.autoJump.version===1?'jump1':r.autoJump.action;}
+function snapJumpStart(p){
+ const snapped={x:clamp(Math.round(p.x-.5)+.5,.5,project.map.cols-.5),y:clamp(Math.round(p.y),1,project.map.rows)};
+ let best=null;for(const t of triangleItems()){
+  const surface=triangleTopUnderFoot(t,snapped.x);if(surface===null||surface<1||surface>project.map.rows)continue;
+  const center=triangleSlice(t,clamp(p.x,t.x,t.x+t.width))[0];if(Math.abs(p.y-center)>.65)continue;
+  const candidate={x:snapped.x,y:surface};if(bodyHit(candidate,project.map))continue;
+  const error=Math.abs(p.y-center);if(!best||error<best.error)best={point:candidate,error};
+ }
+ return best?best.point:snapped;
+}
+// Each solid tile is a vertical interval over local x. Shapes match drawTile.
+function tileSlice(t,u){
+ if(t===1)return [0,1];
+ if(t===13)return [1-u,1];if(t===14)return [u,1];
+ if(t===2||t===4){const q=Math.sqrt(Math.max(0,1-u*u));return t===2?[q,1]:[0,1-q];}
+ if(t===3||t===5){const q=Math.sqrt(Math.max(0,1-(1-u)*(1-u)));return t===3?[q,1]:[0,1-q];}
+ if(t===6||t===20||t===21)return [0,10/32];
+ if(t===7&&u<10/32||t===15&&u>22/32)return [0,1];
+ if(t===18)return [0,.5];
+ if(t===11&&u>2/32&&u<30/32)return [25/32,30/32];
+ return null;
+}
+function tileXBounds(t){return t===7?[0,10/32]:t===15?[22/32,1]:t===11?[2/32,30/32]:[0,1];}
+function blocksHead(t){return t===1||t>=2&&t<=5||t===13||t===14||t===22;}
+function bodyHit(p,m,ignore=null){
+ const eps=1e-8,left=p.x-.5,right=p.x+.5,top=p.y-1,bottom=p.y;
+ for(let y=Math.max(0,Math.floor(top));y<Math.min(m.rows,Math.ceil(bottom));y++)for(let x=Math.max(0,Math.floor(left));x<Math.min(m.cols,Math.ceil(right));x++){
+  const t=m.tiles[y][x],[a,b]=tileXBounds(t),lo=Math.max(left-x,a),hi=Math.min(right-x,b);if(hi-lo<eps)continue;
+  const u=tileSlice(t,lo+eps),v=tileSlice(t,hi-eps);if(!u||!v)continue;
+  const upper=y+Math.min(u[0],v[0]),lower=y+Math.max(u[1],v[1]);
+  if(lower-upper>eps&&bottom>upper+eps&&top<lower-eps){const hit={x,y,t,top:upper,bottom:lower};if(!ignore?.(hit))return hit;}
+ }
+ return null;
+}
+function footSupport(p,m){
+ // Exact horizontal coverage just below the feet, including quarter-circle shapes.
+ const fy=p.y+1e-6,y=Math.floor(fy),v=fy-y;if(y<0||y>=m.rows)return 0;
+ let covered=0;
+ for(let x=Math.max(0,Math.floor(p.x-.5));x<Math.min(m.cols,Math.ceil(p.x+.5));x++){
+  const t=m.tiles[y][x];let span=null;
+  if(t===1)span=[0,1];else if(t===13)span=[1-v,1];else if(t===14)span=[0,v];
+  else if(t===2||t===3){const q=Math.sqrt(Math.max(0,1-v*v));span=t===2?[q,1]:[0,1-q];}
+  else if(t===4||t===5){const q=Math.sqrt(Math.max(0,1-(1-v)*(1-v)));span=t===4?[q,1]:[0,1-q];}
+  else if((t===6||t===20||t===21)&&v<=10/32)span=[0,1];
+  else if(t===7||t===15)span=tileXBounds(t);else if(t===18&&v<=.5)span=[0,1];else if(t===11&&v>=25/32&&v<=30/32)span=tileXBounds(t);
+  if(span)covered+=Math.max(0,Math.min(p.x+.5,x+span[1])-Math.max(p.x-.5,x+span[0]));
+ }
+ return covered;
+}
+function traceJump(start,direction,m=project.map,spec=JUMP,airborne=false){
+ const {height,range}=spec,a=4*height/(range*range),point=s=>({x:start.x+direction*s,y:start.y+a*s*(s-range)});
+ const inside=p=>p.x>=.5-1e-9&&p.x<=m.cols-.5+1e-9&&p.y>=1-1e-9&&p.y<=m.rows+1e-9;
+ function finish(s,status,hit=null){const end=point(s);return {start:copy(start),end,control:{x:(start.x+end.x)/2,y:start.y-2*height/range*s},status,distance:s,hit};}
+ // Platforms only catch descending feet; sides and undersides are pass-through.
+ function hitAt(s){return bodyHit(point(s),m,h=>{
+  if(blocksHead(h.t))return false;
+  if(s<=range/2)return true;
+  const [left,right]=tileXBounds(h.t);
+  const enter=Math.max(range/2,direction===1?h.x+left-.5-start.x:start.x-(h.x+right+.5));
+  return point(enter).y>h.top+1e-8;
+ });}
+ if(!inside(start)||hitAt(0))return finish(0,'invalid');
+ if(!airborne&&!hasLaunchSupport(start,m))return finish(0,'unsupported');
+ // Include every rectangular terrain boundary crossing, plus interval midpoints.
+ // This catches brief corner clips that can lie entirely between uniform samples.
+ const step=1/128,maxS=Math.min(direction===1?m.cols-.5-start.x:start.x-.5,(range+Math.sqrt(range*range+4*(m.rows-start.y)/a))/2)+step,events=[0,maxS];
+ for(let s=step;s<maxS;s+=step)events.push(s);
+ for(let x=Math.max(0,Math.floor(start.x-maxS-1));x<=Math.min(m.cols,Math.ceil(start.x+maxS+1));x++)for(const u of [0,2/32,10/32,22/32,30/32,1])for(const edge of [-.5,.5]){const s=(x+u-start.x-edge)/direction;if(s>0&&s<maxS)events.push(s);}
+ for(let y=Math.max(0,Math.floor(start.y-height-1));y<=m.rows;y++)for(const v of [0,10/32,.5,25/32,30/32,1])for(const edge of [0,-1]){
+  const disc=range*range+4*(y+v-start.y-edge)/a;if(disc<0)continue;
+  for(const s of [(range-Math.sqrt(disc))/2,(range+Math.sqrt(disc))/2])if(s>0&&s<maxS)events.push(s);
+ }
+ events.sort((a,b)=>a-b);const samples=[];for(let i=1;i<events.length;i++)if(events[i]-events[i-1]>1e-12){samples.push((events[i]+events[i-1])/2,events[i]);}
+ let previous=0;
+ for(const s of samples){
+  const p=point(s),hit=hitAt(s),outside=!inside(p);if(!hit&&!outside){previous=s;continue;}
+  let lo=previous,hi=s;
+  for(let i=0;i<28;i++){const mid=(lo+hi)/2,q=point(mid);if(hitAt(mid)||!inside(q))hi=mid;else lo=mid;}
+  const end=point(lo),touch=hitAt(hi);
+  if(touch){
+   if(lo>=range/2-1e-6&&Math.abs(end.y-touch.top)<1e-5){const coverage=footSupport({...end,y:end.y+2e-7},m);return finish(lo,coverage>=1-1e-7?'landed':'edge',touch);}
+   return finish(lo,Math.abs(end.y-1-touch.bottom)<1e-5?'head':'wall',touch);
+  }
+  return finish(lo,end.y>=m.rows-1e-6?'void':'boundary');
+ }
+ return finish(0,'invalid');
+}
+// Dash pauses vertical travel for at most two units, then resumes the incoming
+// phase. Continuation metadata is recomputed; only action links are serialized.
+function traceDash(start,direction,m=project.map,incoming=null){
+ const inside=p=>p.x>=.5-1e-9&&p.x<=m.cols-.5+1e-9&&p.y>=1-1e-9&&p.y<=m.rows+1e-9;
+ const point=s=>({x:start.x+direction*s,y:start.y});
+ function result(s,status,hit=null){const end=point(s);return {start:copy(start),end,control:null,status,distance:s,dashDistance:s,dashEnd:copy(end),hit};}
+ if(!inside(start)||bodyHit(start,m))return result(0,'invalid');
+ const events=[0,2];for(let s=1/128;s<2;s+=1/128)events.push(s);
+ for(let x=Math.max(0,Math.floor(start.x-3));x<=Math.min(m.cols,Math.ceil(start.x+3));x++)for(const u of [0,2/32,10/32,22/32,30/32,1])for(const edge of [-.5,.5]){const s=(x+u-start.x-edge)/direction;if(s>0&&s<2)events.push(s);}
+ events.sort((a,b)=>a-b);let previous=0;
+ for(let i=1;i<events.length;i++)for(const s of [(events[i-1]+events[i])/2,events[i]]){
+  const hit=bodyHit(point(s),m),outside=!inside(point(s));if(!hit&&!outside){previous=s;continue;}
+  let lo=previous,hi=s;for(let j=0;j<30;j++){const mid=(lo+hi)/2;if(bodyHit(point(mid),m)||!inside(point(mid)))hi=mid;else lo=mid;}
+  return result(lo,hit?'wall':'boundary',bodyHit(point(hi),m));
+ }
+ const r=result(2,'dash');if(hasLaunchSupport(r.end,m))return {...r,status:'landed'};
+ const a=incoming?.a>1e-8?incoming.a:4*ACTION.jump1.height/ACTION.jump1.range**2,slope=incoming?.slope||0,travelDirection=incoming?.direction||direction;
+ const tailPoint=s=>({x:r.dashEnd.x+travelDirection*s,y:r.dashEnd.y+slope*s+a*s*s});
+ const finish=(s,status,hit=null)=>({...r,status,distance:2+s,hit,continuation:{a,slope,direction:travelDirection,start:copy(r.dashEnd),distance:s,end:tailPoint(s),status}});
+ const max=Math.min(2*m.cols,Math.max(0,(-slope+Math.sqrt(slope*slope+4*a*(m.rows-r.end.y)))/(2*a)))+1/128;
+ previous=0;
+ const hitAt=s=>bodyHit(tailPoint(s),m,h=>!blocksHead(h.t)&&(slope+2*a*s<=0||tailPoint(Math.max(0,s-1/128)).y>h.top+1e-7));
+ for(let s=1/128;s<=max+1/128;s+=1/128){
+  const q=tailPoint(s),hit=hitAt(s);if(!hit&&inside(q)){previous=s;continue;}
+  let lo=previous,hi=s;for(let j=0;j<30;j++){const mid=(lo+hi)/2;if(hitAt(mid)||!inside(tailPoint(mid)))hi=mid;else lo=mid;}
+  const touch=hitAt(hi),end=tailPoint(lo);return finish(lo,touch?(slope+2*a*lo>=0&&Math.abs(end.y-touch.top)<1e-5?'landed':Math.abs(end.y-1-touch.bottom)<1e-5?'head':'wall'):end.y>=m.rows-1e-6?'void':'boundary',touch);
+ }
+ return finish(0,'invalid');
+}
+function actionMotion(r,s,result){
+ if(r.type==='dash'){
+  const c=result.continuation;if(!c)return {a:.48,slope:0,direction:r.autoJump.direction};
+  return {a:c.a,slope:c.slope+2*c.a*Math.max(0,s-result.dashDistance),direction:c.direction};
+ }
+ if(!isAutoJump(r)){const range=Math.max(1e-8,Math.abs(r.end.x-r.start.x)),t=s/range;return {a:Math.max(1e-8,(r.start.y-2*r.control.y+r.end.y)/range**2),slope:2*((1-t)*(r.control.y-r.start.y)+t*(r.end.y-r.control.y))/range,direction:r.end.x>=r.start.x?1:-1};}
+ const spec=ACTION[actionOf(r)],a=4*spec.height/spec.range**2;return {a,slope:a*(2*s-spec.range),direction:r.autoJump.direction};
+}
+function jumpFor(r){
+ if(r.previewResult)return r.previewResult;
+ if(r.id&&jumpMemo.has(r.id))return jumpMemo.get(r.id);
+ return r.type==='dash'?traceDash(r.start,r.autoJump.direction):traceJump(r.start,r.autoJump.direction,project.map,ACTION[actionOf(r)],actionOf(r)!=='jump1'||!!r.autoJump.parentId);
+}
+function updateAutoGeometry(r){const result=jumpFor(r);r.end=copy(result.end);r.control=copy(result.control);return result;}
+function jumpOutcome(result){return result.reason||({landed:'可落地',dash:'冲刺完成',trigger:'接续下一动作',edge:'边缘 / 斜面接触，需复核',head:'撞顶，轨迹中断',wall:'接触墙侧',void:'无承接地面，掉出地图',boundary:'越过地图边界',invalid:'起点处小猫与地形重叠',unsupported:'起点脚下未完整承托'}[result.status]);}
+function jumpDescription(result){const end=result.continuation?.end||result.end;return jumpOutcome(result)+' · 终点 ('+end.x.toFixed(2)+', '+end.y.toFixed(2)+') · '+(result.dashDistance!==undefined?'冲刺 '+result.dashDistance.toFixed(2)+' / 最多 2 单位':'水平 '+result.distance.toFixed(2)+' 格')+([20,21].includes(result.hit?.t)?' · 移动平台初始位置':'');}
+function isActionPath(r){return r.type==='jump'||r.type==='dash';}
+function validateJumpLinks(p){
+ const byId=new Map(p.routes.filter(isActionPath).map(r=>[r.id,r])),children=new Set();
+ for(const r of p.routes.filter(isAutoJump)){
+  const a=r.autoJump;if(!a.parentId){if(actionOf(r)==='jump2')throw Error('Jump2 必须接在已有跳跃或冲刺轨迹上。');continue;}
+  if(!byId.has(a.parentId)||children.has(a.parentId))throw Error('动作前序不存在，或同一段有多个后续动作。');children.add(a.parentId);
+  const seen=new Set([r.id]);let n=byId.get(a.parentId);
+  while(n){if(seen.has(n.id))throw Error('动作串接不能形成循环。');seen.add(n.id);n=byId.get(n.autoJump?.parentId);}
+ }
+}
+function jumpPoint(r,s,result=fullJumpMemo.get(r.id)){
+ if(r.type==='dash'){
+  const d=result?.dashDistance??2,c=result?.continuation;
+  if(s<=d||!c)return {x:r.start.x+r.autoJump.direction*Math.min(s,d),y:r.start.y};
+  const u=s-d;return {x:c.start.x+c.direction*u,y:c.start.y+c.slope*u+c.a*u*u};
+ }
+ if(!isAutoJump(r)){const span=Math.max(1e-8,Math.abs(r.end.x-r.start.x)),t=clamp(s/span,0,1);return {x:(1-t)**2*r.start.x+2*t*(1-t)*r.control.x+t*t*r.end.x,y:(1-t)**2*r.start.y+2*t*(1-t)*r.control.y+t*t*r.end.y};}
+ const spec=ACTION[actionOf(r)],a=4*spec.height/spec.range**2;return {x:r.start.x+r.autoJump.direction*s,y:r.start.y+a*s*(s-spec.range)};
+}
+function segmentResult(r,s,status='trigger',prior=fullJumpMemo.get(r.id)){
+ const end=jumpPoint(r,s,prior);
+ if(r.type==='dash'){
+  const d=Math.min(s,prior?.dashDistance??2),dashEnd=jumpPoint(r,d,prior),out={...prior,start:copy(r.start),end:dashEnd,dashEnd,control:null,status,distance:s,dashDistance:d,continuation:null};
+  if(s>d&&prior?.continuation)out.continuation={...prior.continuation,distance:s-d,end,status};return out;
+ }
+ if(!isAutoJump(r)){const t=s/Math.max(1e-8,Math.abs(r.end.x-r.start.x));return {start:copy(r.start),end,control:{x:r.start.x+(r.control.x-r.start.x)*t,y:r.start.y+(r.control.y-r.start.y)*t},status,distance:s};}
+ const spec=ACTION[actionOf(r)];return {start:copy(r.start),end,control:{x:(r.start.x+end.x)/2,y:r.start.y-2*spec.height/spec.range*s},status,distance:s};
+}
+function failedJump(r,reason){return {...segmentResult(r,0,'invalid'),reason,used:new Set(),valid:false};}
+function wallOutward(p,m){
+ // A true side contact has a vertical face alongside the body, not a slope tangent.
+ for(const side of [-1,1]){
+  const h=bodyHit({x:p.x+side*1e-5,y:p.y},m,h=>!blocksHead(h.t));if(!h)continue;
+  const bounds=tileXBounds(h.t),local=side===1?bounds[0]:bounds[1],face=h.x+local,span=tileSlice(h.t,h.t===7||h.t===15?(bounds[0]+bounds[1])/2:local);
+  if(span&&span[1]-span[0]>1e-7&&p.y>h.y+span[0]+1e-7&&p.y-1<h.y+span[1]-1e-7&&Math.abs(p.x+side*.5-face)<2e-5)return -side;
+ }
+ return 0;
+}
+function rebuildAutoRoutes(p=project){
+ const full=new Map(),visible=new Map(),byId=new Map(p.routes.filter(isActionPath).map(r=>[r.id,r])),visiting=new Set();
+ function compute(r){
+  if(full.has(r.id))return full.get(r.id);
+  if(!isAutoJump(r)){const result={start:copy(r.start),end:copy(r.end),control:copy(r.control),distance:Math.abs(r.end.x-r.start.x),status:hasLaunchSupport(r.end,p.map)?'landed':'edge',used:new Set(['jump1']),valid:true};full.set(r.id,result);visible.set(r.id,result);return result;}
+  if(visiting.has(r.id))return failedJump(r,'动作链接形成循环');visiting.add(r.id);
+  const a=r.autoJump,action=actionOf(r),spec=ACTION[action];let used=new Set(),airborne=false,bad=null,incoming=null;
+  if(a.parentId){
+   const parent=byId.get(a.parentId),prior=parent?compute(parent):null;
+   if(!prior||prior.valid===false)bad='前序动作无效，请先调整前序';
+   else{
+    const s=action==='wall'?prior.distance:a.at;
+    if(action==='wall')a.at=s;
+    if((s<1e-6&&!(action==='wall'&&parent.type==='dash'&&prior.status==='wall'))||s>prior.distance+1e-6)bad='触发点超出前序轨迹，请拖动触发点调整';
+    else{
+     r.start=jumpPoint(parent,Math.min(s,prior.distance),prior);incoming=actionMotion(parent,s,prior);
+     const landed=prior.status==='landed'&&Math.abs(s-prior.distance)<1e-6;
+     used=landed?new Set():new Set(prior.used);airborne=!landed;
+     if(action==='wall'){
+      const outward=wallOutward(r.start,p.map);
+      if(prior.status!=='wall'||!outward)bad='蹬墙跳必须接在墙侧接触点';else a.direction=outward;
+     }else if(s>=prior.distance-1e-6&&!landed&&!(parent.type==='dash'&&['wall','head','dash'].includes(prior.status)))bad='请在碰撞或离开地图前选择触发点';
+     if(landed&&action==='jump2')bad='已落地，请先使用 Jump1 开启下一跳';
+    }
+   }
+  }else if(action==='wall'){
+   const outward=wallOutward(r.start,p.map);airborne=true;if(!outward)bad='蹬墙跳起点必须贴着墙侧';else a.direction=outward;
+  }else if(action==='jump2')bad='请在已有轨迹上选择 Jump2 触发点';
+  if(action!=='dash'&&used.has(action))bad=spec.name+' 在本次腾空中已经使用';
+  let result=bad?failedJump(r,bad):action==='dash'?traceDash(r.start,a.direction,p.map,incoming):traceJump(r.start,a.direction,p.map,spec,airborne);
+  result.valid=!bad&&!['invalid','unsupported'].includes(result.status);result.used=used;if(result.valid&&action!=='dash')used.add(action);
+  full.set(r.id,result);visible.set(r.id,result);visiting.delete(r.id);return result;
+ }
+ for(const r of byId.values())compute(r);
+ for(const r of byId.values())if(r.autoJump?.parentId&&full.get(r.id).valid){const parent=byId.get(r.autoJump.parentId),prior=full.get(parent.id),s=r.autoJump.at;if(s<prior.distance-1e-7)visible.set(parent.id,segmentResult(parent,s,'trigger',prior));}
+ for(const r of byId.values())if(isAutoJump(r)){const result=visible.get(r.id);r.end=copy(result.end);r.control=copy(result.control);}
+ if(p===project){jumpMemo=visible;fullJumpMemo=full;}
+ return {full,visible};
+}
+function projectOnJump(r,point,maxDistance){
+ let best=0,error=Infinity;for(let i=0;i<=64;i++){const s=maxDistance*i/64,q=jumpPoint(r,s),d=(q.x-point.x)**2+(q.y-point.y)**2;if(d<error){error=d;best=s;}}
+ let lo=Math.max(0,best-maxDistance/64),hi=Math.min(maxDistance,best+maxDistance/64);
+ for(let i=0;i<24;i++){const a=(2*lo+hi)/3,b=(lo+2*hi)/3,pa=jumpPoint(r,a),pb=jumpPoint(r,b);if((pa.x-point.x)**2+(pa.y-point.y)**2<(pb.x-point.x)**2+(pb.y-point.y)**2)hi=b;else lo=a;}
+ const at=(lo+hi)/2,q=jumpPoint(r,at);return {at,point:q,error:Math.hypot(q.x-point.x,q.y-point.y)};
+}
+function findJumpParent(point,action){
+ let best=null;const tolerance=Math.min(1.5,14/(TILE*zoom));
+ for(const r of project.routes){if(!isActionPath(r))continue;const full=fullJumpMemo.get(r.id),visible=jumpMemo.get(r.id);if(!full?.valid)continue;
+  const end=jumpPoint(r,full.distance,full);
+  if(action==='wall'&&(full.status!=='wall'||!wallOutward(end,project.map)||project.routes.some(n=>n.autoJump?.parentId===r.id)))continue;
+  const projected=action==='wall'?{at:full.distance,point:end,error:Math.hypot(end.x-point.x,end.y-point.y)}:projectOnJump(r,point,visible.distance);
+  if(projected.error<=tolerance&&(!best||projected.error<best.error))best={...projected,parent:r};
+ }
+ return best;
+}
+function wallStart(point){
+ let best=null;const y=clamp(Math.round(point.y),1,project.map.rows);
+ for(let x=Math.max(0,Math.floor(point.x)-2);x<=Math.min(project.map.cols-1,Math.ceil(point.x)+2);x++)for(const face of [x,x+10/32,x+22/32,x+1])for(const side of [-1,1]){
+  const p={x:face+side*.5,y};if(p.x<.5||p.x>project.map.cols-.5||bodyHit(p,project.map))continue;const outward=wallOutward(p,project.map),error=Math.hypot(p.x-point.x,p.y-point.y);if(outward&&error<Math.min(1.5,16/(TILE*zoom))&&(!best||error<best.error))best={point:p,direction:outward,error};
+ }
+ return best;
+}
+function actionCandidate(point){
+ const r={id:'__preview',type:jumpAction==='dash'?'dash':'jump',start:snapJumpStart(point),end:null,control:null,label:ACTION[jumpAction].name,color:['jump2','dash'].includes(jumpAction)?COLORS[2]:jumpAction==='wall'?COLORS[3]:COLORS[1],autoJump:{version:2,action:jumpAction,direction:jumpDirection}};
+ const ground=jumpAction==='jump1'&&!bodyHit(r.start,project.map)&&hasLaunchSupport(r.start,project.map),nearby=findJumpParent(point,jumpAction);
+ const linked=ground&&nearby?.parent.type!=='dash'?null:nearby;
+ let reason=null;
+ if(linked){r.start=linked.point;r.autoJump.parentId=linked.parent.id;r.autoJump.at=linked.at;if(project.routes.some(n=>n.autoJump?.parentId===linked.parent.id))reason='该段已有后续动作；请先移动或删除后续动作';}
+ else if(jumpAction==='wall'){const wall=wallStart(point);if(wall){r.start=wall.point;r.autoJump.direction=wall.direction;}else reason='请点击墙侧接触点，或前序轨迹的撞墙终点';}
+ else if(jumpAction==='jump2')reason='请点击已有跳跃曲线，选择 Jump2 触发点';
+ const temp={...project,routes:[...project.routes.map(copy),r]},state=rebuildAutoRoutes(temp),result=reason?failedJump(r,reason):state.full.get(r.id);
+ r.previewResult=result;r.end=copy(result.end);r.control=copy(result.control);return r;
+}
+function createAutoJump(point){
+ if(project.routes.length>=2000){toast('动线已达 2000 条上限。');return;}
+ const r=actionCandidate(point),result=r.previewResult;if(!result.valid){toast(jumpOutcome(result));return;}
+ delete r.previewResult;r.id=id();r.label=ACTION[jumpAction].name+' '+(project.routes.length+1);
+ change(()=>{project.routes.push(r);selectedId=r.id;});toast(jumpDescription(result));return r;
+}
+function createRoute(type,start,end){
+ if(type==='jump')return createAutoJump(start);
+ if(project.routes.length>=2000){toast('动线已达 2000 条上限。');return;}
+ start=snapPoint(start);end=routeEnd(start,end,type);
+ if(start.x===end.x&&start.y===end.y){toast('起点与终点吸附到了同一交点，请选择另一个终点。');return;}
+ const r={id:id(),type,start:copy(start),end,control:null,label:'路线 '+(project.routes.length+1),color:COLORS[0]};
+ change(()=>{project.routes.push(r);selectedId=r.id;});pendingStart=null;renderOverlay();updateHelp();return r;
+}
+function moveAnnotation(item,original,part,point,origin){
+ if(!item.type){item.x=clamp(original.x+point.x-origin.x,0,project.map.cols);item.y=clamp(original.y+point.y-origin.y,0,project.map.rows);return;}
+ if(isAutoJump(item)){
+  if(item.autoJump.parentId){
+   if(actionOf(item)==='wall')return;
+   const parent=project.routes.find(r=>r.id===item.autoJump.parentId),full=fullJumpMemo.get(parent?.id);if(!parent||!full)return;
+   const target=part==='start'?point:{x:original.start.x+point.x-origin.x,y:original.start.y+point.y-origin.y};
+   item.autoJump.at=projectOnJump(parent,target,full.distance).at;
+  }else if(actionOf(item)==='wall'){const wall=wallStart(point);if(wall){item.start=wall.point;item.autoJump.direction=wall.direction;}}
+  else item.start=part==='start'?snapJumpStart(point):snapJumpStart({x:original.start.x+point.x-origin.x,y:original.start.y+point.y-origin.y});
+  rebuildAutoRoutes();return;
+ }
+ if(part==='body'){
+  const points=[original.start,original.end,...(original.control?[original.control]:[])];
+  const dx=clamp(Math.round(point.x-origin.x),Math.ceil(-Math.min(...points.map(p=>p.x))),Math.floor(project.map.cols-Math.max(...points.map(p=>p.x))));
+  const dy=clamp(Math.round(point.y-origin.y),Math.ceil(-Math.min(...points.map(p=>p.y))),Math.floor(project.map.rows-Math.max(...points.map(p=>p.y))));
+  for(const key of ['start','end','control'])if(original[key])item[key]={x:original[key].x+dx,y:original[key].y+dy};
+ }else{
+  item[part]=part==='control'?copy(point):snapPoint(point);
+  if(item.type==='walk')item.end.y=item.start.y;
+ }
+}
+function S(tag,attrs={},text){const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;}
+function px(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
+function drawTile(c,t,x,y,grid=project.map.tiles){
+ if(!t)return;
+ if(t===18){px(c,x,y,32,16,'#888780');px(c,x,y,32,3,'#B4B2A9');px(c,x,y+14,32,2,'#444441');return;}
+ if(t===20||t===21){px(c,x,y,32,10,'#23796a');px(c,x,y,32,3,'#71c6b4');c.fillStyle='#23796a';c.font='18px sans-serif';c.fillText(t===20?'↕':'↔',x+7,y+28);return;}
+ if(t===1){px(c,x,y,32,32,'#888780');px(c,x,y,32,3,'#B4B2A9');px(c,x+6,y+10,8,6,'#5F5E5A');px(c,x+18,y+18,9,6,'#5F5E5A');px(c,x+22,y+6,5,5,'#5F5E5A');px(c,x,y+29,32,3,'#444441');c.strokeStyle='#444441';c.lineWidth=1;c.strokeRect(x+.5,y+.5,31,31);return;}
+ if(t===13||t===14){c.fillStyle='#888780';c.beginPath();c.moveTo(x,y+(t===13?32:0));c.lineTo(x+32,y+(t===13?0:32));c.lineTo(x+(t===13?32:0),y+32);c.closePath();c.fill();c.strokeStyle='#444441';c.lineWidth=1;c.beginPath();c.moveTo(x,y+(t===13?32:0));c.lineTo(x+32,y+(t===13?0:32));c.stroke();return;}
+ if(t>=2&&t<=5){const corners={2:[0,0,0,Math.PI/2],3:[32,0,Math.PI/2,Math.PI],4:[0,32,-Math.PI/2,0],5:[32,32,Math.PI,Math.PI*1.5]},[cx,cy,a,b]=corners[t];px(c,x,y,32,32,'#888780');c.fillStyle='white';c.beginPath();c.moveTo(x+cx,y+cy);c.arc(x+cx,y+cy,32,a,b);c.closePath();c.fill();c.strokeStyle='#444441';c.lineWidth=1.5;c.beginPath();c.arc(x+cx,y+cy,31,a,b);c.stroke();return;}
+ if(t===6){px(c,x,y,32,10,'#BA7517');px(c,x,y,32,3,'#EF9F27');for(const dx of [4,15,26])px(c,x+dx,y+3,3,4,'#854F0B');px(c,x+3,y+10,4,4,'#854F0B');px(c,x+25,y+10,4,4,'#854F0B');return;}
+ if(t===7||t===15){const dx=t===7?0:22;px(c,x+dx,y,10,32,'#BA7517');px(c,x+(t===7?0:29),y,3,32,'#EF9F27');for(const dy of [4,16,26])px(c,x+dx+3,y+dy,4,4,'#854F0B');return;}
+ if(t===16){px(c,x,y,32,32,'#D3D1C7');for(const dy of [7,15,23,31])px(c,x,y+dy,32,2,'#C0BEB4');for(const [dx,dy]of [[8,0],[24,9],[16,17],[4,25]])px(c,x+dx,y+dy,2,6,'#C0BEB4');return;}
+ if(t===8){px(c,x+9,y+8,14,16,'#FAC775');px(c,x+11,y+11,10,10,'#EF9F27');px(c,x+15,y+12,2,8,'#FAC775');return;}
+ if(t===9){c.save();c.strokeStyle='#0F6E56';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.arc(x+16,y+16,12,0,Math.PI*2);c.stroke();c.restore();px(c,x+13,y+13,6,6,'#0F6E56');return;}
+ if(t===10){px(c,x+14,y,3,32,'#5F5E5A');c.fillStyle='#D85A30';c.beginPath();c.moveTo(x+17,y+2);c.lineTo(x+30,y+7);c.lineTo(x+17,y+13);c.closePath();c.fill();px(c,x+12,y+30,8,2,'#5F5E5A');return;}
+ if(t===11){px(c,x+2,y+25,28,5,'#EF9F27');px(c,x+2,y+25,28,2,'#FAC775');c.fillStyle='#D85A30';for(const dy of [17,8]){c.beginPath();c.moveTo(x+16,y+dy-5);c.lineTo(x+22,y+dy+2);c.lineTo(x+18.5,y+dy+2);c.lineTo(x+18.5,y+dy+6);c.lineTo(x+13.5,y+dy+6);c.lineTo(x+13.5,y+dy+2);c.lineTo(x+10,y+dy+2);c.closePath();c.fill();}return;}
+ if(t===12){const tx=x/TILE,ty=y/TILE,above=grid[ty-1]?.[tx]===12,below=grid[ty+1]?.[tx]===12;if(!above){px(c,x+9,y+1,13,4,'#5F5E5A');px(c,x+12,y+5,7,3,'#854F0B');}px(c,x+14,y,3,32,'#854F0B');px(c,x+14,y,1,32,'#BA7517');if(!below){c.fillStyle='#D85A30';c.beginPath();c.arc(x+15.5,y+26,5,0,Math.PI*2);c.fill();px(c,x+14,y+30,3,2,'#444441');}}
+}
+function renderMap(){
+ const m=project.map,w=m.cols*TILE,h=m.rows*TILE;
+ rebuildAutoRoutes();
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+ for(let y=0;y<m.rows;y++)for(let x=0;x<m.cols;x++)drawTile(ctx,m.tiles[y][x],x*TILE,y*TILE);
+ if($('showGrid').checked){ctx.strokeStyle='rgba(60,80,65,.09)';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<=m.cols;x++){ctx.moveTo(x*TILE+.5,0);ctx.lineTo(x*TILE+.5,h);}for(let y=0;y<=m.rows;y++){ctx.moveTo(0,y*TILE+.5);ctx.lineTo(w,y*TILE+.5);}ctx.stroke();}
+}
+function routePath(r){const a=r.start,b=r.end;return 'M '+a.x*TILE+' '+a.y*TILE+(r.type==='jump'?' Q '+r.control.x*TILE+' '+r.control.y*TILE+' '+b.x*TILE+' '+b.y*TILE:' L '+b.x*TILE+' '+b.y*TILE);}
+function routeMidpoint(r){return r.type!=='jump'?{x:(r.start.x+r.end.x)/2,y:r.start.y}:{x:(r.start.x+2*r.control.x+r.end.x)/4,y:(r.start.y+2*r.control.y+r.end.y)/4};}
+function noteLayout(n){
+ const width=Math.min(230,project.map.cols*TILE-16),maxWidth=width-24;
+ ctx.font='13px "Microsoft YaHei",sans-serif';
+ const lines=[];for(const paragraph of n.text.split('\n')){let line='';for(const char of paragraph){if(line&&ctx.measureText(line+char).width>maxWidth){lines.push(line);line='';}line+=char;}lines.push(line);}
+ const maxLines=Math.max(1,Math.min(5,Math.floor((project.map.rows*TILE-52)/19))),visible=lines.slice(0,maxLines);
+ if(lines.length>maxLines)visible[visible.length-1]=visible.at(-1).slice(0,-1)+'…';
+ const height=visible.length*19+36;
+ return {x:clamp(n.x*TILE+16,8,project.map.cols*TILE-width-8),y:clamp(n.y*TILE-height-12,8,project.map.rows*TILE-height-8),width,height,lines:visible};
+}
+function renderRoute(r,preview=false){
+ const active=!preview&&r.id===selectedId,group=S('g',{'data-id':preview?'':r.id,'data-part':'body',class:'annotation'}),d=routePath(r);
+ if(active)group.append(S('path',{d,fill:'none',stroke:r.color,'stroke-width':10,'stroke-opacity':.16,'vector-effect':'non-scaling-stroke','pointer-events':'none'}));
+ const outcome=isAutoJump(r)?jumpFor(r):null,stroke=r.type==='dash'?r.color:outcome?(['landed','trigger'].includes(outcome.status)?r.color:outcome.status==='edge'?'#c57532':'#b44e4e'):r.color;
+ group.append(S('path',{d,fill:'none',stroke,'stroke-width':3,'vector-effect':'non-scaling-stroke','stroke-linecap':'round','marker-end':'url(#arrow'+COLORS.indexOf(r.color)+')',...((preview||r.type!=='dash'&&outcome&&outcome.status!=='landed')?{'stroke-dasharray':'6 5'}:{}),...(preview?{'opacity':.7}:{})}));
+ if(outcome){
+  if(outcome.continuation){const c=outcome.continuation,s=c.distance,a=c.start,b=c.end,q={x:a.x+c.direction*s/2,y:a.y+c.slope*s/2},tail='M '+a.x*TILE+' '+a.y*TILE+' Q '+q.x*TILE+' '+q.y*TILE+' '+b.x*TILE+' '+b.y*TILE;group.append(S('path',{d:tail,fill:'none',stroke:r.color,'stroke-width':1.5,'stroke-dasharray':'3 5','vector-effect':'non-scaling-stroke','data-dash-continuation':'true'}));if(!preview)group.append(S('path',{d:tail,fill:'none',stroke:'transparent','stroke-width':18,'vector-effect':'non-scaling-stroke','data-part':'body'}));}
+  group.setAttribute('data-jump-status',outcome.status);group.append(S('circle',{cx:r.end.x*TILE,cy:r.end.y*TILE,r:5,fill:stroke,stroke:'white','stroke-width':1.5}));group.append(S('title',{},jumpDescription(outcome)));
+ }
+ if(!preview){
+  group.append(S('path',{d,fill:'none',stroke:'transparent','stroke-width':18,'vector-effect':'non-scaling-stroke','data-part':'body'}));
+  group.append(S('title',{},(r.type==='walk'?'行走直线':r.type==='dash'?'水平冲刺':'跳跃曲线')+'：'+r.label));
+ }
+ svg.append(group);
+ if(active&&mode==='select'&&!preview){
+  if(isAutoJump(r)){const p=r.start,handle=S('circle',{cx:p.x*TILE,cy:p.y*TILE,r:6/zoom,fill:'white',stroke:r.color,'stroke-width':2,'vector-effect':'non-scaling-stroke',class:'handle','data-id':r.id,'data-part':'start'});handle.append(S('title',{},'拖动脚底起点，自动重算落点'));svg.append(handle);}
+  else for(const key of (r.type==='jump'?['start','end','control']:['start','end'])){const p=r[key],handle=S('circle',{cx:p.x*TILE,cy:p.y*TILE,r:6/zoom,fill:key==='control'?r.color:'white',stroke:r.color,'stroke-width':2,'vector-effect':'non-scaling-stroke',class:'handle','data-id':r.id,'data-part':key});handle.append(S('title',{},key==='control'?'拖动调整弧度':key==='start'?'拖动起点':'拖动终点'));svg.append(handle);}
+ }
+}
+function renderNote(n){
+ const box=noteLayout(n),active=n.id===selectedId,g=S('g',{'data-id':n.id,'data-part':'body',class:'annotation'});
+ g.append(S('line',{x1:n.x*TILE,y1:n.y*TILE,x2:clamp(n.x*TILE,box.x+8,box.x+box.width-8),y2:box.y+box.height,stroke:n.color,'stroke-width':1.5,'vector-effect':'non-scaling-stroke'}));
+ g.append(S('circle',{cx:n.x*TILE,cy:n.y*TILE,r:5,fill:n.color,stroke:'white','stroke-width':2}));
+ g.append(S('rect',{x:box.x,y:box.y,width:box.width,height:box.height,rx:7,fill:'#fffdf4',stroke:n.color,'stroke-width':active?2:1,'vector-effect':'non-scaling-stroke'}));
+ g.append(S('text',{x:box.x+12,y:box.y+18,fill:n.color,'font-size':10,'font-family':'Microsoft YaHei,sans-serif'},'设计备注'+(n.text.length>90?' · 点击查看全文':'')));
+ box.lines.forEach((line,i)=>g.append(S('text',{x:box.x+12,y:box.y+37+i*19,fill:'#354b40','font-size':13,'font-family':'Microsoft YaHei,sans-serif'},line)));
+ g.append(S('title',{},n.text));svg.append(g);
+}
+function renderEditorLayers(){
+ if(project.map.v!==5||!$('showEditorLayers').checked)return;
+ const m=project.map,g=S('g',{'data-editor2-layer':'true','pointer-events':'none'});
+ for(const r of m.regions){const x=r.x0*TILE,y=r.y0*TILE,w=(r.x1-r.x0+1)*TILE,h=(r.y1-r.y0+1)*TILE;const box=S('rect',{x,y,width:w,height:h,fill:'#9a55960c',stroke:'#9a5596','stroke-width':1.5,'stroke-dasharray':'7 5','vector-effect':'non-scaling-stroke'});box.append(S('title',{},r.text));g.append(box);g.append(S('text',{x:x+5,y:y+17,fill:'#82467f','font-size':13},r.text));}
+ for(const [key,c] of Object.entries(m.movers)){const [x,y]=key.split(',').map(Number),x1=x*TILE+16,y1=y*TILE+5,x2=x1+(c.axis==='h'?c.range*TILE:0),y2=y1+(c.axis==='v'?c.range*TILE:0);g.append(S('path',{d:'M '+x1+' '+y1+' L '+x2+' '+y2,fill:'none',stroke:'#23796a','stroke-width':2,'stroke-dasharray':'5 4','vector-effect':'non-scaling-stroke'}));g.append(S('circle',{cx:x2,cy:y2,r:4,fill:'#23796a'}));const label='速度 '+c.speed+' 格/秒 · 停留 '+c.pause+' 秒 · 范围 '+c.range+' 格 · 长度 '+(c.len||1);g.append(S('text',{x:x1,y:y1-7,fill:'#175f51','font-size':11},label));}
+ for(const n of m.notes){const x=n.x*TILE+5,y=n.y*TILE+5;g.append(S('circle',{cx:x,cy:y,r:6,fill:'#6655a2'}));const text=S('text',{x:x+10,y:y+5,fill:'#53418e','font-size':13,'paint-order':'stroke',stroke:'white','stroke-width':3,'stroke-linejoin':'round'},n.text);text.append(S('title',{},n.text));g.append(text);}
+ svg.append(g);
+}
+function renderOverlay(){
+ svg.replaceChildren();svg.setAttribute('viewBox','0 0 '+project.map.cols*TILE+' '+project.map.rows*TILE);svg.setAttribute('class',mode);
+ const defs=S('defs');COLORS.forEach((color,i)=>{const marker=S('marker',{id:'arrow'+i,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse',markerUnits:'strokeWidth'});marker.append(S('path',{d:'M 0 0 L 10 5 L 0 10 L 2 5 Z',fill:color}));defs.append(marker);});svg.append(defs);
+ renderEditorLayers();renderMapEditPreview();
+ if($('showRoutes').checked)for(const r of project.routes)if(r.id!==selectedId)renderRoute(r);
+ if($('showNotes').checked)for(const n of project.notes)if(n.id!==selectedId)renderNote(n);
+ const item=selected();if(item&&((item.type&&$('showRoutes').checked)||(!item.type&&$('showNotes').checked))){if(item.type)renderRoute(item);else renderNote(item);}
+ if(pendingStart&&$('showRoutes').checked){
+  const end=routeEnd(pendingStart,hoverPoint||pendingStart,'walk'),r={type:'walk',start:pendingStart,end,control:null,color:COLORS[0]};renderRoute(r,true);
+  svg.append(S('circle',{cx:pendingStart.x*TILE,cy:pendingStart.y*TILE,r:5/zoom,fill:r.color,stroke:'white','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'}));
+ }
+ if(mode==='jump'&&hoverPoint&&$('showRoutes').checked){
+  const r=actionCandidate(hoverPoint),result=r.previewResult;renderRoute(r,true);
+  svg.append(S('rect',{x:(r.start.x-.5)*TILE,y:(r.start.y-1)*TILE,width:TILE,height:TILE,fill:'#426ca418',stroke:'#426ca4','stroke-width':1.5,'vector-effect':'non-scaling-stroke','pointer-events':'none','data-jump-body':'true'}));
+  if(result.status==='landed'||result.status==='edge'){const end=result.continuation?.end||r.end;svg.append(S('rect',{x:(end.x-.5)*TILE,y:(end.y-1)*TILE,width:TILE,height:TILE,fill:'#23796a18',stroke:result.status==='landed'?'#23796a':'#c57532','stroke-dasharray':'4 3','vector-effect':'non-scaling-stroke','pointer-events':'none','data-jump-landing':'true'}));}
+  $('jumpPreviewStatus').textContent=jumpDescription(result);
+ }
+ let snap=null;
+ if($('showRoutes').checked&&(mode==='walk'||mode==='jump')&&hoverPoint)snap=mode==='jump'?snapJumpStart(hoverPoint):pendingStart?routeEnd(pendingStart,hoverPoint,mode):snapPoint(hoverPoint);
+ else if($('showRoutes').checked&&gesture?.kind==='annotation'&&item?.type&&['start','end'].includes(gesture.part))snap=item[gesture.part];
+ if(snap)svg.append(S('circle',{cx:snap.x*TILE,cy:snap.y*TILE,r:9/zoom,fill:'none',stroke:'#23796a','stroke-width':1.5,'stroke-dasharray':'3 2','vector-effect':'non-scaling-stroke','pointer-events':'none','data-snap-preview':'true'}));
+ if(mode==='tile'&&hoverPoint){const x=Math.min(project.map.cols-1,Math.floor(hoverPoint.x)),y=Math.min(project.map.rows-1,Math.floor(hoverPoint.y));svg.append(S('rect',{x:x*TILE,y:y*TILE,width:TILE,height:TILE,fill:tileTool===0?'#b44e4e22':'#23796a18',stroke:tileTool===0?'#b44e4e':'#23796a','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'}));}
+}
+function renderMapEditPreview(){
+ if(gesture?.kind==='mover'){
+  const dm=moverFromGesture(gesture);
+  for(let i=0;i<dm.len;i++)svg.append(S('rect',{x:(dm.x0+(dm.lax==='h'?i:0))*TILE,y:(dm.y0+(dm.lax==='v'?i:0))*TILE,width:TILE,height:TILE,fill:'#23796a55',stroke:'#175f51','stroke-dasharray':'4 3','pointer-events':'none'}));
+ }
+ if(gesture?.kind==='region'){
+  const x=Math.min(gesture.sx,gesture.cx),y=Math.min(gesture.sy,gesture.cy);
+  svg.append(S('rect',{x:x*TILE,y:y*TILE,width:(Math.abs(gesture.cx-gesture.sx)+1)*TILE,height:(Math.abs(gesture.cy-gesture.sy)+1)*TILE,fill:'#9a55960c',stroke:'#9a5596','stroke-dasharray':'7 5','pointer-events':'none'}));
+ }
+}
+function applyZoom(){
+ $('stage').style.width=project.map.cols*TILE*zoom+'px';$('stage').style.height=project.map.rows*TILE*zoom+'px';$('zoomLabel').textContent=Math.round(zoom*100)+'%';renderOverlay();
+}
+function setZoom(value){
+ const old=zoom,left=(viewport.scrollLeft+viewport.clientWidth/2)/old,top=(viewport.scrollTop+viewport.clientHeight/2)/old;
+ zoom=clamp(value,.1,3);applyZoom();viewport.scrollLeft=left*zoom-viewport.clientWidth/2;viewport.scrollTop=top*zoom-viewport.clientHeight/2;
+}
+function fitView(){zoom=clamp(Math.min((viewport.clientWidth-58)/(project.map.cols*TILE),(viewport.clientHeight-58)/(project.map.rows*TILE),1),.1,3);applyZoom();viewport.scrollLeft=viewport.scrollTop=0;}
+function updateHelp(){
+ const help={region:'拖拽框选美术分区；点已有区域修改说明，右键删除。',mnote:'点击添加或修改地图标注；清空文字或右键删除。',select:'选择标注并移动；自动跳跃移动起点后重算落点，旧版手绘跳跃保留原形状。',pan:'按住左键拖动画布。也可随时按住鼠标中键拖动，滚动条同样可用。',walk:pendingStart?'再点击终点，自动吸附网格交点并完成水平箭头。点击顺序决定左右方向；Esc 取消。':'先点起点，再点终点，自动吸附最近的网格交点。先点右边再点左边，就是向左走。',jump:'选择向左或向右，悬停预览；点击一次平台顶面的脚底起点，自动计算落点。高 3 格 / 同高跨度 5 格，红色表示途中受阻或离开地图。',note:'点击地图位置，输入文字备注。选中后可拖动；双击卡片可编辑。',tile:'按住左键连续绘制，右键擦除。标注不会覆盖图块；按 V 切回标注选择。'};
+ $('toolHelp').textContent=help[mode];$('instruction').textContent=mode==='tile'?'当前图块：'+TOOLS.find(t=>t.code===tileTool).name+'。'+help[mode]:help[mode];
+ $('jumpSettings').hidden=mode!=='jump';$('jumpLeft').setAttribute('aria-pressed',String(jumpDirection===-1));$('jumpRight').setAttribute('aria-pressed',String(jumpDirection===1));
+ $('jumpLeft').disabled=$('jumpRight').disabled=jumpAction==='wall';
+ $('jumpActionHelp').textContent=jumpAction==='dash'?'水平冲刺：最多 2 单位 / 64 像素，遇墙、实体或边界提前截断。点击地面 / 空中起点，或任意阶段的跳跃轨迹；冲刺后可接跳跃，撞墙终点可接蹬墙跳。右键切换方向；细虚线为后续自然运动，不计冲刺距离。':jumpAction==='wall'?'蹬墙跳：高 2 / 跨 3。点击跳跃或冲刺的撞墙终点，或直接点击墙侧；强制向外，右键不能反转。':ACTION[jumpAction].name+'：高 '+ACTION[jumpAction].height+' / 同高跨 '+ACTION[jumpAction].range+'。右键切换本动作方向；'+(jumpAction==='jump2'?'点击前一段跳跃或冲刺轨迹，自选触发点。':'点击地面起点，或前一段跳跃 / 冲刺轨迹上的触发点。');
+ if(mode==='jump')$('toolHelp').textContent=$('instruction').textContent=$('jumpActionHelp').textContent;
+ if(mode==='jump'&&!hoverPoint)$('jumpPreviewStatus').textContent='悬停预览。冲刺不刷新已用的跳跃次数；每次腾空 Jump1、Jump2、蹬墙跳各一次，落地重置。';
+}
+function refreshPanels(){
+ const item=selected();$('emptySelection').hidden=!!item;$('selectionPanel').hidden=!item;
+ if(item){
+  $('selectionType').textContent=item.type?(item.type==='walk'?'行走直线 · 左右方向':item.type==='dash'?'水平冲刺 · 最多 2 单位 / 64 像素':isAutoJump(item)?ACTION[actionOf(item)].name+' · 高 '+ACTION[actionOf(item)].height+' / 跨 '+ACTION[actionOf(item)].range:'旧版跳跃 · 保留原曲线'):'文字备注 · 地图锚点';
+  $('routeLabelField').hidden=!item.type;$('notePreview').hidden=!!item.type;$('editNote').hidden=!!item.type;$('reverseRoute').hidden=!item.type||(isAutoJump(item)&&actionOf(item)==='wall');
+  $('annotationColor').value=item.color;
+  if(item.type)$('routeLabel').value=item.label;else $('notePreview').textContent=item.text;
+  $('selectionTip').textContent=isAutoJump(item)?jumpDescription(jumpFor(item))+'。'+(item.autoJump.parentId?(actionOf(item)==='wall'?'随前序撞墙点更新，强制朝墙外起跳。':'拖动白色起点可沿前序轨迹调整触发位置。'):'拖动起点可移动起跳位置。')+' 后续动作随之重算；删除此段会同时删除它的后续段。移动平台按初始位置计算。':item.type==='jump'?'旧工程手绘跳跃：拖动白点修改起终点，实心点调整弧度，拖动曲线整体移动；不会自动转成新动作。':item.type?'拖动起终点或整条路线，保持水平并吸附整数网格交点。':'拖动卡片或锚点可移动备注。点击“编辑文字”或双击卡片修改。';
+ }
+ $('objectList').replaceChildren();$('annotationCount').textContent=project.routes.length+project.notes.length+' 项';
+ if(!project.routes.length&&!project.notes.length){const p=document.createElement('p');p.className='tip';p.textContent='还没有标注。试试先画一段行走直线。';$('objectList').append(p);}
+ for(const obj of [...project.routes,...project.notes]){
+  const button=document.createElement('button');button.className='object-row';button.classList.toggle('active',obj.id===selectedId);button.setAttribute('aria-pressed',String(obj.id===selectedId));button.setAttribute('data-object-id',obj.id);
+  const dot=document.createElement('span');dot.className='dot';dot.style.background=obj.color;
+  const text=document.createElement('span');text.className='object-text';text.textContent=obj.type?(obj.label||'未命名动线'):obj.text.replace(/\n/g,' ');const small=document.createElement('small');small.textContent=obj.type?(obj.type==='walk'?'行走直线':obj.type==='dash'?'水平冲刺':'跳跃曲线')+' · '+(obj.end.x>=obj.start.x?'向右':'向左'):'文字备注';text.append(small);button.append(dot,text);button.onclick=()=>selectItem(obj.id,true);$('objectList').append(button);
+ }
+}
+function refresh(){
+ if(selectedId&&!selected())selectedId=null;
+ syncCompatibility();
+ $('projectName').value=project.name;$('colsInput').value=project.map.cols;$('rowsInput').value=project.map.rows;
+ $('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode&&(!b.dataset.action||b.dataset.action===jumpAction))));
+ document.querySelectorAll('[data-tile]').forEach(b=>b.setAttribute('aria-pressed',String(mode==='tile'&&Number(b.dataset.tile)===tileTool)));
+ $('statusSize').textContent=project.map.cols+' × '+project.map.rows+' 格';$('statusCoins').textContent='金币 '+project.map.tiles.flat().filter(t=>t===8).length;
+ renderMap();applyZoom();refreshPanels();updateHelp();
+}
+function buildPalette(){
+ for(const tool of TOOLS){const b=document.createElement('button');b.className='tile-tool';b.dataset.tile=tool.code;b.title=tool.name+' ('+tool.key+')';const icon=document.createElement('canvas');icon.width=icon.height=32;
+  if(tool.code)drawTile(icon.getContext('2d'),tool.code,0,0,[]);else{const c=icon.getContext('2d');px(c,0,0,32,32,'#f6eeeb');c.strokeStyle='#b44e4e';c.lineWidth=3;c.beginPath();c.moveTo(10,10);c.lineTo(22,22);c.moveTo(22,10);c.lineTo(10,22);c.stroke();}
+  const label=document.createElement('span');label.textContent=tool.name;const key=document.createElement('small');key.textContent=tool.key;b.append(icon,label,key);b.onclick=()=>{tileTool=tool.code;setMode('tile');};$('palette').append(b);
+ }
+}
+let activePointer=0,lastNoteTap=null;
+function mapPoint(event){const box=svg.getBoundingClientRect();return {x:clamp((event.clientX-box.left)/box.width*project.map.cols,0,project.map.cols),y:clamp((event.clientY-box.top)/box.height*project.map.rows,0,project.map.rows)};}
+function paintCell(x,y,value){
+ const m=project.map;if(x<0||y<0||x>=m.cols||y>=m.rows||m.tiles[y][x]===value)return;
+ if(m.v!==5&&value>16){m.v=5;m.notes=m.notes||[];m.regions=m.regions||[];m.movers=m.movers||{};}   // 画 v5 图块时自动升级 v5
+ if(m.v===5&&(m.tiles[y][x]===20||m.tiles[y][x]===21))removeMoverAt(m,x,y);
+ if(value===9)for(const row of m.tiles)for(let i=0;i<row.length;i++)if(row[i]===9)row[i]=0;
+ m.tiles[y][x]=value;
+}
+/* replaced below */
+function removeMoverAt(m,x,y){
+ const t=m.tiles[y]?.[x];if(t!==20&&t!==21)return;
+ for(const [key,c] of Object.entries(m.movers)){
+  const [ax,ay]=key.split(',').map(Number),lax=c.lax||c.axis,len=c.len||1;
+  if(!Array.from({length:len},(_,i)=>[ax+(lax==='h'?i:0),ay+(lax==='v'?i:0)]).some(([bx,by])=>bx===x&&by===y))continue;
+  for(let i=0;i<len;i++){const bx=ax+(lax==='h'?i:0),by=ay+(lax==='v'?i:0);if(m.tiles[by]?.[bx]===t)m.tiles[by][bx]=0;}
+  delete m.movers[key];return;
+ }
+}
+/* ================= v5 编辑能力（移动平台 / 区域 / 地图标注） ================= */
+function ensureV5(){const m=project.map;if(m.v!==5){m.v=5;m.notes=m.notes||[];m.regions=m.regions||[];m.movers=m.movers||{};}}
+function moverFromGesture(g){
+ const dx=g.cx-g.sx,dy=g.cy-g.sy,lax=Math.abs(dx)>=Math.abs(dy)?'h':'v';
+ return {axis:g.axis,lax,len:Math.min(100,(lax==='h'?Math.abs(dx):Math.abs(dy))+1),x0:g.sx,y0:g.sy};
+}
+function clearMoversUnderM(m,x,y,lax,len){
+ for(let i=0;i<len;i++){
+  const bx=x+(lax==='h'?i:0),by=y+(lax==='v'?i:0),t=m.tiles[by]?.[bx];
+  if(t===20||t===21)removeMoverAt(m,bx,by);
+ }
+}
+function writeMoverBodyM(m,x,y,toolCode,cfg){
+ m.movers[x+','+y]={axis:cfg.axis,lax:cfg.lax,speed:cfg.speed,pause:cfg.pause,range:cfg.range,len:cfg.len};
+ for(let i=0;i<cfg.len;i++){
+  const bx=x+(cfg.lax==='h'?i:0),by=y+(cfg.lax==='v'?i:0);
+  if(bx<m.cols&&by<m.rows)m.tiles[by][bx]=toolCode;   // 越界的平台体格不写入
+ }
+}
+function finishMoverPlacement(){
+ const g=gesture;gesture=null;
+ if(svg.hasPointerCapture?.(activePointer))svg.releasePointerCapture(activePointer);
+ const dm=moverFromGesture(g),toolCode=g.axis==='v'?20:21;
+ const m=project.map,hit=findMoverAnchorM(m,dm.x0,dm.y0,toolCode);
+ const fits=(x,y,lax,len)=>x+(lax==='h'?len:1)<=m.cols&&y+(lax==='v'?len:1)<=m.rows;
+ if(dm.len===1&&hit){                                   // 原地点按已有平台 → 只改参数
+  askMoverDlg(g.axis,hit.cfg,hit.cfg.len).then(cfg=>{
+   if(!cfg){refresh();return;}
+   if(!fits(hit.x,hit.y,hit.cfg.lax||hit.cfg.axis,cfg.len)){toast('平台长度超出地图，未修改。');refresh();return;}
+   change(()=>{ensureV5();
+    for(let i=0;i<(hit.cfg.len||1);i++){const bx=hit.x+((hit.cfg.lax||hit.cfg.axis)==='h'?i:0),by=hit.y+((hit.cfg.lax||hit.cfg.axis)==='v'?i:0);if(m.tiles[by]?.[bx]===toolCode)m.tiles[by][bx]=0;}
+    delete m.movers[hit.x+','+hit.y];
+    clearMoversUnderM(m,hit.x,hit.y,(hit.cfg.lax||hit.cfg.axis),cfg.len);
+    writeMoverBodyM(m,hit.x,hit.y,toolCode,{axis:g.axis,lax:hit.cfg.lax||hit.cfg.axis,...cfg});
+   });
+  });
+  return;
+ }
+ askMoverDlg(g.axis,null,dm.len).then(cfg=>{            // 新建（长度=拖出来的格数）
+  if(!cfg){refresh();return;}
+  if(!fits(dm.x0,dm.y0,dm.lax,cfg.len)){toast('平台长度超出地图，未放置。');refresh();return;}
+  change(()=>{ensureV5();
+   clearMoversUnderM(m,dm.x0,dm.y0,dm.lax,cfg.len);
+   writeMoverBodyM(m,dm.x0,dm.y0,toolCode,{axis:g.axis,lax:dm.lax,...cfg});
+  });
+ });
+}
+function findMoverAnchorM(m,x,y,t){
+ if(m.tiles[y]?.[x]!==t)return null;
+ let ax=x,ay=y;
+ for(let step=0;step<Math.max(m.cols,m.rows);step++){
+  const c=m.movers[ax+','+ay];
+  if(c){const lax=c.lax||c.axis,len=c.len||1;
+   for(let i=0;i<len;i++)if(ax+(lax==='h'?i:0)===x&&ay+(lax==='v'?i:0)===y)return {x:ax,y:ay,cfg:c};}
+  if(ax>0&&m.tiles[ay]?.[ax-1]===t)ax--;
+  else if(ay>0&&m.tiles[ay-1]?.[ax]===t)ay--;
+  else return null;
+ }
+ return null;
+}
+function regionHit(cell){
+ const list=project.map.v===5?(project.map.regions||[]):[];
+ return list.filter(r=>cell.x>=r.x0&&cell.x<=r.x1&&cell.y>=r.y0&&cell.y<=r.y1)
+            .sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0))[0]||null;
+}
+function finishRegionPlacement(){
+ const g=gesture;gesture=null;
+ if(svg.hasPointerCapture?.(activePointer))svg.releasePointerCapture(activePointer);
+ const x0=Math.min(g.sx,g.cx),y0=Math.min(g.sy,g.cy),x1=Math.max(g.sx,g.cx),y1=Math.max(g.sy,g.cy);
+ if(x0===x1&&y0===y1){                                  // 原地点按 → 编辑命中的区域
+  const hit=regionHit({x:x0,y:y0});
+  if(!hit){toast('拖拽以框选区域；点按已有框可编辑，右键删除。');refresh();return;}
+  askRegionDlg(hit.text,false).then(result=>{
+   if(result===null){refresh();return;}
+   change(()=>{ensureV5();
+    if(result==='')project.map.regions=project.map.regions.filter(r=>r!==hit);
+    else hit.text=result;
+   });
+  });
+  return;
+ }
+ askRegionDlg('',true).then(text=>{
+  if(text===null){refresh();return;}
+  change(()=>{ensureV5();project.map.regions.push({x0,y0,x1,y1,text});});
+ });
+}
+function deleteRegionAt(point){
+ const hit=regionHit({x:Math.floor(point.x),y:Math.floor(point.y)});
+ if(!hit)return;change(()=>{ensureV5();project.map.regions=project.map.regions.filter(r=>r!==hit);});
+}
+function mnoteHit(cell){
+ const list=project.map.v===5?(project.map.notes||[]):[];
+ return list.find(n=>Math.abs(n.x-cell.x)<=1&&Math.abs(n.y-cell.y)<=1)||null;
+}
+function editMnoteAt(point){
+ const cell={x:Math.floor(point.x),y:Math.floor(point.y)},hit=mnoteHit(cell);
+ askMnoteDlg(hit?hit.text:'').then(text=>{
+  if(text===null)return;
+  change(()=>{ensureV5();
+   if(hit){if(!text)project.map.notes=project.map.notes.filter(n=>n!==hit);else hit.text=text;}
+   else if(text)project.map.notes.push({x:cell.x,y:cell.y,text});
+  });
+ });
+}
+function deleteMnoteAt(point){
+ const hit=mnoteHit({x:Math.floor(point.x),y:Math.floor(point.y)});
+ if(!hit)return;change(()=>{ensureV5();project.map.notes=project.map.notes.filter(n=>n!==hit);});
+}
+function askMoverDlg(axis,prev,preLen){
+ $('moverTitle').textContent='移动平台（'+(axis==='v'?'上下':'左右')+'）参数';
+ $('moverSpeed').value=prev?prev.speed:2;$('moverPause').value=prev?prev.pause:0.5;
+ $('moverRange').value=prev?prev.range:3;$('moverLen').value=preLen||(prev?.len||1);
+ return new Promise(res=>{moverResolve=res;$('moverDialog').showModal();$('moverSpeed').focus();$('moverSpeed').select();});
+}
+let moverResolve=null;
+$('moverForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const v={speed:Math.max(0.1,+$('moverSpeed').value||2),pause:Math.max(0,+$('moverPause').value||0),
+          range:Math.max(1,Math.round(+$('moverRange').value)||3),len:Math.max(1,Math.min(100,Math.round(+$('moverLen').value)||1))};
+ $('moverDialog').close();moverResolve?.(v);moverResolve=null;
+});
+$('moverCancel').onclick=()=>{$('moverDialog').close();moverResolve?.(null);moverResolve=null;};
+$('moverDialog').addEventListener('cancel',()=>{moverResolve?.(null);moverResolve=null;});
+function askRegionDlg(text,creating){
+ $('regionTitle').textContent=creating?'虚线框分区 · 新建':'虚线框分区 · 编辑（清空说明并删除）';
+ $('regionText').value=text||'';$('regionDelete').hidden=!!creating;
+ return new Promise(res=>{regionResolve=res;$('regionDialog').showModal();$('regionText').focus();});
+}
+let regionResolve=null;
+$('regionDelete').onclick=()=>{$('regionDialog').close();regionResolve?.('');regionResolve=null;};
+$('regionForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const v=$('regionText').value.trim().slice(0,120);
+ $('regionDialog').close();regionResolve?.(v);regionResolve=null;
+});
+$('regionCancel').onclick=()=>{$('regionDialog').close();regionResolve?.(null);regionResolve=null;};
+$('regionDialog').addEventListener('cancel',()=>{regionResolve?.(null);regionResolve=null;});
+function askMnoteDlg(text){
+ $('mnoteText').value=text||'';
+ return new Promise(res=>{mnoteResolve=res;$('mnoteDialog').showModal();$('mnoteText').focus();});
+}
+let mnoteResolve=null;
+$('mnoteForm').addEventListener('submit',e=>{
+ e.preventDefault();const v=$('mnoteText').value.trim().slice(0,120);
+ $('mnoteDialog').close();mnoteResolve?.(v);mnoteResolve=null;
+});
+$('mnoteCancel').onclick=()=>{$('mnoteDialog').close();mnoteResolve?.(null);mnoteResolve=null;};
+$('mnoteDialog').addEventListener('cancel',()=>{mnoteResolve?.(null);mnoteResolve=null;});
+function askSide(msg,la,lb){               // 询问增减方向：'a' | 'b' | null(取消)
+ return new Promise(res=>{
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;background:#203b3459;display:flex;align-items:center;justify-content:center;z-index:40;';
+  const box=document.createElement('div');
+  box.style.cssText='background:#fff;border-radius:12px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 80px #0003;font-size:13px;color:#263b36;';
+  const t=document.createElement('div');t.textContent=msg;box.appendChild(t);
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;';
+  const done=v=>{document.body.removeChild(ov);window.removeEventListener('keydown',esc,true);res(v);};
+  const esc=e=>{if(e.key==='Escape'){e.stopPropagation();done(null);}};
+  window.addEventListener('keydown',esc,true);
+  const mk=(label,val,primary)=>{const b=document.createElement('button');b.textContent=label;
+   if(primary){b.className='primary';}
+   b.onclick=()=>done(val);return b;};
+  row.appendChild(mk(la,'a',true));row.appendChild(mk(lb,'b'));row.appendChild(mk('取消',null));
+  box.appendChild(row);ov.appendChild(box);document.body.appendChild(ov);
+ });
+}
+function paintStroke(from,to,value){
+ let x=Math.min(project.map.cols-1,Math.floor(from.x)),y=Math.min(project.map.rows-1,Math.floor(from.y));const x1=Math.min(project.map.cols-1,Math.floor(to.x)),y1=Math.min(project.map.rows-1,Math.floor(to.y)),dx=Math.abs(x1-x),dy=-Math.abs(y1-y),sx=x<x1?1:-1,sy=y<y1?1:-1;let error=dx+dy;
+ while(true){paintCell(x,y,value);if(x===x1&&y===y1)break;const e2=2*error;if(e2>=dy){error+=dy;x+=sx;}if(e2<=dx){error+=dx;y+=sy;}}
+}
+svg.addEventListener('contextmenu',e=>e.preventDefault());
+svg.addEventListener('pointerdown',e=>{
+ if(gesture||e.button>2)return;const point=mapPoint(e);activePointer=e.pointerId;
+ if(e.button===1||mode==='pan'){
+  if(e.button===2)return;e.preventDefault();gesture={kind:'pan',x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};svg.setPointerCapture(e.pointerId);return;
+ }
+ if(e.button===2&&mode==='jump'){e.preventDefault();hoverPoint=point;if(jumpAction==='wall'){toast('蹬墙跳强制向外，方向由墙面决定。');}else{jumpDirection*=-1;actionDirections[jumpAction]=jumpDirection;toast(ACTION[jumpAction].name+'：'+(jumpDirection===1?'向右 →':'← 向左'));}renderOverlay();updateHelp();return;}
+ if(e.button===2&&mode!=='tile'&&mode!=='region'&&mode!=='mnote'){pendingStart=null;renderOverlay();updateHelp();return;}
+ e.preventDefault();svg.focus({preventScroll:true});
+ if(mode==='tile'){
+  if((tileTool===20||tileTool===21)&&e.button!==2){   // 移动平台：按下后拖动决定长度
+   const sx=clamp(Math.floor(point.x),0,project.map.cols-1),sy=clamp(Math.floor(point.y),0,project.map.rows-1);
+   gesture={kind:'mover',before:snapshot(),axis:tileTool===20?'v':'h',sx,sy,cx:sx,cy:sy};svg.setPointerCapture(e.pointerId);renderOverlay();updateHelp();return;
+  }
+  gesture={kind:'paint',before:snapshot(),value:e.button===2?0:tileTool,last:point};paintStroke(point,point,gesture.value);svg.setPointerCapture(e.pointerId);renderMap();return;
+ }
+ if(mode==='region'){
+  if(e.button===2){deleteRegionAt(point);return;}     // 右键删除所在区域
+  const sx=clamp(Math.floor(point.x),0,project.map.cols-1),sy=clamp(Math.floor(point.y),0,project.map.rows-1);
+  gesture={kind:'region',sx,sy,cx:sx,cy:sy};svg.setPointerCapture(e.pointerId);renderOverlay();updateHelp();return;
+ }
+ if(mode==='mnote'){
+  if(e.button===2){deleteMnoteAt(point);return;}      // 右键删除就近标注
+  editMnoteAt(point);return;
+ }
+ if(mode==='jump'){if(!$('showRoutes').checked){toast('请先勾选“玩家动线”图层。');return;}createAutoJump(point);return;}
+ if(mode==='walk'){
+  if(!$('showRoutes').checked){toast('请先勾选“玩家动线”图层。');return;}
+  if(!pendingStart){pendingStart=snapPoint(point);hoverPoint=pendingStart;renderOverlay();updateHelp();}else createRoute(mode,pendingStart,point);return;
+ }
+ if(mode==='note'){if(!$('showNotes').checked){toast('请先勾选“文字备注”图层。');return;}openNote(point);return;}
+ const hit=e.target.closest?.('[data-id]'),itemId=hit?.getAttribute('data-id');
+ if(itemId){
+  const item=project.routes.find(r=>r.id===itemId)||project.notes.find(n=>n.id===itemId);if(!item)return;
+  const now=performance.now();
+  if(!item.type&&lastNoteTap?.id===itemId&&now-lastNoteTap.time<450&&Math.hypot(e.clientX-lastNoteTap.x,e.clientY-lastNoteTap.y)<6){lastNoteTap=null;selectedId=itemId;openNote(item,itemId);return;}
+  lastNoteTap=item.type?null:{id:itemId,time:now,x:e.clientX,y:e.clientY};
+  selectedId=itemId;gesture={kind:'annotation',before:snapshot(),original:copy(item),origin:point,part:hit.getAttribute('data-part')||'body'};svg.setPointerCapture(e.pointerId);renderOverlay();refreshPanels();
+ }else{lastNoteTap=null;selectedId=null;renderOverlay();refreshPanels();}
+});
+svg.addEventListener('pointermove',e=>{
+ const point=mapPoint(e),drawingRoute=mode==='walk'||mode==='jump';hoverPoint=mode==='jump'?point:drawingRoute?snapPoint(point):point;
+ const cursor=drawingRoute?(pendingStart?routeEnd(pendingStart,hoverPoint,mode):hoverPoint):point;$('statusCursor').textContent=(mode==='jump'?'脚底 ':drawingRoute?'交点 ':'光标 ')+cursor.x.toFixed(1)+', '+cursor.y.toFixed(1);
+ if(gesture&&e.pointerId!==activePointer)return;
+ if(gesture?.kind==='pan'){viewport.scrollLeft=gesture.left-(e.clientX-gesture.x);viewport.scrollTop=gesture.top-(e.clientY-gesture.y);return;}
+ if(gesture?.kind==='paint'){paintStroke(gesture.last,point,gesture.value);gesture.last=point;renderMap();}
+ if(gesture?.kind==='mover'||gesture?.kind==='region'){gesture.cx=clamp(Math.floor(point.x),0,project.map.cols-1);gesture.cy=clamp(Math.floor(point.y),0,project.map.rows-1);}
+ if(gesture?.kind==='annotation'){if(lastNoteTap&&Math.hypot(e.clientX-lastNoteTap.x,e.clientY-lastNoteTap.y)>6)lastNoteTap=null;moveAnnotation(selected(),gesture.original,gesture.part,point,gesture.origin);}
+ renderOverlay();
+});
+function finishGesture(e){
+ if(!gesture||e.pointerId!==activePointer)return;const before=gesture.before;gesture=null;if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);if(before){if(!commit(before))refresh();}
+}
+svg.addEventListener('pointerup',e=>{
+ if(gesture?.kind==='mover'&&e.pointerId===activePointer){finishMoverPlacement();return;}
+ if(gesture?.kind==='region'&&e.pointerId===activePointer){finishRegionPlacement();return;}
+ finishGesture(e);
+});
+
+svg.addEventListener('pointercancel',()=>{cancelGesture();refresh();});
+svg.addEventListener('lostpointercapture',()=>{if(gesture){cancelGesture();refresh();}});
+svg.addEventListener('pointerleave',()=>{if(!gesture){hoverPoint=null;$('statusCursor').textContent='光标 —';renderOverlay();}});
+svg.addEventListener('dblclick',e=>{if(mode!=='select'||$('noteDialog').open)return;const hit=e.target.closest?.('[data-id]'),itemId=hit?.getAttribute('data-id')||selectedId,n=project.notes.find(n=>n.id===itemId);if(n)openNote(n,n.id);});
+viewport.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(zoom*(e.deltaY<0?1.15:1/1.15));}},{passive:false});
+function openNote(point,itemId=null){
+ if(!itemId&&project.notes.length>=1000){toast('备注已达 1000 条上限。');return;}
+ noteDraft={point:copy(point),itemId};$('noteDialogTitle').textContent=itemId?'编辑文字备注':'添加文字备注';$('noteText').value=itemId?project.notes.find(n=>n.id===itemId).text:'';$('noteDialog').showModal();$('noteText').focus();
+}
+$('noteForm').addEventListener('submit',e=>{
+ e.preventDefault();const text=$('noteText').value.trim();if(!text)return;
+ const draft=noteDraft;
+ change(()=>{if(draft.itemId){project.notes.find(n=>n.id===draft.itemId).text=text;selectedId=draft.itemId;}else{const note={id:id(),x:draft.point.x,y:draft.point.y,text,color:COLORS[2]};project.notes.push(note);selectedId=note.id;}mode='select';});
+ $('noteDialog').close();noteDraft=null;
+});
+$('cancelNote').onclick=()=>{$('noteDialog').close();noteDraft=null;};
+$('noteDialog').addEventListener('cancel',()=>{noteDraft=null;});
+function removeRouteChain(rootId){const removed=new Set([rootId]);let changed=true;while(changed){changed=false;for(const r of project.routes)if(r.autoJump?.parentId&&removed.has(r.autoJump.parentId)&&!removed.has(r.id)){removed.add(r.id);changed=true;}}project.routes=project.routes.filter(r=>!removed.has(r.id));}
+function deleteSelected(){cancelGesture();const item=selected();if(!item)return;change(()=>{if(item.type)removeRouteChain(selectedId);else project.notes=project.notes.filter(n=>n.id!==selectedId);selectedId=null;});}
+$('deleteAnnotation').onclick=deleteSelected;
+$('routeLabel').onchange=()=>{const item=selected();if(item?.type)change(()=>{item.label=$('routeLabel').value.trim().slice(0,60);});};
+$('annotationColor').onchange=()=>{const item=selected();if(item)change(()=>{item.color=$('annotationColor').value;});};
+$('reverseRoute').onclick=()=>{cancelGesture();const item=selected();if(item?.type)change(()=>{if(isAutoJump(item)){if(actionOf(item)!=='wall')item.autoJump.direction*=-1;}else [item.start,item.end]=[item.end,item.start];});};
+$('editNote').onclick=()=>{const item=selected();if(item&&!item.type)openNote(item,item.id);};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(b.dataset.action){if(jumpAction!=='wall')actionDirections[jumpAction]=jumpDirection;jumpAction=b.dataset.action;jumpDirection=actionDirections[jumpAction]||1;}setMode(b.dataset.mode);});
+for(const [key,direction] of [['jumpLeft',-1],['jumpRight',1]])$(key).onclick=()=>{if(jumpAction==='wall')return;cancelGesture();jumpDirection=direction;actionDirections[jumpAction]=direction;setMode('jump');};
+for(const key of ['showRoutes','showNotes'])$(key).onchange=()=>{cancelGesture();const item=selected();if(item&&((item.type&&!$('showRoutes').checked)||(!item.type&&!$('showNotes').checked)))selectedId=null;refresh();};
+$('showGrid').onchange=renderMap;
+$('showEditorLayers').onchange=renderOverlay;
+$('exportEditor2').onclick=()=>{cancelGesture();refresh();try{download(editor2MapData(),filename()+'.editor2.map.json');toast('已发起 v5 v5 地图下载；工作台动线和讨论备注请另存完整工程。');}catch(error){toast(error.message);}};
+$('undo').onclick=undo;$('redo').onclick=redo;$('zoomOut').onclick=()=>setZoom(zoom/1.25);$('zoomIn').onclick=()=>setZoom(zoom*1.25);$('fitView').onclick=fitView;$('actualSize').onclick=()=>setZoom(1);
+function needsDownload(){return snapshot()!==(downloadedSnapshot||initialSnapshot);}
+function saveDraft(){
+ clearTimeout(saveTimer);
+ try{localStorage.setItem(STORAGE_KEY,gesture?.before||snapshot());storageOK=true;$('saveState').classList.remove('storage-error');$('saveState').textContent='本机草稿已保存'+(needsDownload()?' · 请下载工程以备份':' · 工程可下载分享');}
+ catch{$('saveState').textContent='草稿保存失败，请下载完整工程';$('saveState').classList.add('storage-error');if(storageOK)toast('浏览器无法保存草稿，请点击“保存完整工程”下载备份。');storageOK=false;}
+}
+function scheduleSave(){clearTimeout(saveTimer);$('saveState').textContent='正在保存本机草稿…';saveTimer=setTimeout(saveDraft,350);}
+function filename(){return (project.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').replace(/[. ]+$/g,'').slice(0,70)||'像素猫关卡');}
+function download(data,name){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function flushTextFields(){
+ const name=$('projectName').value.trim().slice(0,80)||'未命名关卡',item=selected(),label=item?.type?$('routeLabel').value.trim().slice(0,60):null;
+ change(()=>{project.name=name;if(item?.type)item.label=label;});
+}
+function saveProject(){cancelGesture();flushTextFields();refresh();download(project,filename()+'.catproject.json');downloadedSnapshot=snapshot();saveDraft();toast('已发起完整工程下载，内含地图、动线和备注。');}
+$('saveProject').onclick=saveProject;
+$('exportMap').onclick=()=>{cancelGesture();refresh();try{download(mapData(),filename()+'.map.json');toast('已发起游戏地图下载；讨论标注请另存完整工程。');}catch(error){toast(error.message);}};
+$('projectName').onchange=()=>{const name=$('projectName').value.trim().slice(0,80)||'未命名关卡';change(()=>{project.name=name;});$('projectName').value=project.name;};
+function confirmAction(title,message){
+ $('confirmTitle').textContent=title;$('confirmMessage').textContent=message;
+ return new Promise(resolve=>{const finish=answer=>{$('confirmDialog').close();resolve(answer);};$('confirmYes').onclick=()=>finish(true);$('confirmNo').onclick=()=>finish(false);$('confirmDialog').oncancel=e=>{e.preventDefault();finish(false);};$('confirmDialog').showModal();});
+}
+function loadProjectText(text,name){
+ text=text.replace(/^\uFEFF/,'');const next=parseProject(text);if(name&&JSON.parse(text).format!=='pixel-cat-project')next.name=name.slice(0,80)||'导入的关卡';
+ cancelGesture();change(()=>{project=next;selectedId=null;mode='select';});$('showRoutes').checked=$('showNotes').checked=true;refresh();fitView();return next;
+}
+$('openProject').onclick=()=>{cancelGesture();refresh();$('fileInput').click();};
+$('fileInput').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ try{
+  if(file.size>12*1024*1024)throw Error('文件超过 12 MB，请确认选择的是地图或完整工程。');
+  const text=await file.text();parseProject(text);
+  if(needsDownload()&&!(await confirmAction('打开“'+file.name+'”','将替换当前画布的地图、动线和备注。打开后仍可撤销。\n如需单独保留当前设计，请先取消并保存完整工程。')))return;
+  loadProjectText(text,file.name.replace(/\.(catproject|map)?\.?json$/i,''));downloadedSnapshot=snapshot();saveDraft();toast('已打开文件。完整工程中的动线和备注也已恢复。');
+ }catch(error){toast('打开失败：'+error.message);}
+};
+function outOfBounds(item,cols,rows){return (item.type?[item.start,item.end,...(item.control?[item.control]:[])]:[item]).some(p=>p.x<0||p.y<0||p.x>cols||p.y>rows);}
+function resizeProject(cols,rows,dx=0,dy=0){   // 四向增减：内容随 (dx,dy) 平移
+ change(()=>{
+  const old=copy(project.map);
+  const tiles=Array.from({length:rows},()=>Array.from({length:cols},()=>0));
+  for(let y=0;y<old.rows;y++)for(let x=0;x<old.cols;x++){
+   const nx=x+dx,ny=y+dy;
+   if(nx>=0&&nx<cols&&ny>=0&&ny<rows)tiles[ny][nx]=old.tiles[y][x];
+  }
+  const nm={v:old.v,cols,rows,tiles};
+  if(old.v===5){
+   nm.notes=(old.notes||[]).map(n=>({...n,x:n.x+dx,y:n.y+dy})).filter(n=>n.x>=0&&n.y>=0&&n.x<cols&&n.y<rows);
+   nm.regions=(old.regions||[]).map(r=>({x0:r.x0+dx,y0:r.y0+dy,x1:r.x1+dx,y1:r.y1+dy,text:r.text}))
+     .filter(r=>r.x1>=0&&r.y1>=0&&r.x0<cols&&r.y0<rows)
+     .map(r=>({...r,x0:Math.max(0,r.x0),y0:Math.max(0,r.y0),x1:Math.min(cols-1,r.x1),y1:Math.min(rows-1,r.y1)}));
+   nm.movers={};
+   for(const [key,c] of Object.entries(old.movers||{})){
+    const [ax,ay]=key.split(',').map(Number),nx=ax+dx,ny=ay+dy,lax=c.lax||c.axis,len=c.len||1;
+    if(nx>=0&&ny>=0&&nx+(lax==='h'?len-1:0)<cols&&ny+(lax==='v'?len-1:0)<rows)nm.movers[nx+','+ny]={...c};
+   }
+  }
+  for(const [key,c] of Object.entries(old.movers||{})){
+   const [x,y]=key.split(',').map(Number),nx=x+dx,ny=y+dy;
+   if(nm.movers?.[nx+','+ny])continue;
+   const lax=c.lax||c.axis,len=c.len||1;
+   for(let i=0;i<len;i++){const bx=nx+(lax==='h'?i:0),by=ny+(lax==='v'?i:0);if(nm.tiles[by]?.[bx]===(c.axis==='v'?20:21))nm.tiles[by][bx]=0;}
+  }
+  if(old.triangles)nm.triangles=old.triangles.map(t=>({...t,x:t.x+dx,y:t.y+dy})).filter(t=>validTriangle(t,nm));
+  project.map=nm;
+  const shiftPts=o=>{for(const k of ['start','end','control'])if(o[k])o[k]={x:o[k].x+dx,y:o[k].y+dy};};
+  project.routes=project.routes.filter(r=>{shiftPts(r);return !outOfBounds(r,cols,rows);});
+  project.notes=project.notes.filter(n=>{n.x+=dx;n.y+=dy;return !outOfBounds(n,cols,rows);});
+  const surviving=new Set(project.routes.map(r=>r.id));
+  for(const r of [...project.routes])if(r.autoJump?.parentId&&!surviving.has(r.autoJump.parentId))removeRouteChain(r.id);
+  selectedId=null;selectedTriangleId=null;
+ });fitView();
+}
+$('resizeMap').onclick=async()=>{
+ const cols=Number($('colsInput').value),rows=Number($('rowsInput').value);
+ if(!Number.isInteger(cols)||!Number.isInteger(rows)||cols<4||cols>1024||rows<4||rows>1024||cols*rows>262144){toast('尺寸须为宽 4–1024、高 4–1024 格，总格数不超过 262144（约 32768 × 32768 像素画布）。');return;}
+ if(cols===project.map.cols&&rows===project.map.rows)return;
+ cancelGesture();
+ let dx=0,dy=0;
+ const dC=cols-project.map.cols,dR=rows-project.map.rows;
+ if(dC){                                   // 列数变化：询问左边还是右边
+  const side=await askSide('列数 '+project.map.cols+' → '+cols+'（'+(dC>0?'增加 '+dC:'减少 '+(-dC))+' 列），在左边还是右边操作？',
+   dC>0?'加在左边':'从左边删',dC>0?'加在右边':'从右边删');
+  if(!side){$('colsInput').value=project.map.cols;return;}
+  if(side==='a')dx=dC;
+ }
+ if(dR){                                   // 行数变化：询问上方还是下方
+  const side=await askSide('行数 '+project.map.rows+' → '+rows+'（'+(dR>0?'增加 '+dR:'减少 '+(-dR))+' 行），在上方还是下方操作？',
+   dR>0?'加在上方':'从上方删',dR>0?'加在下方':'从下方删');
+  if(!side){$('colsInput').value=project.map.cols;$('rowsInput').value=project.map.rows;return;}
+  if(side==='a')dy=dR;
+ }
+ if(cols<project.map.cols||rows<project.map.rows){
+  const count=[...project.routes,...project.notes].filter(a=>{const o=copy(a);for(const k of ['start','end','control'])if(o[k]){o[k].x+=dx;o[k].y+=dy;}if(!o.type){o.x+=dx;o.y+=dy;}return outOfBounds(o,cols,rows);}).length;
+  if(!(await confirmAction('缩小地图？','范围外的图块会被裁掉，'+count+' 条越界工作台标注会被移除。\nv5 地图注释越界会移除，区域框会裁剪，平台本体超出边界时整个平台会移除。\n此操作可撤销。')))return;
+ }
+ resizeProject(cols,rows,dx,dy);
+};
+$('clearMap').onclick=async()=>{cancelGesture();if(!(await confirmAction('清空当前关卡？','地图图块、三角形实体、所有动线、文字备注和 v5 地图图层都会清空。\n此操作可撤销。')))return;change(()=>{project.map.tiles=project.map.tiles.map(row=>row.map(()=>0));if(project.map.triangles)project.map.triangles=[];if(project.map.v===5){project.map.notes=[];project.map.regions=[];project.map.movers={};}project.routes=[];project.notes=[];selectedId=null;selectedTriangleId=null;});};
+$('newProject').onclick=async()=>{cancelGesture();if(!(await confirmAction('新建空白关卡？','将打开一张 60 × 18 的空白地图。\n当前画布可通过撤销恢复；如需独立保留，请先下载完整工程。')))return;change(()=>{project=starter();project.map.tiles=project.map.tiles.map(row=>row.map(()=>0));selectedId=null;mode='select';});fitView();};
+window.addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase(),modifier=e.ctrlKey||e.metaKey,inDialog=!!document.querySelector('dialog[open]');
+ if(modifier&&k==='s'){e.preventDefault();if(inDialog){toast('请先完成或取消当前对话框，再保存完整工程。');return;}saveProject();return;}
+ if(inDialog)return;
+ const typing=e.target.matches?.('input,textarea,select,[contenteditable="true"]');
+ if(typing)return;
+ if(modifier){if(k==='z'){e.preventDefault();e.shiftKey?redo():undo();}else if(k==='y'){e.preventDefault();redo();}return;}
+ if(e.altKey)return;
+ if(k==='escape'){cancelGesture();selectedId=null;refresh();return;}
+ if(k==='delete'||k==='backspace'){if(selected()){e.preventDefault();deleteSelected();}return;}
+ const shortcuts={v:'select',h:'pan',w:'walk',j:'jump',n:'note',o:'region',y:'mnote'};
+ if(shortcuts[k]){e.preventDefault();if(k==='j'){if(jumpAction!=='wall')actionDirections[jumpAction]=jumpDirection;jumpAction='jump1';jumpDirection=actionDirections.jump1;}setMode(shortcuts[k]);return;}
+ const tile=TOOLS.find(t=>t.key.toLowerCase()===k);if(tile){tileTool=tile.code;setMode('tile');}
+ if(k==='g'){$('showGrid').checked=!$('showGrid').checked;renderMap();}
+});
+window.addEventListener('beforeunload',e=>{
+ saveDraft();if(needsDownload()||($('noteDialog').open&&$('noteText').value.trim())){e.preventDefault();e.returnValue='';}
+});
+window.addEventListener('pagehide',saveDraft);
+// Optional triangle entities. Legacy map fields and draft keys remain untouched.
+let selectedTriangleId=null,trianglePreview=null;
+const triangleItems=(m=project.map)=>m.triangles||[];
+const selectedTriangle=()=>triangleItems().find(t=>t.id===selectedTriangleId);
+function assertTriangleExportSafe(){if(triangleItems().length)throw Error('旧版地图不支持三角形实体。请使用“保存完整工程”，避免屋顶丢失；游戏端需新增三角形碰撞支持。');}
+function validTriangle(t,m){return t&&typeof t.id==='string'&&t.id.length>0&&t.id.length<=100&&['x','y','width','height'].every(k=>Number.isInteger(t[k]))&&t.x>=0&&t.y>=0&&t.width>=1&&t.height>=1&&t.x+t.width<=m.cols&&t.y+t.height<=m.rows&&['bl','br','tl','tr'].includes(t.corner);}
+const parseWithoutTriangles=parseProject;
+parseProject=function(text,allowEditor2=true){
+ text=text.replace(/^\uFEFF/,'');
+ const raw=JSON.parse(text),m=raw?.format==='pixel-cat-project'?raw.map:raw,p=parseWithoutTriangles(text,true);
+ if(m&&Object.hasOwn(m,'triangles')){
+  if(!Array.isArray(m.triangles)||m.triangles.length>1000)throw Error('三角形实体须为数组，最多 1000 个。');
+  const ids=new Set([...p.routes,...p.notes].map(o=>o.id));
+  for(const t of m.triangles){if(!validTriangle(t,p.map)||ids.has(t.id))throw Error('三角形位置、尺寸、朝向或编号无效。');ids.add(t.id);}
+  p.map.triangles=copy(m.triangles);rebuildAutoRoutes(p);
+ }
+ return p;
+};
+function triangleVertices(t){const a={x:t.x,y:t.y},b={x:t.x+t.width,y:t.y},c={x:t.x+t.width,y:t.y+t.height},d={x:t.x,y:t.y+t.height};return ({bl:[a,d,c],br:[d,c,b],tl:[a,b,d],tr:[a,b,c]})[t.corner];}
+function triangleSlice(t,x){const u=clamp((x-t.x)/t.width,0,1),s=t.corner==='bl'||t.corner==='tr'?u:1-u;return t.corner[0]==='b'?[t.y+s*t.height,t.y+t.height]:[t.y,t.y+s*t.height];}
+function triangleTopUnderFoot(t,x){
+ const lo=Math.max(t.x,x-.5),hi=Math.min(t.x+t.width,x+.5);if(hi-lo<1e-7)return null;
+ return Math.min(triangleSlice(t,lo)[0],triangleSlice(t,hi)[0]);
+}
+function hasLaunchSupport(p,m){
+ if(footSupport(p,m)>=1-1e-7)return true;
+ if(bodyHit(p,m))return false;
+ return triangleItems(m).some(t=>{const top=triangleTopUnderFoot(t,p.x);return top!==null&&Math.abs(p.y-top)<1e-6;});
+}
+function triangleOverlap(t,p){
+ // SAT: positive overlap on rectangle axes and all triangle edge normals.
+ const poly=triangleVertices(t),rect=[{x:p.x-.5,y:p.y-1},{x:p.x+.5,y:p.y-1},{x:p.x+.5,y:p.y},{x:p.x-.5,y:p.y}],axes=[{x:1,y:0},{x:0,y:1}];
+ for(let i=0;i<3;i++){const a=poly[i],b=poly[(i+1)%3],len=Math.hypot(b.x-a.x,b.y-a.y);axes.push({x:-(b.y-a.y)/len,y:(b.x-a.x)/len});}
+ return axes.every(a=>{const v=poly.map(p=>p.x*a.x+p.y*a.y),w=rect.map(p=>p.x*a.x+p.y*a.y);return Math.min(Math.max(...v),Math.max(...w))-Math.max(Math.min(...v),Math.min(...w))>1e-8;});
+}
+const tileBodyHit=bodyHit;
+bodyHit=function(p,m,ignore=null){
+ const tile=tileBodyHit(p,m,ignore);if(tile)return tile;
+ for(const t of triangleItems(m))if(triangleOverlap(t,p)){
+  const lo=Math.max(t.x,p.x-.5),hi=Math.min(t.x+t.width,p.x+.5),a=triangleSlice(t,lo),b=triangleSlice(t,hi),hit={x:t.x,y:t.y,t:22,triangleId:t.id,top:Math.min(a[0],b[0]),bottom:Math.max(a[1],b[1])};
+  if(!ignore?.(hit))return hit;
+ }
+ return null;
+};
+const tileFootSupport=footSupport;
+footSupport=function(p,m){
+ if(!triangleItems(m).length)return tileFootSupport(p,m);
+ // Union of occupied horizontal spans, including tile/triangle overlaps.
+ const y=p.y+1e-6,spans=[];
+ for(let x=Math.max(0,Math.floor(p.x-.5));x<Math.min(m.cols,Math.ceil(p.x+.5));x++){
+  const tile=m.tiles[Math.floor(y)]?.[x];if(!tile)continue;
+  const v=y-Math.floor(y);let s=null;
+  if(tile===1)s=[0,1];else if(tile===13)s=[1-v,1];else if(tile===14)s=[0,v];
+  else if(tile===2||tile===3){const q=Math.sqrt(Math.max(0,1-v*v));s=tile===2?[q,1]:[0,1-q];}
+  else if(tile===4||tile===5){const q=Math.sqrt(Math.max(0,1-(1-v)*(1-v)));s=tile===4?[q,1]:[0,1-q];}
+  else if(([6,20,21].includes(tile)&&v<=10/32)||(tile===18&&v<=.5))s=[0,1];
+  else if(tile===7||tile===15||tile===11&&v>=25/32&&v<=30/32)s=tileXBounds(tile);
+  if(s)spans.push([x+s[0],x+s[1]]);
+ }
+ for(const t of triangleItems(m)){if(y<t.y||y>t.y+t.height)continue;const v=(y-t.y)/t.height,cut=t.x+(t.corner==='bl'||t.corner==='tr'?v:1-v)*t.width;spans.push(t.corner==='bl'||t.corner==='tl'?[t.x,cut]:[cut,t.x+t.width]);}
+ const clipped=spans.map(([a,b])=>[Math.max(p.x-.5,a),Math.min(p.x+.5,b)]).filter(([a,b])=>b>a).sort((a,b)=>a[0]-b[0]);let covered=0,end=-Infinity;
+ for(const [a,b] of clipped){covered+=Math.max(0,b-Math.max(a,end));end=Math.max(end,b);}return covered;
+};
+const tileWallOutward=wallOutward;
+wallOutward=function(p,m){
+ for(const t of triangleItems(m)){const left=t.corner[1]==='l',face=t.x+(left?0:t.width);if(p.y>t.y+1e-7&&p.y-1<t.y+t.height-1e-7&&Math.abs(p.x+(left?.5:-.5)-face)<2e-5)return left?-1:1;}
+ // Keep synthetic triangle hits away from the tile-only face/slice routine.
+ return tileWallOutward(p,{...m,triangles:[]});
+};
+function renderTriangle(t,preview=false){
+ const active=t.id===selectedTriangleId&&!preview,poly=S('polygon',{points:triangleVertices(t).map(p=>p.x*TILE+','+p.y*TILE).join(' '),fill:preview?'#c5753255':'#b78050',stroke:active?'#23796a':'#744b2f','stroke-width':active?2.5:1.5,'vector-effect':'non-scaling-stroke','pointer-events':preview?'none':mode==='select'?'auto':'none',...(preview?{}:{'data-triangle-id':t.id,class:'triangle-shape'})});
+ poly.append(S('title',{},'三角形实心碰撞体 · '+t.width+' × '+t.height+' 单位'));svg.append(poly);
+ if(active&&mode==='select'){
+  svg.append(S('rect',{x:t.x*TILE,y:t.y*TILE,width:t.width*TILE,height:t.height*TILE,fill:'none',stroke:'#23796a','stroke-dasharray':'5 4','stroke-width':1,'vector-effect':'non-scaling-stroke','pointer-events':'none'}));
+  svg.append(S('circle',{cx:(t.x+t.width)*TILE,cy:(t.y+t.height)*TILE,r:6/zoom,fill:'white',stroke:'#23796a','stroke-width':2,'vector-effect':'non-scaling-stroke','data-triangle-id':t.id,'data-triangle-part':'resize',class:'handle'}));
+ }
+}
+const annotationOverlay=renderOverlay;
+renderOverlay=function(){annotationOverlay();const first=svg.children[1];const layer=S('g',{'data-triangle-layer':'true'});svg.insertBefore(layer,first||null);for(const t of triangleItems()){if(t.id===selectedTriangleId&&mode==='select')continue;const n=svg.children.length;renderTriangle(t);while(svg.children.length>n)layer.append(svg.children[n]);}const active=selectedTriangle();if(active&&mode==='select')renderTriangle(active);if(trianglePreview)renderTriangle(trianglePreview,true);};
+const annotationPanels=refreshPanels;
+refreshPanels=function(){
+ annotationPanels();const t=selectedTriangle();$('trianglePanel').hidden=!t;if(t){$('emptySelection').hidden=true;$('selectionPanel').hidden=true;for(const [key,field] of Object.entries({x:'X',y:'Y',width:'Width',height:'Height',corner:'Corner'}))$('triangle'+field).value=t[key];}
+ $('triangleCount').textContent=triangleItems().length+' 项';$('triangleList').replaceChildren();
+ for(const t of triangleItems()){const b=document.createElement('button');b.className='object-row';b.classList.toggle('active',t.id===selectedTriangleId);b.textContent=({bl:'◣',br:'◢',tl:'◤',tr:'◥'})[t.corner]+' 三角形 · '+t.width+' × '+t.height+' · ('+t.x+', '+t.y+')';b.onclick=()=>{cancelGesture();selectedId=null;selectedTriangleId=t.id;mode='select';refresh();};$('triangleList').append(b);}
+};
+const annotationHelp=updateHelp;
+updateHelp=function(){annotationHelp();$('triangleSettings').hidden=mode!=='triangle';if(mode==='triangle')$('toolHelp').textContent=$('instruction').textContent='按住左键拖出直角三角形，整数网格吸附；左侧选朝向。V 选择移动，右侧改尺寸；Esc 取消。';};
+const annotationRefresh=refresh;
+refresh=function(){if(!selectedTriangle())selectedTriangleId=null;if(selectedId)selectedTriangleId=null;annotationRefresh();};
+const annotationCancel=cancelGesture;
+cancelGesture=function(){trianglePreview=null;annotationCancel();};
+function deleteTriangle(){cancelGesture();if(!selectedTriangle())return;change(()=>{project.map.triangles=triangleItems().filter(t=>t.id!==selectedTriangleId);selectedTriangleId=null;});}
+$('deleteTriangle').onclick=deleteTriangle;
+for(const [key,field] of Object.entries({x:'X',y:'Y',width:'Width',height:'Height',corner:'Corner'}))$('triangle'+field).onchange=()=>{
+ const t=selectedTriangle();if(!t)return;const next={...t,[key]:key==='corner'?$('triangle'+field).value:Number($('triangle'+field).value)};if(!validTriangle(next,project.map)){toast('请输入整数位置、至少 1 单位的宽高，实体必须完整位于地图内。');refreshPanels();return;}change(()=>Object.assign(t,next));
+};
+function triangleFromDrag(a,b){a=snapPoint(a);b=snapPoint(b);return {id:'preview',x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y),corner:$('triangleDrawCorner').value};}
+svg.addEventListener('pointerdown',e=>{
+ if(gesture||e.button===1||mode==='pan')return;
+ if(mode==='triangle'){
+  e.stopImmediatePropagation();e.preventDefault();if(e.button!==0)return;if(triangleItems().length>=1000){toast('三角形最多 1000 个。');return;}
+  activePointer=e.pointerId;selectedId=null;selectedTriangleId=null;gesture={kind:'triangle-create',before:snapshot(),origin:mapPoint(e)};trianglePreview=triangleFromDrag(gesture.origin,gesture.origin);svg.setPointerCapture(e.pointerId);svg.focus({preventScroll:true});renderOverlay();return;
+ }
+ if(mode==='select'&&e.button===0){const hit=e.target.closest?.('[data-triangle-id]');if(!hit){selectedTriangleId=null;return;}const t=triangleItems().find(t=>t.id===hit.getAttribute('data-triangle-id'));if(!t)return;
+  e.stopImmediatePropagation();e.preventDefault();activePointer=e.pointerId;selectedId=null;selectedTriangleId=t.id;gesture={kind:'triangle-edit',before:snapshot(),origin:mapPoint(e),original:copy(t),resize:hit.getAttribute('data-triangle-part')==='resize'};svg.setPointerCapture(e.pointerId);svg.focus({preventScroll:true});renderOverlay();refreshPanels();
+ }
+},true);
+svg.addEventListener('pointermove',e=>{
+ if(!gesture?.kind.startsWith('triangle-')||e.pointerId!==activePointer)return;e.stopImmediatePropagation();const p=mapPoint(e);
+ if(gesture.kind==='triangle-create')trianglePreview=triangleFromDrag(gesture.origin,p);
+ else{const t=selectedTriangle(),o=gesture.original;if(gesture.resize){t.width=clamp(Math.round(p.x)-o.x,1,project.map.cols-o.x);t.height=clamp(Math.round(p.y)-o.y,1,project.map.rows-o.y);}else{t.x=clamp(o.x+Math.round(p.x-gesture.origin.x),0,project.map.cols-o.width);t.y=clamp(o.y+Math.round(p.y-gesture.origin.y),0,project.map.rows-o.height);}rebuildAutoRoutes();refreshPanels();}
+ renderOverlay();
+},true);
+svg.addEventListener('pointerup',e=>{
+ if(!gesture?.kind.startsWith('triangle-')||e.pointerId!==activePointer)return;e.stopImmediatePropagation();const before=gesture.before;
+ if(gesture.kind==='triangle-create'){const t=triangleFromDrag(gesture.origin,mapPoint(e));if(t.width&&t.height){t.id=id();(project.map.triangles||=([])).push(t);selectedTriangleId=t.id;mode='select';}else toast('拖出至少 1 × 1 单位，单击不会生成实体。');}
+ gesture=null;trianglePreview=null;if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);if(!commit(before))refresh();
+},true);
+window.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]')||e.target.matches?.('input,textarea,select,[contenteditable="true"]')||e.ctrlKey||e.metaKey||e.altKey)return;
+ const k=e.key.toLowerCase();if(k==='t'){e.preventDefault();e.stopImmediatePropagation();selectedTriangleId=null;setMode('triangle');}
+ else if((k==='delete'||k==='backspace')&&selectedTriangle()){e.preventDefault();e.stopImmediatePropagation();deleteTriangle();}
+ else if(k==='escape'){selectedTriangleId=null;}
+},true);
+(function init(){
+ project=starter();initialSnapshot=snapshot();let recovered=false;
+ try{
+  const draft=localStorage.getItem(STORAGE_KEY),legacy=!draft&&(localStorage.getItem('pixelCatWorkbench.triangles.project.v1')||localStorage.getItem('pixelCatWorkbench.editor2Compat.project.v1')||localStorage.getItem('pixelCatWorkbench.project.v1')||localStorage.getItem('pixelCatMapDrawer.v4'));
+  if(draft||legacy){project=parseProject(draft||legacy,true);recovered=true;}
+ }catch{storageOK=false;$('saveState').classList.add('storage-error');$('saveState').textContent='草稿无法恢复，请打开已保存的工程';toast('本机草稿不可用。你仍可打开文件并下载工程。');}
+ buildPalette();refresh();fitView();
+ if(recovered){$('saveState').textContent='已恢复本机草稿 · 可下载工程分享';toast('已恢复上次的本机草稿。');}
+ else if(storageOK)$('saveState').textContent='尚未编辑 · 下载完整工程可分享';
+})();
+</script>
+</body>
+</html>
