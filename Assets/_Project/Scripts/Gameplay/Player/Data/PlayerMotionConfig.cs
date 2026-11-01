@@ -14,9 +14,10 @@ namespace TeachersCat.Gameplay
             float doubleTapWindow = .25f, float dashSpeed = 10f, float dashDuration = .2f,
             float ballSpeed = 4.5f, float idleStretchDelay = 5f,
             float maxPathChordError = .01f, float wallNormalThreshold = .5f,
-            bool bufferUnavailableAirJump = true)
+            bool bufferUnavailableAirJump = true, float jumpDirectionGraceTime = .08f)
         {
             BufferUnavailableAirJump = bufferUnavailableAirJump;
+            JumpDirectionGraceTime = Check(jumpDirectionGraceTime, nameof(jumpDirectionGraceTime), true);
             WalkSpeed = Check(walkSpeed, nameof(walkSpeed), true);
             JumpHeight = Check(jumpHeight, nameof(jumpHeight));
             ApexTime = Check(apexTime, nameof(apexTime));
@@ -46,6 +47,8 @@ namespace TeachersCat.Gameplay
         public float HorizontalRange { get; }
         public float CoyoteTime { get; }
         public float JumpBufferTime { get; }
+        /// <summary>无方向 A 起跳后允许补录方向的时间；零表示关闭。</summary>
+        public float JumpDirectionGraceTime { get; }
         public float MaxPathStep { get; }
         public float GroundProbeDistance { get; }
         public float DoubleTapWindow { get; }

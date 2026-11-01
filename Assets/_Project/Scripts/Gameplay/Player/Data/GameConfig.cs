@@ -12,6 +12,7 @@ namespace TeachersCat.Gameplay
         [SerializeField, Min(0f), Tooltip("完整基础跳跃的参考水平距离，单位为米。")] private float _horizontalRange = 3.286335f;
         [SerializeField, Min(0f), Tooltip("离开地面后仍可起跳的宽限时间，单位为秒。")] private float _coyoteTime = .1f;
         [SerializeField, Min(0f), Tooltip("落地前跳跃输入的保留时间，单位为秒。")] private float _jumpBufferTime = .12f;
+        [SerializeField, Min(0f), Tooltip("无方向 A 跳起跳后可补录一次左右方向的时间，零关闭；不补算水平距离，不用于 B 或墙跳。")] private float _jumpDirectionGraceTime = .08f;
         [SerializeField, Min(.001f), Tooltip("路径碰撞细分的最大步长，单位为米。")] private float _maxPathStep = .1f;
         [SerializeField, Min(0f), Tooltip("初始化和重置时的接地探测距离，单位为米。")] private float _groundProbeDistance = .08f;
         [SerializeField, Tooltip("工作策略：空中无二段跳资格时，新的跳跃按下可在缓冲期限内等待落地后触发 A。")] private bool _bufferUnavailableAirJump = true;
@@ -31,6 +32,6 @@ namespace TeachersCat.Gameplay
             doubleTapWindow: _doubleTapWindow, dashSpeed: _dashSpeed, dashDuration: _dashDuration,
             ballSpeed: _ballSpeed, idleStretchDelay: _idleStretchDelay,
             maxPathChordError: _maxPathChordError, wallNormalThreshold: _wallNormalThreshold,
-            bufferUnavailableAirJump: _bufferUnavailableAirJump);
+            bufferUnavailableAirJump: _bufferUnavailableAirJump, jumpDirectionGraceTime: _jumpDirectionGraceTime);
     }
 }

@@ -201,7 +201,11 @@ namespace TeachersCat.Gameplay
                 switch (command.Kind)
                 {
                     case GameplayInputCommandKind.MoveChanged:
+                        long directionRevision = _rules.JumpDirectionRevision;
                         _rules.AcceptMove(command.Move);
+                        // 补录方向属于本次起跳，不让它同时成为空冲手势首击。
+                        if (_rules.JumpDirectionRevision != directionRevision)
+                            _doubleTap.Reset(command.Move);
                         break;
                     case GameplayInputCommandKind.DirectionPressed:
                     case GameplayInputCommandKind.DirectionReleased:

@@ -123,6 +123,40 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
+        public IEnumerator NeutralJumpCapturesLateDirectionWithoutCountingItAsDashFirstTap()
+        {
+            Assert.That(_player.TryInitialize(PlayerMotionConfig.Default,
+                new ChapterAbilitySet(new[] { SkillIds.Jump, SkillIds.Dash, SkillIds.AirDash }), _path, Spawn), Is.True);
+            _root.SetActive(true);
+            Physics.SyncTransforms();
+            yield return null;
+            yield return Land();
+            float startS = _follower.S;
+            QueueJump(true);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(_player.Snapshot.Jumping, Is.True);
+            Assert.That(_follower.S, Is.EqualTo(startS).Within(.002f));
+            long action = Rules.ActionInstanceId;
+            double now = GameServices.Input.CurrentTime;
+            InputQueue.RecordMove(1, now);
+            InputQueue.RecordDirection(1, true, now);
+            yield return new WaitForFixedUpdate();
+            Assert.That(Rules.JumpDirectionRevision, Is.EqualTo(1));
+            Assert.That(Rules.ActionInstanceId, Is.EqualTo(action));
+            // 补录的首个方向不充当空冲首击，随后仅一次新按下不能触发空冲。
+            InputQueue.RecordMove(0, now + .01);
+            InputQueue.RecordDirection(1, false, now + .01);
+            InputQueue.RecordMove(1, now + .02);
+            InputQueue.RecordDirection(1, true, now + .02);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(_player.Snapshot.DashActive, Is.False);
+            Assert.That(Rules.ActionInstanceId, Is.EqualTo(action));
+            Assert.That(_follower.S, Is.GreaterThan(startS));
+        }
+
+        [UnityTest]
         public IEnumerator OppositeOverlapDirectionEdgesStartDashInControllerFixedStep()
         {
             Assert.That(_player.TryInitialize(PlayerMotionConfig.Default,
