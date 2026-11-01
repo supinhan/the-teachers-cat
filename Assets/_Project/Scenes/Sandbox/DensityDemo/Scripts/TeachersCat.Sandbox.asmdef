@@ -2,6 +2,8 @@
     "name": "TeachersCat.Sandbox",
     "rootNamespace": "TeachersCat.Sandbox",
     "references": [
+        "TeachersCat.Core",
+        "TeachersCat.Gameplay",
         "TeachersCat.Rendering",
         "Unity.InputSystem",
         "Unity.RenderPipelines.Core.Runtime",
