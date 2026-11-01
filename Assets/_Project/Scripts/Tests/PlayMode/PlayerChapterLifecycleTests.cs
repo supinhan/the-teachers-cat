@@ -65,7 +65,7 @@ namespace TeachersCat.Tests
                 var skill = ScriptableObject.CreateInstance<SkillDefinition>();
                 Field(typeof(SkillDefinition), "_id").SetValue(skill, id);
                 Field(typeof(SkillDefinition), "_unlockChapter").SetValue(skill,
-                    id == SkillIds.Jump ? 1 : id == SkillIds.DoubleJump ? 2 : 7);
+                    id == SkillIds.Jump ? 1 : id == SkillIds.DoubleJump ? 2 : 5);
                 Field(typeof(SkillDefinition), "_dependencies").SetValue(skill,
                     id == SkillIds.DoubleJump ? new[] { SkillIds.Jump } : new string[0]);
                 _skills.Add(skill);
@@ -74,7 +74,7 @@ namespace TeachersCat.Tests
             Field(typeof(ChapterDatabase), "_chapters").SetValue(_database, new[]
             {
                 new ChapterDefinition(1, true), new ChapterDefinition(2, true),
-                new ChapterDefinition(5, false), new ChapterDefinition(7, false)
+                new ChapterDefinition(4, false), new ChapterDefinition(5, false)
             });
             Assert.That(_database.Validate(), Is.Empty, "fixture 必须满足完整技能目录和依赖校验。");
 
@@ -305,11 +305,11 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
-        public IEnumerator ChapterSevenInputStaysDisabledAcrossRecovery()
+        public IEnumerator ChapterFourInputStaysDisabledAcrossRecovery()
         {
-            NewDirector(7);
+            NewDirector(4);
             yield return null;
-            yield return ExerciseBlockedRecovery(7, true);
+            yield return ExerciseBlockedRecovery(4, true);
         }
 
         [UnityTest]
@@ -340,7 +340,7 @@ namespace TeachersCat.Tests
             float elapsed = rules.JumpElapsed;
             int pending = GameServices.Input.PendingCommandCount;
             LogAssert.Expect(LogType.Error, new Regex(@"\[PlayerRuntimeSetup\].*进入章节失败"));
-            Assert.That(_setup.TryEnterChapter(_config, _database, 6, _path, _spawn.position + Vector3.right * 3), Is.False);
+            Assert.That(_setup.TryEnterChapter(_config, _database, 3, _path, _spawn.position + Vector3.right * 3), Is.False);
             Assert.That(_player.transform.position, Is.EqualTo(position));
             Assert.That(_player.transform.rotation, Is.EqualTo(rotation));
             Assert.That(_setup.CurrentChapterId, Is.EqualTo(2));
@@ -357,7 +357,7 @@ namespace TeachersCat.Tests
         [UnityTest]
         public IEnumerator FailedDirectorStartDoesNotFallBackOrAutoEnablePlayer()
         {
-            NewDirector(6); // 有效范围内但数据库未定义，不能回落到旧 Sandbox Start。
+            NewDirector(3); // 有效范围内但数据库未定义，不能回落到旧 Sandbox Start。
             LogAssert.Expect(LogType.Error, new Regex(@"\[PlayerRuntimeSetup\].*进入章节失败"));
             yield return null;
             Assert.That(_player.IsReady, Is.False);

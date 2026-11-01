@@ -10,13 +10,12 @@ using UnityEngine.TestTools;
 
 namespace TeachersCat.Tests
 {
-    /// <summary>真实正式场景入口验收；依赖 Builder 完成六个单路径章节的迁移。</summary>
+    /// <summary>真实正式场景入口验收；五个章节均为单路径。</summary>
     public sealed class PlayerChapterSceneEntryTests
     {
         private static readonly string[] SceneNames =
         {
-            "Ch02_Rain", "Ch03_PianoRoom", "Ch04_Classroom",
-            "Ch05_LateNight", "Ch06_Student", "Ch07_End"
+            "Ch01_Funeral", "Ch02_Rain", "Ch03_PianoRoom", "Ch04_Classroom", "Ch05_LateNight"
         };
 
         private bool _inputWasEnabled;
@@ -42,7 +41,7 @@ namespace TeachersCat.Tests
         {
             for (int i = 0; i < SceneNames.Length; i++)
             {
-                int chapterId = i + 2;
+                int chapterId = i + 1;
                 string scenePath = "Assets/_Project/Scenes/Chapters/" + SceneNames[i] + ".unity";
                 Assert.That(SceneManager.GetSceneByPath(scenePath).isLoaded, Is.False,
                     "验收场景已加载，不能由测试接管并卸载：" + scenePath);
@@ -86,7 +85,7 @@ namespace TeachersCat.Tests
                     Assert.That(setup.CurrentChapterId, Is.EqualTo(chapterId), scenePath);
                     // Other loaded chapters may also own the global input gate.
                     Assert.That(setup.IsChapterInputEnabled,
-                        Is.EqualTo(chapterId != 5 && chapterId != 7), scenePath);
+                        Is.True, scenePath);
                     Assert.That(Read<PlayerController>(director, "_player"), Is.SameAs(player));
                     Assert.That(Read<GameplayPath>(director, "_path"), Is.SameAs(path));
                     PathFollower follower = player.GetComponent<PathFollower>();
@@ -117,12 +116,12 @@ namespace TeachersCat.Tests
                     Assert.That(Read<GameConfig>(setup, "_gameConfig"), Is.SameAs(config));
                     Assert.That(Read<ChapterDatabase>(setup, "_chapterDatabase"), Is.SameAs(database));
                     Assert.That(database.Validate(), Is.Empty, scenePath);
-                    Assert.That(Read<ChapterDefinition[]>(database, "_chapters"), Has.Length.EqualTo(7));
+                    Assert.That(Read<ChapterDefinition[]>(database, "_chapters"), Has.Length.EqualTo(5));
                     Assert.That(Read<SkillDefinition[]>(database, "_skills"), Has.Length.EqualTo(SkillIds.All.Count));
-                    for (int id = 1; id <= 7; id++)
+                    for (int id = 1; id <= 5; id++)
                     {
                         Assert.That(database.TryGetChapter(id, out ChapterDefinition chapter), Is.True);
-                        Assert.That(chapter.PlayerInputEnabled, Is.EqualTo(id != 5 && id != 7));
+                        Assert.That(chapter.PlayerInputEnabled, Is.True);
                         Assert.That(database.TryGetSkillsFor(id, out _, out var errors), Is.True,
                             "章 " + id + "：" + string.Join("；", errors));
                     }
