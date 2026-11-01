@@ -14,9 +14,8 @@ namespace TeachersCat.Gameplay
         /// <summary>由外层每步注入真实脚下表面；只影响接地行走，不修改空中固定弹道或短冲。</summary>
         public void SetGroundSurface(GroundSurfaceMotion surface) => _groundSurface = surface;
         private int _lockedDirection;
-        private bool _jumpDirectionOpen;
-        /// <summary>方向补录的版本供输入层切断同一次方向手势，不修改动作编号。</summary>
-        public long JumpDirectionRevision { get; private set; }
+        /// <summary>跳跃的当前水平速度；松开方向时保持，不含冲刺速度。</summary>
+        public float AirHorizontalSpeed { get; private set; }
         private float _coyoteRemaining;
         private float _bufferRemaining;
         private long _pendingJump;
@@ -116,22 +115,6 @@ namespace TeachersCat.Gameplay
             float next = move > .01f ? 1 : move < -.01f ? -1 : 0;
             if (next != 0 || next != _move) NotifyActivity();
             _move = next;
-            TryCaptureJumpDirection();
-        }
-
-        private void TryCaptureJumpDirection()
-        {
-            if (!_jumpDirectionOpen) return;
-            if (!_jumping || JumpPhase != JumpPhase.A || JumpElapsed > _config.JumpDirectionGraceTime + .000001f)
-            {
-                _jumpDirectionOpen = false;
-                return;
-            }
-            if (_move == 0) return;
-            _lockedDirection = (int)_move;
-            Facing = _lockedDirection;
-            _jumpDirectionOpen = false;
-            JumpDirectionRevision++;
         }
         /// <summary>只缓存合法方向的动作意图；能力与空冲次数一律在 BeginStep 鉴权。</summary>
         public void AcceptDash(int direction)
@@ -152,8 +135,6 @@ namespace TeachersCat.Gameplay
             // B 资格必须在新按下发生时就成立，不能把起跳前同批输入带到 A 段变成 B。
             _pendingWallEligible = WallJumpArmed && sequence > _wallRefreshSequence;
             _pendingBEligible = CanDoubleJump;
-            // 已收到下一次有效跳跃边沿后，不能用随后方向改写前一段 A 的锁向再继承给 B。
-            if (_pendingBEligible || _pendingWallEligible) _jumpDirectionOpen = false;
             if (!IsGrounded && !(_coyoteAvailable && _coyoteRemaining > 0) &&
                 !_pendingWallEligible && !_pendingBEligible && !_config.BufferUnavailableAirJump) return;
             _pendingJump = sequence;
@@ -170,7 +151,6 @@ namespace TeachersCat.Gameplay
         public void ClearInput(float move = 0, bool jumpHeld = false)
         {
             NotifyActivity();
-            _jumpDirectionOpen = false;
             AcceptMove(move);
             _crouchHeld = false;
             _jumpHeld = jumpHeld;
@@ -184,7 +164,7 @@ namespace TeachersCat.Gameplay
         public void Reset(bool grounded)
         {
             ClearInput();
-            GroundSpeed = 0; _groundSurface = GroundSurfaceMotion.Normal;
+            GroundSpeed = 0; AirHorizontalSpeed = 0; _groundSurface = GroundSurfaceMotion.Normal;
             IdleStretchStartedThisStep = false; IdleStretchActionId = 0;
             IsGrounded = grounded; VerticalSpeed = 0; _jumping = false;
             JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
@@ -237,8 +217,9 @@ namespace TeachersCat.Gameplay
                 _bAvailable = !startB && _abilities.Contains(SkillIds.DoubleJump);
                 _pendingBEligible = false;
                 JumpElapsed = 0;
-                _jumpDirectionOpen = !startWall && !startB && _lockedDirection == 0 && _config.JumpDirectionGraceTime > 0;
-                TryCaptureJumpDirection();
+                // 中立 B 继承当前空中速度；新 A/墙跳按初始方向建立速度，随后统一空中操控。
+                if (!startB || _pendingJumpDirection != 0)
+                    AirHorizontalSpeed = _lockedDirection * _config.HorizontalJumpSpeed;
                 if (_lockedDirection != 0) Facing = _lockedDirection;
                 VerticalSpeed = _config.JumpSpeed;
                 ActionInstanceId++;
@@ -270,7 +251,20 @@ namespace TeachersCat.Gameplay
                 if (_move != 0) Facing = (int)_move;
                 VerticalSpeed = 0;
             }
-            else horizontal = _jumping ? _lockedDirection * _config.HorizontalJumpSpeed : _lockedDirection * _config.WalkSpeed;
+            else if (_jumping)
+            {
+                if (_move != 0)
+                {
+                    float target = _move * _config.HorizontalJumpSpeed;
+                    if (_config.InstantAirControl) AirHorizontalSpeed = target;
+                    else if (_config.AirControlAcceleration > 0)
+                        AirHorizontalSpeed = MoveTowards(AirHorizontalSpeed, target, _config.AirControlAcceleration, dt);
+                }
+                // 中立输入保持速度，不引入空中摩擦。
+                horizontal = AirHorizontalSpeed;
+                if (horizontal != 0) Facing = Math.Sign(horizontal);
+            }
+            else horizontal = _lockedDirection * _config.WalkSpeed;
             float dy = IsGrounded ? -.5f * _config.Gravity * dt * dt : VerticalSpeed * dt - .5f * _config.Gravity * dt * dt;
             if (!IsGrounded) VerticalSpeed -= _config.Gravity * dt;
             return new PathMotionRequest(horizontal * dt, dy);
@@ -306,7 +300,7 @@ namespace TeachersCat.Gameplay
         private void StartDash(int direction)
         {
             GroundSpeed = 0;
-            _jumpDirectionOpen = false;
+            AirHorizontalSpeed = 0;
             DashActive = true; DashAirborne = !IsGrounded; DashFall = false;
             DashBlocked = false; DashElapsed = 0; _dashDirection = direction;
             Facing = direction; _lockedDirection = direction;
@@ -380,8 +374,7 @@ namespace TeachersCat.Gameplay
             if (grounded)
             {
                 LandedThisStep = !wasGrounded;
-                _jumping = false; VerticalSpeed = 0;
-                _jumpDirectionOpen = false;
+                _jumping = false; VerticalSpeed = 0; AirHorizontalSpeed = 0;
                 JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
                 _pendingBEligible = false;
                 _wallJumpArmed = false; _pendingWallEligible = false;

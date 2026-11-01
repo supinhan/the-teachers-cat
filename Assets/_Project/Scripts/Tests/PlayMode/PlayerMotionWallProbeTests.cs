@@ -268,6 +268,8 @@ namespace TeachersCat.Tests
             Assert.That(refreshed, Is.True);
             Assert.That(rules.WallJumpArmed, Is.True);
             rules.ReleaseJump();
+            // 新空中操控允许立即按回墙；本例验证松键后仍保留墙跳离墙初速。
+            rules.AcceptMove(0);
             rules.PressJump(2);
             PathMotionRequest away = rules.BeginStep(.02f);
             Assert.That(rules.WallJumpStartedThisStep, Is.True);

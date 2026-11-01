@@ -46,16 +46,23 @@ namespace TeachersCat.Tests
             Assert.That(y, Is.EqualTo(c.JumpSpeed * .6f - .5f * c.Gravity * .36f).Within(.0001f));
             Assert.That(s, Is.EqualTo(c.HorizontalJumpSpeed * .6f).Within(.0001f));
         }
-        [Test] public void BCanReverseOnlyAtStartAndNeutralInheritsA()
+        [Test] public void AAndBCanReverseContinuouslyAndNeutralBInheritsCurrentVelocity()
         {
+            float speed = PlayerMotionConfig.Default.HorizontalJumpSpeed;
             var r = NewRules(); r.AcceptMove(1); r.PressJump(1); Step(r);
-            r.AcceptMove(-1); Assert.That(Step(r).DeltaS, Is.GreaterThan(0));
+            r.AcceptMove(-1);
+            Assert.That(Step(r).DeltaS, Is.EqualTo(-speed * .02f).Within(.00001f));
             r.ReleaseJump(); r.PressJump(2); r.AcceptMove(1);
-            Assert.That(Step(r).DeltaS, Is.LessThan(0));
-            Assert.That(Step(r).DeltaS, Is.LessThan(0));
-            r = NewRules(); r.AcceptMove(-1); r.PressJump(1); Step(r);
+            Assert.That(Step(r).DeltaS, Is.EqualTo(speed * .02f).Within(.00001f));
+            Assert.That(r.JumpPhase, Is.EqualTo(JumpPhase.B));
+            r.AcceptMove(-1);
+            Assert.That(Step(r).DeltaS, Is.EqualTo(-speed * .02f).Within(.00001f));
+            Assert.That(r.ActionInstanceId, Is.EqualTo(2));
+            r = NewRules(); r.AcceptMove(1); r.PressJump(1); Step(r);
+            r.AcceptMove(-1); Step(r);
             r.AcceptMove(0); r.ReleaseJump(); r.PressJump(2);
-            Assert.That(Step(r).DeltaS, Is.LessThan(0));
+            Assert.That(Step(r).DeltaS, Is.EqualTo(-speed * .02f).Within(.00001f));
+            Assert.That(r.AirHorizontalSpeed, Is.EqualTo(-speed).Within(.00001f));
         }
         [Test] public void NaturalFallAndPermissionRevocationDoNotGrantB()
         {

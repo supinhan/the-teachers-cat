@@ -123,7 +123,7 @@ namespace TeachersCat.Tests
         }
 
         [UnityTest]
-        public IEnumerator NeutralJumpCapturesLateDirectionWithoutCountingItAsDashFirstTap()
+        public IEnumerator AirSteeringReversesAndKeepsSpeedWhenInputReleased()
         {
             Assert.That(_player.TryInitialize(PlayerMotionConfig.Default,
                 new ChapterAbilitySet(new[] { SkillIds.Jump, SkillIds.Dash, SkillIds.AirDash }), _path, Spawn), Is.True);
@@ -142,18 +142,25 @@ namespace TeachersCat.Tests
             InputQueue.RecordMove(1, now);
             InputQueue.RecordDirection(1, true, now);
             yield return new WaitForFixedUpdate();
-            Assert.That(Rules.JumpDirectionRevision, Is.EqualTo(1));
+            Assert.That(Rules.AirHorizontalSpeed, Is.GreaterThan(0));
             Assert.That(Rules.ActionInstanceId, Is.EqualTo(action));
-            // 补录的首个方向不充当空冲首击，随后仅一次新按下不能触发空冲。
-            InputQueue.RecordMove(0, now + .01);
+            // 单次反向只是空中操控，不触发冲刺；松键后保持刚获得的负方向速度。
+            InputQueue.RecordMove(-1, now + .01);
             InputQueue.RecordDirection(1, false, now + .01);
-            InputQueue.RecordMove(1, now + .02);
-            InputQueue.RecordDirection(1, true, now + .02);
+            InputQueue.RecordDirection(-1, true, now + .01);
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
             Assert.That(_player.Snapshot.DashActive, Is.False);
             Assert.That(Rules.ActionInstanceId, Is.EqualTo(action));
-            Assert.That(_follower.S, Is.GreaterThan(startS));
+            Assert.That(Rules.AirHorizontalSpeed, Is.LessThan(0));
+            float beforeReleaseS = _follower.S;
+            float speed = Rules.AirHorizontalSpeed;
+            InputQueue.RecordMove(0, now + .02);
+            InputQueue.RecordDirection(-1, false, now + .02);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(Rules.AirHorizontalSpeed, Is.EqualTo(speed));
+            Assert.That(_follower.S, Is.LessThan(beforeReleaseS));
         }
 
         [UnityTest]
