@@ -157,16 +157,20 @@ namespace TeachersCat.Rendering
                 for (int i = 1; i < n - 1; i++) AddTriangleFacing(start, start + i, start + i + 1, normal);
             }
 
-            var centroid = Vector2.zero;
-            foreach (var p in points) centroid += p;
-            centroid /= n;
+            // 按多边形绕向确定外法线；内凹圆角的弧线会越过形心，不能用"背离形心"判断
+            float area = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a = points[i], b = points[(i + 1) % n];
+                area += a.x * b.y - b.x * a.y;
+            }
+            float side = area > 0 ? 1 : -1;
             float u = 0;
             for (int i = 0; i < n; i++)
             {
                 Vector2 a = points[i], b = points[(i + 1) % n];
                 var edge = b - a;
-                var outward = new Vector2(edge.y, -edge.x).normalized;
-                if (Vector2.Dot(outward, (a + b) / 2 - centroid) < 0) outward = -outward;
+                var outward = new Vector2(edge.y, -edge.x).normalized * side;
                 var normal = new Vector3(outward.x, outward.y, 0);
                 float len = edge.magnitude;
                 int start = _vertices.Count;
