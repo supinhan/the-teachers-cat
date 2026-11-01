@@ -12,7 +12,7 @@ namespace TeachersCat.Gameplay
         [SerializeField] private PlayerController _player;
         [SerializeField] private GameConfig _gameConfig;
         [SerializeField] private ChapterDatabase _chapterDatabase;
-        [SerializeField, Range(1, 7)] private int _chapterId = 1;
+        [SerializeField, Range(1, 5)] private int _chapterId = 1;
         [SerializeField] private GameplayPath _path;
         [SerializeField] private Transform _spawnTransform;
 

@@ -22,8 +22,7 @@ namespace TeachersCat.Editor
         {
             Chapters + "Ch01_Funeral.unity", Chapters + "Ch02_Rain.unity",
             Chapters + "Ch03_PianoRoom.unity", Chapters + "Ch04_Classroom.unity",
-            Chapters + "Ch05_LateNight.unity", Chapters + "Ch06_Student.unity",
-            Chapters + "Ch07_End.unity", Sandbox + "PlayerMotionStraight.unity"
+            Chapters + "Ch05_LateNight.unity", Sandbox + "PlayerMotionStraight.unity"
         };
         private static readonly string[] LegacyFloats = { "_runSpeed", "_jumpHeight", "_gravity", "_coyoteTime", "_jumpBufferTime" };
         private static readonly string[] DebugFlags = { "OverrideChapter", "Jump", "DoubleJump", "WallReset", "Dash", "AirDash", "Roll", "Crouch", "IdleStretch" };
