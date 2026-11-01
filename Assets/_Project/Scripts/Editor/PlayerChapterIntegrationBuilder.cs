@@ -20,8 +20,8 @@ namespace TeachersCat.Editor
         private const string ConfigPath = Destination + "/GameConfig_Player.asset";
         private const string DatabasePath = Destination + "/ChapterDatabase_Player.asset";
         private const string Prefix = "[PlayerChapterIntegrationBuilder] ";
-        private static readonly string[] Names = { "Ch02_Rain", "Ch03_PianoRoom", "Ch04_Classroom", "Ch05_LateNight", "Ch06_Student", "Ch07_End" };
-        private static readonly string[] Guids = { "0e30acbfb8eece845b2e1d106e9ed384", "63c30f661bdec624a8e4d1b0adfeeaa6", "69f734ab584dccd44b5b8afb310ff007", "e0f24092ebf3dc54cb1a856610b5a87b", "c3e698755fe6abd46b61743d5de4bd73", "71f5c1868a329424d88320ecd5e4b2e9" };
+        private static readonly string[] Names = { "Ch02_Rain", "Ch03_PianoRoom", "Ch04_Classroom", "Ch05_LateNight" };
+        private static readonly string[] Guids = { "0e30acbfb8eece845b2e1d106e9ed384", "63c30f661bdec624a8e4d1b0adfeeaa6", "69f734ab584dccd44b5b8afb310ff007", "e0f24092ebf3dc54cb1a856610b5a87b" };
 
         private sealed class AssetPlan : IDisposable
         {
@@ -189,12 +189,12 @@ namespace TeachersCat.Editor
         {
             var data = new SerializedObject(database);
             SerializedProperty chapters = Field(data, "_chapters");
-            chapters.arraySize = 7;
-            for (int i = 0; i < 7; i++)
+            chapters.arraySize = 5;
+            for (int i = 0; i < 5; i++)
             {
                 SerializedProperty chapter = chapters.GetArrayElementAtIndex(i);
                 chapter.FindPropertyRelative("_chapterId").intValue = i + 1;
-                chapter.FindPropertyRelative("_playerInputEnabled").boolValue = i != 4 && i != 6;
+                chapter.FindPropertyRelative("_playerInputEnabled").boolValue = true;
             }
             SerializedProperty skills = Field(data, "_skills");
             skills.arraySize = SkillIds.All.Count;
@@ -208,9 +208,9 @@ namespace TeachersCat.Editor
             var errors = plan.Database.Validate();
             if (errors.Count != 0) throw new InvalidOperationException(Prefix + "正式数据库无效：\n" + string.Join("\n", errors));
             var serialized = new SerializedObject(plan.Database);
-            if (Field(serialized, "_chapters").arraySize != 7) throw new InvalidOperationException(Prefix + "正式数据库必须包含完整七章。");
-            for (int id = 1; id <= 7; id++)
-                if (!plan.Database.TryGetChapter(id, out ChapterDefinition chapter) || chapter.PlayerInputEnabled != (id != 5 && id != 7))
+            if (Field(serialized, "_chapters").arraySize != 5) throw new InvalidOperationException(Prefix + "正式数据库必须包含完整五章。");
+            for (int id = 1; id <= 5; id++)
+                if (!plan.Database.TryGetChapter(id, out ChapterDefinition chapter) || !chapter.PlayerInputEnabled)
                     throw new InvalidOperationException(Prefix + "正式数据库章节输入不符合约定：" + id + "；已有资源不覆盖，请手工修正。");
             SerializedProperty skills = Field(serialized, "_skills");
             var expected = new HashSet<Object>();

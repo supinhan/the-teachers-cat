@@ -22,11 +22,7 @@ MonoBehaviour:
   - _chapterId: 4
     _playerInputEnabled: 1
   - _chapterId: 5
-    _playerInputEnabled: 0
-  - _chapterId: 6
     _playerInputEnabled: 1
-  - _chapterId: 7
-    _playerInputEnabled: 0
   _skills:
   - {fileID: 11400000, guid: e1147ccc399ac864488946dce353e7f6, type: 2}
   - {fileID: 11400000, guid: 143ca9771d8d09c41922509f9b1cac78, type: 2}

@@ -20,12 +20,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Chapters/Ch05_LateNight.unity
     guid: e0f24092ebf3dc54cb1a856610b5a87b
-  - enabled: 1
-    path: Assets/_Project/Scenes/Chapters/Ch06_Student.unity
-    guid: c3e698755fe6abd46b61743d5de4bd73
-  - enabled: 1
-    path: Assets/_Project/Scenes/Chapters/Ch07_End.unity
-    guid: 71f5c1868a329424d88320ecd5e4b2e9
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

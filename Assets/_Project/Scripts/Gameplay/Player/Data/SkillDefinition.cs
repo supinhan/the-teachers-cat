@@ -9,7 +9,7 @@ namespace TeachersCat.Gameplay
     public sealed class SkillDefinition : ScriptableObject
     {
         [SerializeField, Tooltip("稳定且区分大小写的技能标识，须使用既定标识。")] private string _id;
-        [SerializeField, Range(0, 7), Tooltip("解锁章节必须为1–7；默认0表示尚未配置并会校验报错，不表示禁用，也不会自动指定章节。Jump必须为1。")] private int _unlockChapter = 0;
+        [SerializeField, Range(0, 5), Tooltip("解锁章节必须为1–5；默认0表示尚未配置并会校验报错，不表示禁用，也不会自动指定章节。Jump必须为1。")] private int _unlockChapter = 0;
         [SerializeField, Tooltip("前置技能标识列表，不得循环依赖或晚于当前技能解锁。")] private string[] _dependencies = Array.Empty<string>();
         [SerializeField, Tooltip("技能名称的本地化键。")] private string _nameKey;
         [SerializeField, Tooltip("技能描述的本地化键。")] private string _descriptionKey;

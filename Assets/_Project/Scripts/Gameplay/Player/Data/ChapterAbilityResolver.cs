@@ -7,7 +7,7 @@ namespace TeachersCat.Gameplay
     public static class ChapterAbilityResolver
     {
         public const int FirstChapter = 1;
-        public const int LastChapter = 7;
+        public const int LastChapter = 5;
 
         public static IReadOnlyList<string> Validate(IEnumerable<SkillRule> rules)
         {
@@ -20,9 +20,9 @@ namespace TeachersCat.Gameplay
             foreach (SkillRule rule in map.Values)
             {
                 if (rule.UnlockChapter == 0)
-                    errors.Add("[ChapterAbilityResolver] " + rule.Id + "：解锁章节尚未配置（0）；必须明确配置为1–7，0不表示禁用。");
+                    errors.Add("[ChapterAbilityResolver] " + rule.Id + "：解锁章节尚未配置（0）；必须明确配置为1–5，0不表示禁用。");
                 else if (rule.UnlockChapter < FirstChapter || rule.UnlockChapter > LastChapter)
-                    errors.Add("[ChapterAbilityResolver] " + rule.Id + "：解锁章节必须为1–7。");
+                    errors.Add("[ChapterAbilityResolver] " + rule.Id + "：解锁章节必须为1–5。");
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 foreach (string dep in rule.Dependencies)
                 {
@@ -55,7 +55,7 @@ namespace TeachersCat.Gameplay
             var snapshot = rules == null ? null : new List<SkillRule>(rules);
             var messages = new List<string>(Validate(snapshot));
             if (chapterId < FirstChapter || chapterId > LastChapter)
-                messages.Add("[ChapterAbilityResolver] 当前章节标识必须为1–7：" + chapterId + ".");
+                messages.Add("[ChapterAbilityResolver] 当前章节标识必须为1–5：" + chapterId + ".");
             errors = messages.AsReadOnly();
             abilities = ChapterAbilitySet.Empty;
             if (messages.Count != 0) return false;

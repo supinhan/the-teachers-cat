@@ -67,7 +67,7 @@ namespace TeachersCat.Tests
             List<SkillRule> rules = Rules();
             Replace(rules, new SkillRule(SkillIds.Dash, 3));
             Replace(rules, new SkillRule(SkillIds.AirDash, 4, new[] { SkillIds.Jump, SkillIds.Dash }));
-            Assert.That(ChapterAbilityResolver.Resolve(7, rules).Contains(SkillIds.AirDash), Is.True);
+            Assert.That(ChapterAbilityResolver.Resolve(5, rules).Contains(SkillIds.AirDash), Is.True);
             ChapterAbilitySet early = ChapterAbilityResolver.Resolve(1, rules);
             Assert.That(early.Count, Is.EqualTo(SkillIds.All.Count - 2));
             Assert.That(early.Contains(SkillIds.Jump), Is.True);
@@ -98,7 +98,7 @@ namespace TeachersCat.Tests
 
         [TestCase(0)]
         [TestCase(2)]
-        [TestCase(7)]
+        [TestCase(5)]
         public void FormalJumpMustUnlockInChapterOne(int chapter)
         {
             var rules = Rules();
@@ -114,7 +114,7 @@ namespace TeachersCat.Tests
             rules.Add(new SkillRule("Unknown"));
             rules.Add(new SkillRule(SkillIds.Jump, 1));
             Replace(rules, new SkillRule(SkillIds.Dash, 8));
-            AssertInvalid(rules, "缺少技能 ID：DoubleJump", "未知或空的技能 ID", "重复的技能 ID", "1–7");
+            AssertInvalid(rules, "缺少技能 ID：DoubleJump", "未知或空的技能 ID", "重复的技能 ID", "1–5");
             Assert.That(ChapterAbilityResolver.TryResolve(0, Rules(), out var abilities, out _), Is.False);
             Assert.That(abilities.Count, Is.Zero);
         }
@@ -197,7 +197,7 @@ namespace TeachersCat.Tests
                 var skill = skills.GetArrayElementAtIndex(i).objectReferenceValue as SkillDefinition;
                 Assert.That(skill, Is.Not.Null);
                 Assert.That(ids.Add(skill.Id), Is.True, "技能条目不得重复或丢失");
-                Assert.That(skill.UnlockChapter, Is.InRange(0, 7));
+                Assert.That(skill.UnlockChapter, Is.InRange(0, 5));
             }
             Assert.That(ids, Is.EquivalentTo(SkillIds.All));
             bool valid = database.Validate().Count == 0;
@@ -252,7 +252,7 @@ namespace TeachersCat.Tests
         {
             string message = string.Join("\n", ChapterAbilityResolver.Validate(rules));
             foreach (string fragment in expected) StringAssert.Contains(fragment, message);
-            Assert.That(ChapterAbilityResolver.TryResolve(7, rules, out var abilities, out _), Is.False);
+            Assert.That(ChapterAbilityResolver.TryResolve(5, rules, out var abilities, out _), Is.False);
             Assert.That(abilities.Count, Is.Zero);
         }
 
