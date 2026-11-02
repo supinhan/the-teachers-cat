@@ -605,6 +605,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 938264226}
+  - component: {fileID: 1993133484}
   m_Layer: 0
   m_Name: PlayerSpawn
   m_TagString: Untagged
@@ -638,6 +639,7 @@ GameObject:
   - component: {fileID: 1181300082}
   - component: {fileID: 1066191641}
   - component: {fileID: 1224053569}
+  - component: {fileID: 1229305066}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -846,8 +848,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _spriteRenderer: {fileID: 1740279876}
-  _ppu: 32
-  _artFacesLeft: 1
+  _ppu: 160
+  _artFacesLeft: 0
   _dashEffect: {fileID: 0}
   _dashBlockedEffect: {fileID: 0}
   _idleStretchEffect: {fileID: 0}
@@ -1092,7 +1094,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3650825c9a3740e9b2106b901fab6fbb, type: 2}
+  - {fileID: 2100000, guid: 0ce29cd04ffd43d1a13dfb377dca43cb, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1254,6 +1256,185 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d233c4afbbfc48b18a83abf3ce7170f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerPlatformStepPreparation
+--- !u!114 &1229305066
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1014630076}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34d2651a543b4d05bf86d5d8abcd3ef5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerSpriteFlipbook
+  _renderer: {fileID: 1740279876}
+  _idle:
+  - {fileID: 2800000, guid: 496e45cbb5c43e94c9a5a2e59e51b2df, type: 3}
+  - {fileID: 2800000, guid: 64d8e4bb994717a4ebba589f19b67a95, type: 3}
+  - {fileID: 2800000, guid: 69385d60743964f4e93052c73baad4b0, type: 3}
+  - {fileID: 2800000, guid: ed96923df7234914a81defcd73437c31, type: 3}
+  - {fileID: 2800000, guid: e04d42888aeac364e830fdb7710fa0da, type: 3}
+  - {fileID: 2800000, guid: ad73ab3fb2fb84741bd0ed44ce864563, type: 3}
+  - {fileID: 2800000, guid: 496c40422c386384bb39e184a8ab0585, type: 3}
+  _run:
+  - {fileID: 2800000, guid: 1f1eba54d75e2ee4ebdd05432459af37, type: 3}
+  - {fileID: 2800000, guid: fb5d6ed23eeea3c4eaac17d16d66610b, type: 3}
+  - {fileID: 2800000, guid: d63a32fcec3be4041b4d21f4df6e76b3, type: 3}
+  - {fileID: 2800000, guid: 281c51d806a7591488ae99edb49c8e0c, type: 3}
+  - {fileID: 2800000, guid: cabec2cfdba1b124d9b9115948f90eb6, type: 3}
+  - {fileID: 2800000, guid: 08aefffc02876664b8e984e0e6e87826, type: 3}
+  - {fileID: 2800000, guid: c5e13421b284de1469a21cd218f58e0f, type: 3}
+  _idleFps: 6
+  _runFps: 12
+  _runReferenceSpeed: 4.5
+  _runThreshold: 0.1
+  _airFrame: 3
+  _feetInset: 0.5
+--- !u!114 &1195530658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 174224013}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b91 \u00b7 \u4eba\u7fa4\u8bae\u8bba"
+  _text: "\u4eba\u7fa4\uff1a\u8fd9\u662f\u8001\u5e08\u6536\u517b\u7684\u90a3\u53ea\u5c0f\u732b\u5427\n\u4eba\u7fa4\uff1a\u771f\u53ef\u601c\u554a...\n\u4eba\u7fa4\uff1a\u597d\u50cf\u672c\u6765\u662f\u4e00\u53ea\u6d41\u6d6a\u732b\n\u4eba\u7fa4\uff1a\u5b83\u5e94\u8be5\u4e5f\u5f88\u820d\u4e0d\u5f97..."
+  _color: {r: 1, g: 0.85, b: 0.3, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &1976218612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 143126177}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b92 \u00b7 \u8001\u5e08\u8d70\u8fdc"
+  _text: "\u955c\u5934\u7f13\u7f13\u53f3\u79fb\uff0c\u8ffd\u4e0a\u8d70\u8def\u7684\u8001\u5e08\u540e\u505c\u4e0b\uff0c\u8001\u5e08\u6e10\u9690\u6d88\u5931 \u2192 \u6e10\u9690\u9ed1\u5c4f\n\u5b57\u5e55\uff1a\u8001\u5e08...\u4f60\u60f3\u53bb\u4ec0\u4e48\u5730\u65b9\uff1f / \u7b49\u7b49\u6211\n\u6e38\u620f\u753b\u9762\u6e10\u663e"
+  _color: {r: 1, g: 0.85, b: 0.3, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &1613762620
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 158004323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b93 \u00b7 \u7a97\u5185\u4ea4\u8c08"
+  _text: "\u5c4f\u5e55\u53f3\u8fb9\u4e00\u6247\u7a97\u6237\u91cc\u4f20\u6765\u4ea4\u8c08\n\u4ea4\u8c08\uff1a\u4f60\u542c\u8bf4\u4e86\u5417\uff0c\u90a3\u4e2a\u97f3\u4e50\u8001\u5e08\u521a\u53bb\u4e16\u4e86\n\u4ea4\u8c08\uff1a\u554a...\u90a3\u4e48\u5e74\u8f7b\u7684\u4eba\uff0c\u53ef\u60dc\u4e86\n\u4ea4\u8c08\uff1a\u613f\u4e0a\u5e1d\u4fdd\u4f51\u5979\u4e0a\u5929\u5802\n\u4ea4\u8c08\uff1a\u5979\u90a3\u4e48\u597d\u7684\u4eba\uff0c\u4e00\u5b9a\u4f1a\u5230\u8fbe\u5929\u5802\u7684"
+  _color: {r: 1, g: 0.85, b: 0.3, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &891967720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1216768090}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b95 \u00b7 \u8857\u9053 NPC \u4ea4\u8c08"
+  _text: "\u573a\u666f\u524d\u65b9\u8857\u9053\u4e0a\u7684\u4e24\u4e2a NPC \u4ea4\u8c08\nNPC1\uff1a\u542c\u8bf4\u90a3\u4e2a\u97f3\u4e50\u8001\u5e08\u7684\u5bb6\u4eba\u4e5f\u8d76\u6765\u4e86\nNPC2\uff1a\u5979\u7684\u5bb6\u4eba\u8be5\u6709\u591a\u4f24\u5fc3\u5450\nNPC1\uff1a\u8001\u5e08\u4e00\u76f4\u662f\u72ec\u5c45\uff0c\u5c45\u7136\u6ca1\u4eba\u7167\u6599\u5979\nNPC2\uff1a\u771f\u662f\u53ef\u601c...\nNPC1\uff1a\u5979\u662f\u6211\u4eec\u8fd9\u91cc...\u6559\u5f97\u6700\u597d\u7684\u97f3\u4e50\u8001\u5e08\nNPC1\uff1a\u6211\u8fd8\u51c6\u5907\u4eca\u5e74\u51ac\u5929\u628a\u6211\u5bb6\u5b69\u5b50\u9001\u53bb\u5b66\u94a2\u7434\nNPC2\uff1a\u4e16\u4e8b\u65e0\u5e38\u554a"
+  _color: {r: 1, g: 0.85, b: 0.3, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &781436861
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1017958224}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b94 \u00b7 \u623f\u9876\u7684\u8001\u5e08"
+  _text: "\u53f3\u4fa7\u97f3\u7b26\u5904\u51fa\u73b0\u8001\u5e08\u5750\u5728\u623f\u9876\u770b\u7740\u5929\u7a7a\n\u4e00\u4f1a\u513f\u540e\u6e10\u9690\uff0c\u53d8\u6210\u97f3\u7b26\uff08\u91d1\u5e01\uff09"
+  _color: {r: 1, g: 0.85, b: 0.3, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &861617659
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 348193168}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b96 \u00b7 \u5173\u7a97"
+  _text: "\u53f3\u8fb9\u7684\u7a97\u6237\u88ab\u4e00\u53ea\u624b\u5173\u4e0a\uff0c\u7a97\u5185\u4f20\u6765\u4ea4\u8c08\n\u4ea4\u8c08\uff1a\u8fd9\u5929\u6c14\u8d8a\u6765\u8d8a\u51b7\u4e86\n\u4ea4\u8c08\uff1a\u522b\u628a\u5b9d\u5b9d\u51bb\u611f\u5192\u4e86"
+  _color: {r: 1, g: 0.85, b: 0.3, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &1789132153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 389128989}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b97 \u00b7 \u6811\u679d\u4e0a\u7684\u8001\u5e08"
+  _text: "\u8fdb\u5165\u4e00\u5b9a\u8303\u56f4\u65f6\u8001\u5e08\u6e10\u663e\uff0c\u5750\u5728\u6811\u679d\u4e0a\n\u8d70\u5230\u89e6\u53d1\u70b9\uff1a\u5c0f\u732b\u8d70\u5230\u8001\u5e08\u8eab\u8fb9\u5750\u4e0b\uff0c\u8eab\u4f53\u7f13\u7f13\u503e\u659c\u501a\u9760\u7740\u8001\u5e08\n\u4e00\u4f1a\u513f\u540e\u8001\u5e08\u6e10\u9690\uff0c\u5c0f\u732b\u7f13\u7f13\u5750\u6b63\uff08\u70e6\u8e81\u6c14\u6ce1\uff09"
+  _color: {r: 1, g: 0.85, b: 0.3, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &247968941
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 265297944}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u89e6\u53d1\u70b98 \u00b7 \u7ed3\u5c3e\u8fc7\u573a"
+  _text: "\u8001\u5e08\u5728\u53f3\u8fb9\u9ad8\u5904\uff08\u9760\u8fd1\u697c\u623f\u8fb9\u7f18\uff09\u6e10\u663e\uff0c\u5c0f\u732b\u8d70\u5230\u8001\u5e08\u8eab\u8fb9\n\u8001\u5e08\u8e72\u4e0b\u629a\u6478\u5c0f\u732b\u5934\uff08\u7231\u5fc3\u6c14\u6ce1\uff09\n\u8001\u5e08\uff1a\u8ba9\u6211\u518d\u6478\u4e00\u6478\u4f60\u5427 / \u6211\u7684\u5c0f\u732b\n\u76f4\u63a5\u9ed1\u5c4f\uff0c\u4e00\u58f0\u55b5\u53eb\uff0c\u5b57\u5e55\uff1a\u5f88\u719f\u6089\u7684\u611f\u89c9\n\u5b9e\u673a\u8fc7\u573a\uff1a\u8001\u5e08\u8d77\u8eab\u80cc\u5bf9\u5c0f\u732b\u7f13\u7f13\u540e\u9000\uff0c\u5c0f\u732b\u6b65\u6b65\u7d27\u8ddf\n\u8001\u5e08\u9000\u5230\u697c\u623f\u8fb9\u7f18\u5916\u6e10\u9690\uff0c\u5c0f\u732b\u505c\u5728\u8fb9\u7f18\u770b\u7740\u5979\u6d88\u5931\n\u6e10\u5165\u9ed1\u5c4f\uff0c\u5b57\u5e55\uff1a\u518d\u89c1 \u2192 \u7b2c\u4e00\u7ae0\u7ed3\u675f"
+  _color: {r: 0.45, g: 1, b: 0.5, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
+--- !u!114 &1993133484
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 938264225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bbc61fc05245cb895a26ac1fc52839, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Core::TeachersCat.Core.DesignNote
+  _title: "\u5f00\u573a\u8fc7\u573a"
+  _text: "\u6e10\u5165\u9ed1\u5c4f\uff0c\u811a\u6b65\u58f0\u7531\u8fdc\u53ca\u8fd1\nCG\uff1a\u6708\u5149\u6d12\u5728\u94a2\u7434\u4e0a\uff0c\u7434\u4e0a\u7684\u4fe1\u5c01\u9732\u51fa\u534a\u622a\u4fe1\u7eb8\n\u94a2\u7434\u66f2\u54cd\u8d77\uff08\u79bb\u522b\u66f2 + \u4e9a\u9ebb\u8272\u5934\u53d1\u7684\u5c11\u5973\uff09\uff0c\u7ae0\u8282\u540d\uff1a\u846c\u793c\n\u5b9e\u673a\u8fc7\u573a\uff1a\u955c\u5934\u5728\u5893\u56ed\u4ece\u5de6\u5411\u53f3\u79fb\u52a8\uff0c\u505c\u5728\u5893\u7891\uff1b\u5c0f\u732b\u8737\u7f29\u5728\u5893\u7891\u4e0a\uff0c\u540a\u5501\u7684\u4eba\u7fa4\u5728\u5893\u7891\u524d\n\u4eba\u7fa4\uff1a\u8bf7\u8282\u54c0 / \u5929\u5802\u4e0d\u4f1a\u518d\u6709\u75c5\u75db\u4e86 / \u5979\u662f\u4e2a\u5584\u826f\u7684\u4eba / \u5979\u5728\u90a3\u8fb9\u4f1a\u8fc7\u5f97\u5f88\u597d\u7684\n\u955c\u5934\u53f3\u79fb\uff0c\u8001\u5e08\u7684\u7075\u9b42\u6e10\u663e\uff0c\u7f13\u6162\u5411\u53f3\u8d70 \u2192 \u6e10\u9690\u9ed1\u5c4f\n\u5b57\u5e55\uff1a\u90a3\u662f...\u8001\u5e08\u5417 / \u4f60\u8981\u53bb\u54ea\u91cc\u5462 / \u522b\u8d70...\n\u5c0f\u732b\u7ad9\u8d77\u8eab\uff08\u70e6\u8e81\u6c14\u6ce1\uff09\uff0c\u6162\u6162\u8d70\u8fc7\u4eba\u7fa4 \u2192 \u5f00\u59cb\u64cd\u63a7"
+  _color: {r: 0.45, g: 1, b: 0.5, a: 1}
+  _labelOffset: {x: 0, y: 2.5, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -32992,6 +33173,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1328979807}
+  - component: {fileID: 1195530658}
   m_Layer: 0
   m_Name: Trigger_6_46_触发点1
   m_TagString: Untagged
@@ -33023,6 +33205,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 172908323}
+  - component: {fileID: 1976218612}
   m_Layer: 0
   m_Name: Trigger_17_46_触发点2
   m_TagString: Untagged
@@ -33054,6 +33237,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2082200250}
+  - component: {fileID: 1613762620}
   m_Layer: 0
   m_Name: Trigger_50_40_触发点3
   m_TagString: Untagged
@@ -33085,6 +33269,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 248472186}
+  - component: {fileID: 891967720}
   m_Layer: 0
   m_Name: Trigger_83_43_触发点5
   m_TagString: Untagged
@@ -33116,6 +33301,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1485032848}
+  - component: {fileID: 781436861}
   m_Layer: 0
   m_Name: Trigger_76_32_触发点4
   m_TagString: Untagged
@@ -33147,6 +33333,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1118240589}
+  - component: {fileID: 861617659}
   m_Layer: 0
   m_Name: Trigger_106_36_触发点6
   m_TagString: Untagged
@@ -33178,6 +33365,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1245288412}
+  - component: {fileID: 1789132153}
   m_Layer: 0
   m_Name: Trigger_170_36_触发点7
   m_TagString: Untagged
@@ -33209,6 +33397,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 913885813}
+  - component: {fileID: 247968941}
   m_Layer: 0
   m_Name: Trigger_207_32_触发点8
   m_TagString: Untagged
