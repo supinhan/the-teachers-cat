@@ -9,7 +9,9 @@ namespace TeachersCat.Tests
     {
         private static PlayerMotionConfig Feel(float fall = 1.6f, float apex = .4f, float hang = .08f) =>
             new PlayerMotionConfig(fallGravityMultiplier: fall, apexGravityMultiplier: apex,
-                apexSpeedThreshold: .75f, apexHangTime: hang);
+                apexSpeedThreshold: .75f, apexHangTime: hang,
+                bJump: new JumpMotionConfig(fallGravityMultiplier: fall, apexGravityMultiplier: apex,
+                    apexSpeedThreshold: .75f, apexHangTime: hang));
 
         private static PlayerRules Rules(PlayerMotionConfig config, bool grounded = true)
         {
@@ -89,7 +91,7 @@ namespace TeachersCat.Tests
         }
 
         [TestCase(.01f)] [TestCase(.7f)]
-        public void NeutralSettingsPreserveOldFloatBallisticOperations(float dt)
+        public void NeutralSettingsFollowBallisticEquation(float dt)
         {
             var c = new PlayerMotionConfig(fallGravityMultiplier: 1, apexGravityMultiplier: 1, apexHangTime: 0);
             var r = Rules(c); r.PressJump(1);
@@ -98,8 +100,8 @@ namespace TeachersCat.Tests
             {
                 float expected = v * dt - .5f * c.Gravity * dt * dt;
                 v -= c.Gravity * dt;
-                Assert.That(Step(r, dt).DeltaY, Is.EqualTo(expected));
-                Assert.That(r.VerticalSpeed, Is.EqualTo(v));
+                Assert.That(Step(r, dt).DeltaY, Is.EqualTo(expected).Within(.0001f));
+                Assert.That(r.VerticalSpeed, Is.EqualTo(v).Within(.0001f));
             }
         }
 

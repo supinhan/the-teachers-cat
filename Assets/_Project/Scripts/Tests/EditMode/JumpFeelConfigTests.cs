@@ -28,6 +28,31 @@ namespace TeachersCat.Tests
             finally { UnityEngine.Object.DestroyImmediate(asset); }
         }
 
+        [Test] public void IndependentBAssetValuesNeverFollowA()
+        {
+            var asset = ScriptableObject.CreateInstance<GameConfig>();
+            try
+            {
+                var serialized = new UnityEditor.SerializedObject(asset);
+                serialized.FindProperty("_jumpHeight").floatValue = 5f;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                var initial = asset.CreateMotionConfig();
+                Assert.That(initial.BJump, Is.Not.SameAs(initial));
+                Assert.That(initial.BJump.JumpHeight, Is.EqualTo(2f));
+                serialized.FindProperty("_bJump").FindPropertyRelative("JumpHeight").floatValue = 3f;
+                serialized.FindProperty("_bJump").FindPropertyRelative("ApexTime").floatValue = .6f;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                var split = asset.CreateMotionConfig();
+                Assert.That(split.JumpHeight, Is.EqualTo(5f));
+                Assert.That(split.BJump.JumpHeight, Is.EqualTo(3f));
+                Assert.That(split.BJump.ApexTime, Is.EqualTo(.6f));
+                serialized.FindProperty("_jumpHeight").floatValue = 7f;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Assert.That(asset.CreateMotionConfig().BJump.JumpHeight, Is.EqualTo(3f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(asset); }
+        }
+
         [TestCase(-1f)] [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)]
         public void InvalidFeelParametersFailEarly(float value)
         {

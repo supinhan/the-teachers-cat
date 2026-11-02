@@ -2,10 +2,11 @@ using System;
 
 namespace TeachersCat.Gameplay
 {
-    /// <summary>行走、共享固定弹道 A/B 跳、墙刷新与限时短冲纯规则；输入、碰撞和显示均由外层注入。</summary>
+    /// <summary>行走、独立配置弹道 A/B 跳、墙刷新与限时短冲纯规则；输入、碰撞和显示均由外层注入。</summary>
     public sealed class PlayerRules
     {
         private PlayerMotionConfig _config;
+        private JumpMotionConfig ActiveJumpConfig => JumpPhase == JumpPhase.B ? _config.BJump : _config;
         private ChapterAbilitySet _abilities;
         private float _move;
         private GroundSurfaceMotion _groundSurface;
@@ -54,7 +55,7 @@ namespace TeachersCat.Gameplay
         public JumpPhase JumpPhase { get; private set; }
         public float JumpElapsed { get; private set; }
         /// <summary>中性重力的参考往返时长；启用顶点减重/加速下落后不代表真实滞空时间。</summary>
-        public float JumpDuration => 2 * _config.ApexTime;
+        public float JumpDuration => 2 * ActiveJumpConfig.ApexTime;
         public bool CanDoubleJump => !DashActive && !DashFall && _bAvailable && _jumping &&
             _abilities.Contains(SkillIds.Jump) && _abilities.Contains(SkillIds.DoubleJump);
         private bool _wallJumpArmed, _pendingWallEligible;
@@ -223,14 +224,15 @@ namespace TeachersCat.Gameplay
                 _bAvailable = !startB && _abilities.Contains(SkillIds.DoubleJump);
                 _pendingBEligible = false;
                 JumpElapsed = 0;
-                // 中立 B 继承当前空中速度；新 A/墙跳按初始方向建立速度，随后统一空中操控。
+                // 中立 B 继承当前空中速度；新 A/墙跳按初始方向建立速度，随后按各段配置空中操控。
+                var jumpConfig = ActiveJumpConfig;
                 if (!startB || _pendingJumpDirection != 0)
-                    AirHorizontalSpeed = _lockedDirection * _config.HorizontalJumpSpeed;
+                    AirHorizontalSpeed = _lockedDirection * jumpConfig.HorizontalJumpSpeed;
                 if (_lockedDirection != 0) Facing = _lockedDirection;
-                VerticalSpeed = _config.JumpSpeed;
-                _apexHangRemaining = _config.ApexHangTime;
+                VerticalSpeed = jumpConfig.JumpSpeed;
+                _apexHangRemaining = jumpConfig.ApexHangTime;
                 _apexActive = false;
-                _apexEligible = _config.ApexHangTime > 0 && _config.ApexSpeedThreshold > 0;
+                _apexEligible = jumpConfig.ApexHangTime > 0 && jumpConfig.ApexSpeedThreshold > 0;
                 ActionInstanceId++;
                 JumpStartedThisStep = true;
             }
@@ -264,10 +266,11 @@ namespace TeachersCat.Gameplay
             {
                 if (_move != 0)
                 {
-                    float target = _move * _config.HorizontalJumpSpeed;
-                    if (_config.InstantAirControl) AirHorizontalSpeed = target;
-                    else if (_config.AirControlAcceleration > 0)
-                        AirHorizontalSpeed = MoveTowards(AirHorizontalSpeed, target, _config.AirControlAcceleration, dt);
+                    var jumpConfig = ActiveJumpConfig;
+                    float target = _move * jumpConfig.HorizontalJumpSpeed;
+                    if (jumpConfig.InstantAirControl) AirHorizontalSpeed = target;
+                    else if (jumpConfig.AirControlAcceleration > 0)
+                        AirHorizontalSpeed = MoveTowards(AirHorizontalSpeed, target, jumpConfig.AirControlAcceleration, dt);
                 }
                 // 中立输入保持速度，不引入空中摩擦。
                 horizontal = AirHorizontalSpeed;
@@ -286,15 +289,9 @@ namespace TeachersCat.Gameplay
 
         private float IntegrateOrdinaryGravity(float dt)
         {
-            // 中性兼容模式保留旧 float 运算顺序，连逐步浮点弹道也不改变。
-            if (_config.FallGravityMultiplier == 1f && _config.ApexHangTime == 0f)
-            {
-                float dy = VerticalSpeed * dt - .5f * _config.Gravity * dt * dt;
-                VerticalSpeed -= _config.Gravity * dt;
-                return dy;
-            }
+            var jumpConfig = ActiveJumpConfig;
             double velocity = VerticalSpeed, remaining = dt, displacement = 0;
-            double threshold = _config.ApexSpeedThreshold;
+            double threshold = jumpConfig.ApexSpeedThreshold;
             // 竖直速度单调递减，最多跨过 +阈值、零、-阈值及一次预算到期；
             // 八次迭代提供明确上界，不以 dt 大小增加循环次数。
             for (int i = 0; i < 8 && remaining > 0; i++)
@@ -306,8 +303,8 @@ namespace TeachersCat.Gameplay
                     if (velocity > -threshold && _apexHangRemaining > 0) _apexActive = true;
                     else ClearApex();
                 }
-                double gravity = (double)_config.Gravity * (_apexActive ? _config.ApexGravityMultiplier :
-                    velocity > 0 ? 1d : _config.FallGravityMultiplier);
+                double gravity = (double)jumpConfig.Gravity * (_apexActive ? jumpConfig.ApexGravityMultiplier :
+                    velocity > 0 ? 1d : jumpConfig.FallGravityMultiplier);
                 double slice = remaining;
                 double boundary = velocity > threshold ? threshold : velocity > 0 ? 0 :
                     velocity > -threshold ? -threshold : double.NegativeInfinity;
