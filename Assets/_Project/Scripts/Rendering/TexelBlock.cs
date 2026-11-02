@@ -8,6 +8,7 @@ namespace TeachersCat.Rendering
     /// 按世界尺寸生成 UV 的方块、三棱柱、楔形（45° 斜坡）或内凹圆角（弧坡）：1 个 UV 单位 = 1 米。
     /// 配合"1 张贴图 = 1 米"的平铺贴图，任意尺寸的物体纹素密度一致。
     /// 尺寸须通过 Size 调整，不得使用 Transform 缩放。同物体上有 MeshCollider 时自动使用生成的网格。
+    /// 第二套 UV 为静态阴影图集坐标（单位：图集纹素）：每个面按像素网格整格放入图集，由编辑器烘焙器写入各面的偏移。
     /// </summary>
     [ExecuteAlways, RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class TexelBlock : MonoBehaviour
@@ -18,6 +19,11 @@ namespace TeachersCat.Rendering
         public enum Corner { BottomLeft, BottomRight, TopLeft, TopRight }
 
         private const int FilletSegments = 8;
+        public const int TexelsPerMeter = 32;
+        /// <summary>未烘焙的面使用的 UV2，着色器据此视为不在阴影中。</summary>
+        public static readonly Vector2 UnbakedShadowUV = new(-1, -1);
+        /// <summary>烘焙器对看不到的面（背面、底面）写入的平移，表示该面不进图集。</summary>
+        public static readonly Vector2 SkippedChart = new(-1e6f, -1e6f);
 
         [FormerlySerializedAs("shape")]
         [SerializeField] private Shape _shape = Shape.Box;
@@ -29,6 +35,8 @@ namespace TeachersCat.Rendering
         [Tooltip("Wedge / Fillet 的实心角")]
         [SerializeField] private Corner _corner = Corner.BottomRight;
 
+        [SerializeField, HideInInspector] private Vector2[] _shadowChartShift = System.Array.Empty<Vector2>();
+
         private Mesh _mesh;
         private bool _dirty = true;
 
@@ -36,6 +44,10 @@ namespace TeachersCat.Rendering
         private readonly List<Vector3> _normals = new();
         private readonly List<Vector2> _uvs = new();
         private readonly List<int> _triangles = new();
+        private readonly List<Vector2> _shadowUVs = new();
+        private readonly List<int> _chartOfVertex = new();
+        private readonly List<RectInt> _chartRects = new();
+        private readonly List<Vector3> _chartNormals = new();
 
         public Shape BlockShape
         {
@@ -53,6 +65,22 @@ namespace TeachersCat.Rendering
         {
             get => _corner;
             set { _corner = value; _dirty = true; }
+        }
+
+        /// <summary>当前网格；编辑器烘焙器读取。</summary>
+        public Mesh BuiltMesh => _mesh;
+        /// <summary>每个顶点所属的面（图集块）。</summary>
+        public IReadOnlyList<int> ChartOfVertex => _chartOfVertex;
+        /// <summary>各面在本面 UV（米 × 32）中覆盖的整数纹素范围。</summary>
+        public IReadOnlyList<RectInt> ChartTexelRects => _chartRects;
+        /// <summary>各面的本地法线。</summary>
+        public IReadOnlyList<Vector3> ChartNormals => _chartNormals;
+
+        /// <summary>由烘焙器写入：各面从本面纹素坐标到图集纹素坐标的平移；长度与面数不符时视为未烘焙。</summary>
+        public void SetShadowChartShifts(Vector2[] shifts)
+        {
+            _shadowChartShift = shifts ?? System.Array.Empty<Vector2>();
+            Rebuild();
         }
 
         private void OnEnable() => Rebuild();
@@ -104,10 +132,13 @@ namespace TeachersCat.Rendering
                 AddQuad(new(hx, -hy, -hz), new(-hx, -hy, -hz), new(-hx, -hy, hz), new(hx, -hy, hz), _size.x, _size.z);
             }
 
+            BuildShadowCharts();
+
             _mesh.Clear();
             _mesh.SetVertices(_vertices);
             _mesh.SetNormals(_normals);
             _mesh.SetUVs(0, _uvs);
+            _mesh.SetUVs(1, _shadowUVs);
             _mesh.SetTriangles(_triangles, 0);
             _mesh.RecalculateBounds();
             GetComponent<MeshFilter>().sharedMesh = _mesh;
@@ -115,6 +146,50 @@ namespace TeachersCat.Rendering
             {
                 meshCollider.sharedMesh = null;
                 meshCollider.sharedMesh = _mesh;
+            }
+        }
+
+        // 每个面的顶点互不共用，三角形相连的顶点即同一个面；面内 UV 以米为单位，乘 32 即纹素序号
+        private void BuildShadowCharts()
+        {
+            int count = _vertices.Count;
+            _chartOfVertex.Clear();
+            for (int i = 0; i < count; i++) _chartOfVertex.Add(-1);
+            _chartRects.Clear();
+            _chartNormals.Clear();
+            for (int t = 0; t < _triangles.Count; t += 3)
+            {
+                int chart = -1;
+                for (int k = 0; k < 3 && chart < 0; k++) chart = _chartOfVertex[_triangles[t + k]];
+                if (chart < 0)
+                {
+                    chart = _chartRects.Count;
+                    _chartRects.Add(new RectInt(int.MaxValue, int.MaxValue, 0, 0));
+                    _chartNormals.Add(_normals[_triangles[t]]);
+                }
+                for (int k = 0; k < 3; k++) _chartOfVertex[_triangles[t + k]] = chart;
+            }
+
+            var min = new Vector2Int[_chartRects.Count];
+            var max = new Vector2Int[_chartRects.Count];
+            for (int c = 0; c < min.Length; c++) { min[c] = new Vector2Int(int.MaxValue, int.MaxValue); max[c] = new Vector2Int(int.MinValue, int.MinValue); }
+            for (int i = 0; i < count; i++)
+            {
+                int c = _chartOfVertex[i];
+                if (c < 0) continue;
+                Vector2 texel = _uvs[i] * TexelsPerMeter;
+                min[c] = Vector2Int.Min(min[c], new Vector2Int(Mathf.FloorToInt(texel.x + .001f), Mathf.FloorToInt(texel.y + .001f)));
+                max[c] = Vector2Int.Max(max[c], new Vector2Int(Mathf.CeilToInt(texel.x - .001f), Mathf.CeilToInt(texel.y - .001f)));
+            }
+            for (int c = 0; c < min.Length; c++)
+                _chartRects[c] = new RectInt(min[c], Vector2Int.Max(max[c] - min[c], Vector2Int.one));
+
+            bool baked = _shadowChartShift != null && _shadowChartShift.Length == _chartRects.Count;
+            _shadowUVs.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                int c = _chartOfVertex[i];
+                _shadowUVs.Add(baked && c >= 0 && _shadowChartShift[c].x > SkippedChart.x * .5f ? _uvs[i] * TexelsPerMeter + _shadowChartShift[c] : UnbakedShadowUV);
             }
         }
 
