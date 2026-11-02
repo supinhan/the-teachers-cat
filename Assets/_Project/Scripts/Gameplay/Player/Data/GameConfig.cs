@@ -37,45 +37,47 @@ namespace TeachersCat.Gameplay
 
         [SerializeField] private JumpSettings _bJump = new JumpSettings();
 
-        [System.Serializable]
-        private sealed class FloatOverride
+        private static float ResolveNumber(string text, float inherited, string field)
         {
-            [Tooltip("勾选后使用B值；未勾选继承A对应项。零是有效填写值，不代表未填写。")] public bool Override;
-            public float Value;
-            public FloatOverride(float value) { Value = value; }
-            public float Resolve(float inherited) => Override ? Value : inherited;
+            if (string.IsNullOrWhiteSpace(text)) return inherited;
+            if (!float.TryParse(text, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out float value) ||
+                float.IsNaN(value) || float.IsInfinity(value))
+                throw new System.ArgumentException("[GameConfig] B跳 " + field + " 必须留空或填写有限数字（小数点使用.）。");
+            return value;
         }
 
-        [System.Serializable]
-        private sealed class BoolOverride
+        private static bool ResolveBool(string text, bool inherited)
         {
-            [Tooltip("勾选后使用B值；未勾选继承A对应项。")] public bool Override;
-            public bool Value = true;
-            public bool Resolve(bool inherited) => Override ? Value : inherited;
+            if (string.IsNullOrWhiteSpace(text)) return inherited;
+            if (!bool.TryParse(text.Trim(), out bool value))
+                throw new System.ArgumentException("[GameConfig] B跳 InstantAirControl 必须留空或填写true/false。");
+            return value;
         }
 
         [System.Serializable]
         private sealed class JumpSettings
         {
-            public FloatOverride JumpHeight = new FloatOverride(2f);
-            public FloatOverride ApexTime = new FloatOverride(.3651484f);
-            public FloatOverride HorizontalRange = new FloatOverride(3.286335f);
-            public BoolOverride InstantAirControl = new BoolOverride();
-            public FloatOverride AirControlAcceleration = new FloatOverride(30f);
-            public FloatOverride FallGravityMultiplier = new FloatOverride(1.6f);
-            public FloatOverride ApexGravityMultiplier = new FloatOverride(.4f);
-            public FloatOverride ApexSpeedThreshold = new FloatOverride(.75f);
-            public FloatOverride ApexHangTime = new FloatOverride(.08f);
+            [Tooltip("留空继承A跳；填写数字覆盖，0是实际数值。")] public string JumpHeight = "";
+            public string ApexTime = "";
+            public string HorizontalRange = "";
+            [Tooltip("留空继承A跳；填写true或false。")] public string InstantAirControl = "";
+            public string AirControlAcceleration = "";
+            public string FallGravityMultiplier = "";
+            public string ApexGravityMultiplier = "";
+            public string ApexSpeedThreshold = "";
+            public string ApexHangTime = "";
 
             public JumpMotionConfig Create(JumpMotionConfig a) => new JumpMotionConfig(
-                jumpHeight: JumpHeight.Resolve(a.JumpHeight), apexTime: ApexTime.Resolve(a.ApexTime),
-                horizontalRange: HorizontalRange.Resolve(a.HorizontalRange),
-                instantAirControl: InstantAirControl.Resolve(a.InstantAirControl),
-                airControlAcceleration: AirControlAcceleration.Resolve(a.AirControlAcceleration),
-                fallGravityMultiplier: FallGravityMultiplier.Resolve(a.FallGravityMultiplier),
-                apexGravityMultiplier: ApexGravityMultiplier.Resolve(a.ApexGravityMultiplier),
-                apexSpeedThreshold: ApexSpeedThreshold.Resolve(a.ApexSpeedThreshold),
-                apexHangTime: ApexHangTime.Resolve(a.ApexHangTime));
+                jumpHeight: ResolveNumber(JumpHeight, a.JumpHeight, nameof(JumpHeight)),
+                apexTime: ResolveNumber(ApexTime, a.ApexTime, nameof(ApexTime)),
+                horizontalRange: ResolveNumber(HorizontalRange, a.HorizontalRange, nameof(HorizontalRange)),
+                instantAirControl: ResolveBool(InstantAirControl, a.InstantAirControl),
+                airControlAcceleration: ResolveNumber(AirControlAcceleration, a.AirControlAcceleration, nameof(AirControlAcceleration)),
+                fallGravityMultiplier: ResolveNumber(FallGravityMultiplier, a.FallGravityMultiplier, nameof(FallGravityMultiplier)),
+                apexGravityMultiplier: ResolveNumber(ApexGravityMultiplier, a.ApexGravityMultiplier, nameof(ApexGravityMultiplier)),
+                apexSpeedThreshold: ResolveNumber(ApexSpeedThreshold, a.ApexSpeedThreshold, nameof(ApexSpeedThreshold)),
+                apexHangTime: ResolveNumber(ApexHangTime, a.ApexHangTime, nameof(ApexHangTime)));
         }
 
         public PlayerMotionConfig CreateMotionConfig()

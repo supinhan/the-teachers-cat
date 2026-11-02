@@ -40,15 +40,9 @@ namespace TeachersCat.Tests
                 Assert.That(initial.BJump, Is.Not.SameAs(initial));
                 Assert.That(initial.BJump.JumpHeight, Is.EqualTo(5f));
                 var b = serialized.FindProperty("_bJump");
-                var height = b.FindPropertyRelative("JumpHeight");
-                height.FindPropertyRelative("Override").boolValue = true;
-                height.FindPropertyRelative("Value").floatValue = 3f;
-                var acceleration = b.FindPropertyRelative("AirControlAcceleration");
-                acceleration.FindPropertyRelative("Override").boolValue = true;
-                acceleration.FindPropertyRelative("Value").floatValue = 0;
-                var instant = b.FindPropertyRelative("InstantAirControl");
-                instant.FindPropertyRelative("Override").boolValue = true;
-                instant.FindPropertyRelative("Value").boolValue = false;
+                b.FindPropertyRelative("JumpHeight").stringValue = "3";
+                b.FindPropertyRelative("AirControlAcceleration").stringValue = "0";
+                b.FindPropertyRelative("InstantAirControl").stringValue = "false";
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 var split = asset.CreateMotionConfig();
                 Assert.That(split.JumpHeight, Is.EqualTo(5f));
@@ -64,6 +58,23 @@ namespace TeachersCat.Tests
                 serialized.FindProperty("_jumpHeight").floatValue = 7f;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 Assert.That(asset.CreateMotionConfig().BJump.JumpHeight, Is.EqualTo(3f));
+                b.FindPropertyRelative("JumpHeight").stringValue = "   ";
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Assert.That(asset.CreateMotionConfig().BJump.JumpHeight, Is.EqualTo(7f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(asset); }
+        }
+
+        [TestCase("oops")] [TestCase("NaN")] [TestCase("Infinity")] [TestCase("1,5")]
+        public void InvalidBTextIsNotSilentlyInherited(string text)
+        {
+            var asset = ScriptableObject.CreateInstance<GameConfig>();
+            try
+            {
+                var serialized = new UnityEditor.SerializedObject(asset);
+                serialized.FindProperty("_bJump").FindPropertyRelative("JumpHeight").stringValue = text;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Assert.Throws<ArgumentException>(() => asset.CreateMotionConfig());
             }
             finally { UnityEngine.Object.DestroyImmediate(asset); }
         }
