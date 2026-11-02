@@ -192,7 +192,7 @@ namespace TeachersCat.Tests
             Assert.That(r.WallJumpStartedThisStep, Is.False);
         }
 
-        [Test] public void NewEpochCanRepeatWallAAndBForManyRoundsWithoutAHiddenGlobalLimit()
+        [Test] public void AlternatingWallsCanRepeatWallAAndBWithoutGlobalLimit()
         {
             var r = StartB();
             long sequence = 2;
@@ -200,9 +200,9 @@ namespace TeachersCat.Tests
             {
                 Step(r, contact: true, epoch: epoch, away: epoch % 2 == 0 ? 1 : -1);
                 Assert.That(r.WallRefreshedThisStep, Is.True, "epoch " + epoch);
-                FreshPress(r, ++sequence); Step(r, contact: true, epoch: epoch);
+                FreshPress(r, ++sequence); Step(r, contact: true, epoch: epoch, away: epoch % 2 == 0 ? 1 : -1);
                 Assert.That(r.WallJumpStartedThisStep, Is.True, "epoch " + epoch);
-                FreshPress(r, ++sequence); Step(r, contact: true, epoch: epoch);
+                FreshPress(r, ++sequence); Step(r, contact: true, epoch: epoch, away: epoch % 2 == 0 ? 1 : -1);
                 Assert.That(r.JumpPhase, Is.EqualTo(JumpPhase.B));
                 Assert.That(r.CanDoubleJump, Is.False);
                 Step(r);

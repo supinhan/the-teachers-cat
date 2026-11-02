@@ -60,6 +60,8 @@ namespace TeachersCat.Gameplay
             _abilities.Contains(SkillIds.Jump) && _abilities.Contains(SkillIds.DoubleJump);
         private bool _wallJumpArmed, _pendingWallEligible;
         private int _wallAwayDirection, _lastWallEpoch;
+        // 按路径相对墙侧锁定，不依赖碰撞体编号；仅成功蹬墙跳后记录。
+        private int _lastUsedWallSide;
         private long _wallRefreshSequence;
         public bool WallJumpArmed => !DashActive && !DashFall && _wallJumpArmed && _abilities.Contains(SkillIds.WallReset) && _abilities.Contains(SkillIds.Jump);
         public bool WallRefreshedThisStep { get; private set; }
@@ -180,7 +182,7 @@ namespace TeachersCat.Gameplay
             JumpStartedThisStep = LandedThisStep = false;
             WallRefreshedThisStep = WallJumpStartedThisStep = false;
             _lastWallEpoch = 0; _wallRefreshSequence = _lastSeenJump;
-            _wallAwayDirection = 0;
+            _wallAwayDirection = 0; _lastUsedWallSide = 0;
             DashActive = DashAirborne = DashFall = DashBlocked = false;
             DashStartedThisStep = DashEndedThisStep = false;
             DashElapsed = 0; DashActionInstanceId = 0; _dashDirection = 0;
@@ -219,6 +221,7 @@ namespace TeachersCat.Gameplay
                 if (startWall) _lockedDirection = _wallAwayDirection;
                 else if (!startB || _pendingJumpDirection != 0) _lockedDirection = _pendingJumpDirection;
                 WallJumpStartedThisStep = startWall;
+                if (startWall) _lastUsedWallSide = _wallAwayDirection;
                 _wallJumpArmed = false; _pendingWallEligible = false;
                 JumpPhase = startB ? JumpPhase.B : JumpPhase.A;
                 _bAvailable = !startB && _abilities.Contains(SkillIds.DoubleJump);
@@ -437,6 +440,7 @@ namespace TeachersCat.Gameplay
                 JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
                 _pendingBEligible = false;
                 _wallJumpArmed = false; _pendingWallEligible = false;
+                _lastUsedWallSide = 0;
                 _airDashAvailable = true;
                 DashFall = false;
                 if (!DashActive) DashAirborne = false;
@@ -509,6 +513,13 @@ namespace TeachersCat.Gameplay
             if (!result.WallContact)
             {
                 // 工作策略：失墙立即清令牌，不提供额外贴墙宽限或悬停。
+                _wallJumpArmed = false; _pendingWallEligible = false;
+                return;
+            }
+            // 同侧接触不能保留另一面墙的旧令牌，也不能刷新二段跳次数。
+            if (result.WallAwayDirection == _lastUsedWallSide && _lastUsedWallSide != 0)
+            {
+                _lastWallEpoch = result.WallContactEpoch;
                 _wallJumpArmed = false; _pendingWallEligible = false;
                 return;
             }
