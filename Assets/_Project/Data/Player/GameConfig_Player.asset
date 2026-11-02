@@ -12,18 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9b63827541dc4320bd1c22a88eb7e4ff, type: 3}
   m_Name: GameConfig_Player
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.GameConfig
-  _walkSpeed: 4.5
-  _jumpHeight: 2
-  _apexTime: 0.3651484
-  _horizontalRange: 3.286335
-  _coyoteTime: 0.1
-  _jumpBufferTime: 0.12
+  _walkSpeed: 5
+  _jumpHeight: 5
+  _apexTime: 0.5
+  _horizontalRange: 8
+  _coyoteTime: 0.05
+  _jumpBufferTime: 0.05
   _maxPathStep: 0.1
   _groundProbeDistance: 0.08
   _bufferUnavailableAirJump: 1
-  _doubleTapWindow: 0.25
-  _dashSpeed: 10
-  _dashDuration: 0.2
+  _doubleTapWindow: 0.3
+  _dashSpeed: 20
+  _dashDuration: 0.3
   _ballSpeed: 4.5
   _idleStretchDelay: 5
   _maxPathChordError: 0.01
