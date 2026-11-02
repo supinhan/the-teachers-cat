@@ -24,7 +24,12 @@ namespace TeachersCat.Gameplay
         private bool _ready;
         private bool _suspended;
         private bool _controlEnabled;
+        private bool _cutscene;
+        private bool _cutsceneChanged;
+        private float _cutsceneMove;
         public bool IsReady => _ready;
+        /// <summary>演出控制中：玩家按键被丢弃，水平输入由演出给定，重力与碰撞照常模拟。</summary>
+        public bool IsCutsceneControlled => _cutscene;
         public bool IsControlEnabled => _controlEnabled && _ready;
         private ChapterAbilitySet _abilities = ChapterAbilitySet.Initial;
         public bool IsGrounded => _rules != null && _rules.IsGrounded;
@@ -174,6 +179,19 @@ namespace TeachersCat.Gameplay
             _doubleTap?.Reset(_input.Move);
         }
 
+        /// <summary>
+        /// 演出控制（由 Timeline 每帧设置）：active 期间丢弃玩家按键，以 move（-1…1）作为水平输入；
+        /// 与暂停、失焦的输入挂起相互独立。结束时按当前按住的键重建输入状态。
+        /// </summary>
+        public void SetCutsceneControl(bool active, float move = 0)
+        {
+            float next = active ? Mathf.Clamp(move, -1, 1) : 0;
+            if (active == _cutscene && next == _cutsceneMove) return;
+            _cutsceneChanged |= active != _cutscene;
+            _cutscene = active;
+            _cutsceneMove = next;
+        }
+
         /// <summary>替换通用能力集合；授权策略由调用方负责。</summary>
         public void SetAbilities(ChapterAbilitySet abilities)
         {
@@ -195,6 +213,7 @@ namespace TeachersCat.Gameplay
             // 玩法时间窗口使用模拟步长，不累计暂停期间的现实时间。
             while (_input.TryDequeue(out var command))
             {
+                if (_cutscene) continue;
                 // 玩法边沿即使动作尚未解锁，也必须打断装饰待机。
                 _rules.NotifyActivity();
                 _rules.SetCrouchHeld(command.CrouchHeld);
@@ -222,6 +241,19 @@ namespace TeachersCat.Gameplay
                         break;
                 }
             }
+            // 演出开始时松开所有按住的动作；结束时按当前真实按键恢复，不补发演出期间的边沿。
+            if (_cutsceneChanged)
+            {
+                _cutsceneChanged = false;
+                if (_cutscene) _rules.ClearInput();
+                else
+                {
+                    _rules.ClearInput(_input.Move, _input.JumpHeld);
+                    _rules.SetCrouchHeld(_input.CrouchHeld);
+                    _doubleTap.Reset(_input.Move);
+                }
+            }
+            if (_cutscene) _rules.AcceptMove(_cutsceneMove);
             _rules.SetGroundSurface(_motor.GroundSurface);
             _wasGrounded = _rules.IsGrounded;
             _preparedMotion = _rules.BeginStep(Time.fixedDeltaTime);

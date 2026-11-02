@@ -1,0 +1,143 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: Dialogue_en
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: eb000668006aa4745b26c8f4e9cdf1cc, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 607117312
+    m_Localized: My condolences.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254656
+    m_Localized: Heaven has no more suffering.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254657
+    m_Localized: She was a kind soul.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254658
+    m_Localized: She'll be at peace over there.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254659
+    m_Localized: Is that her... Miss?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254660
+    m_Localized: Where are you off to?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254661
+    m_Localized: Please don't go...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254662
+    m_Localized: That's the cat she took in, right?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254663
+    m_Localized: Oh. Poor thing...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254664
+    m_Localized: It used to be a stray, I remember.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254665
+    m_Localized: It must miss her so much too...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254666
+    m_Localized: Miss... where do you wanna go?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254667
+    m_Localized: Wait for me.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254668
+    m_Localized: Have you heard? The music teacher just passed away.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254669
+    m_Localized: Ah... such a young lady. What a shame.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254670
+    m_Localized: God bless her. May she rest in heaven.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254671
+    m_Localized: She was so kind, definitely going to heaven.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254672
+    m_Localized: I heard the teacher's family showed up too.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254673
+    m_Localized: How heartbroken her family must be.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254674
+    m_Localized: She lived by herself all that time. No one even looked after her.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254675
+    m_Localized: That's so sad...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254676
+    m_Localized: She was... the best music teacher here.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254677
+    m_Localized: I was thinking of sending my kid to piano lessons this winter.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254678
+    m_Localized: Life is so uncertain.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254679
+    m_Localized: Days are getting colder.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254680
+    m_Localized: Don't let the baby catch a cold.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254681
+    m_Localized: Let me pet you one more time.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254682
+    m_Localized: My little cat.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254683
+    m_Localized: Such a familiar feeling.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 653254684
+    m_Localized: Goodbye.
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

@@ -1,3 +1,4 @@
+using System;
 using TeachersCat.Core;
 using UnityEngine;
 
@@ -25,6 +26,8 @@ namespace TeachersCat.Gameplay
         private Vector3 _activeSpawnPosition;
 
         public int CurrentChapterId => _hasChapter && _setup ? _setup.CurrentChapterId : 0;
+        /// <summary>重开成功后触发；章节触发器据此停止演出并重新待命。</summary>
+        public event Action Restarted;
 
         // Awake 只锁定装配来源；不能清理已经运行的角色。
         private void Awake() => ResolveSetup();
@@ -86,7 +89,9 @@ namespace TeachersCat.Gameplay
                 Debug.LogError("[ChapterDirector] 重开章节失败：尚无成功进入的章节或角色未绑定。", this);
                 return false;
             }
-            return _setup.TryEnterChapter(_activeConfig, _activeDatabase, _activeChapterId, _activePath, _activeSpawnPosition);
+            if (!_setup.TryEnterChapter(_activeConfig, _activeDatabase, _activeChapterId, _activePath, _activeSpawnPosition)) return false;
+            Restarted?.Invoke();
+            return true;
         }
 
         /// <summary>回到标题等外部流程前撤销角色输入；场景和存档由调用方管理。</summary>

@@ -21,5 +21,7 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Chapters/Ch05_LateNight.unity
     guid: e0f24092ebf3dc54cb1a856610b5a87b
   m_configObjects:
+    com.unity.addressableassets: {fileID: 11400000, guid: 4566ccfc482740049b312f6a13e48d0e, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.localization.settings: {fileID: 11400000, guid: 653f4c262b57f704bb8215d296014aef, type: 2}
   m_UseUCBPForAssetBundles: 0

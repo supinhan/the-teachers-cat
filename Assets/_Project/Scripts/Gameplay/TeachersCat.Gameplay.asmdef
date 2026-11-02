@@ -3,7 +3,8 @@
     "rootNamespace": "TeachersCat.Gameplay",
     "references": [
         "TeachersCat.Core",
-        "TeachersCat.Rendering"
+        "TeachersCat.Rendering",
+        "Unity.Timeline"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,0 +1,62 @@
+using UnityEngine;
+using UnityEngine.Playables;
+
+namespace TeachersCat.Gameplay
+{
+    /// <summary>
+    /// 章节触发区：角色（脚底位置）进入 BoxCollider 范围时播放绑定的 Timeline。按位置判断，不依赖物理回调；
+    /// 默认只触发一次。章节重开时停止演出并重新待命，开场触发区包住出生点即可在重开后重播开场。
+    /// </summary>
+    [DisallowMultipleComponent, RequireComponent(typeof(BoxCollider))]
+    public sealed class ChapterTrigger : MonoBehaviour
+    {
+        [SerializeField] private PlayableDirector _director;
+        [SerializeField] private Transform _player;
+        [SerializeField] private ChapterDirector _chapter;
+        [SerializeField] private bool _once = true;
+
+        private BoxCollider _zone;
+        private bool _fired;
+        private bool _inside;
+
+        public bool HasFired => _fired;
+
+        private void Awake()
+        {
+            _zone = GetComponent<BoxCollider>();
+            _zone.isTrigger = true;
+        }
+
+        private void OnEnable()
+        {
+            if (_chapter) _chapter.Restarted += Rearm;
+        }
+
+        private void OnDisable()
+        {
+            if (_chapter) _chapter.Restarted -= Rearm;
+        }
+
+        private void Update()
+        {
+            if (!_player || !_director) return;
+            bool inside = _zone.bounds.Contains(_player.position);
+            // 进入的那一帧触发；不触发一次的区域需离开后再进入才重播
+            if (inside && !_inside && !(_once && _fired))
+            {
+                _fired = true;
+                _director.time = 0;
+                _director.Play();
+            }
+            _inside = inside;
+        }
+
+        /// <summary>停止演出并重新待命；角色此刻若在区域内，下一帧即重新触发。</summary>
+        public void Rearm()
+        {
+            if (_director) _director.Stop();
+            _fired = false;
+            _inside = false;
+        }
+    }
+}

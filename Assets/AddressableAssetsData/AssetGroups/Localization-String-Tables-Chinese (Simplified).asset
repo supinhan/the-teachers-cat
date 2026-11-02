@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Localization-String-Tables-Chinese (Simplified)
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Localization-String-Tables-Chinese (Simplified)
+  m_GUID: 23d84938340a9314f9731ce3ff8ef687
+  m_SerializeEntries:
+  - m_GUID: 34e1de941fdbad346a94a1286e7d0460
+    m_Address: Dialogue_zh-Hans
+    m_ReadOnly: 1
+    m_SerializedLabels:
+    - Locale-zh-Hans
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cb1fe1c4b38e9004d927fde2727d3ed0
+    m_Address: Chapters_zh-Hans
+    m_ReadOnly: 1
+    m_SerializedLabels:
+    - Locale-zh-Hans
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 1
+  m_Settings: {fileID: 11400000, guid: 23a5c740ad53a584f9207648a153560d, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 30b64de5dd3eb4a4b8d0c36554d7ddda, type: 2}
+    - {fileID: 11400000, guid: 817659f0529436240b68ba3c86b29e70, type: 2}
+    - {fileID: 11400000, guid: 3c9ce5bf3c8293c4eb77c49f0e1aee14, type: 2}

@@ -45,6 +45,15 @@ namespace TeachersCat.Rendering
         private Vector3 _side = Vector3.back;
         private float _distance;
         private GUIStyle _overlayStyle;
+        private Vector3 _focusOverride;
+        private float _focusOverrideWeight;
+
+        /// <summary>演出镜头：按权重把注视点从角色移向指定世界坐标，权重 0 恢复跟随角色。由 Timeline 每帧设置。</summary>
+        public void SetFocusOverride(Vector3 point, float weight)
+        {
+            _focusOverride = point;
+            _focusOverrideWeight = Mathf.Clamp01(weight);
+        }
 
         private void Awake()
         {
@@ -66,7 +75,7 @@ namespace TeachersCat.Rendering
             }
             else _side = TargetSide();
 
-            var focus = _follower.transform.position + _targetOffset;
+            var focus = Vector3.Lerp(_follower.transform.position, _focusOverride, _focusOverrideWeight) + _targetOffset;
             var horizontal = Quaternion.AngleAxis(_yaw, Vector3.up) * _side;
             float pitch = _pitch * Mathf.Deg2Rad;
             var direction = horizontal * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch);

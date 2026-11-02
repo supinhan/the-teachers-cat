@@ -1,0 +1,19 @@
+{
+    "name": "TeachersCat.Narrative",
+    "rootNamespace": "TeachersCat.Narrative",
+    "references": [
+        "TeachersCat.Core",
+        "TeachersCat.Rendering",
+        "Unity.Timeline",
+        "Unity.Localization"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

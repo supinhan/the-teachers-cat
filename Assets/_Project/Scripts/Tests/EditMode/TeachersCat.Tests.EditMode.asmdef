@@ -4,6 +4,7 @@
     "references": [
         "TeachersCat.Core",
         "TeachersCat.Gameplay",
+        "TeachersCat.Narrative",
         "Unity.InputSystem",
         "Unity.Splines",
         "Unity.Mathematics",
