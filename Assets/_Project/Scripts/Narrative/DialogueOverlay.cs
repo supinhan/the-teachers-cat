@@ -4,7 +4,7 @@ using UnityEngine;
 namespace TeachersCat.Narrative
 {
     /// <summary>
-    /// 演出文字层：头顶像素气泡、字幕、画外音、标题与全屏黑场。由 Timeline 轨道每帧提交当帧要显示的内容，
+    /// 演出文字层：说话者上方的文字、字幕、画外音、标题与全屏黑场。由 Timeline 轨道每帧提交当帧要显示的内容，
     /// 未提交的内容不绘制，演出停止即自动消失。像素字体按原生字号的整数倍放大（1080p 下与场景同为 3 倍），坐标取整。
     /// 目前以 IMGUI 绘制；UI 模块建立后迁移至 UI Toolkit。
     /// </summary>
@@ -23,9 +23,8 @@ namespace TeachersCat.Narrative
         [SerializeField, Min(1)] private int _titleScale = 2;
 
         [Header("颜色")]
-        [SerializeField] private Color _bubbleFill = new(.98f, .96f, .92f);
-        [SerializeField] private Color _bubbleBorder = new(.16f, .13f, .15f);
-        [SerializeField] private Color _bubbleText = new(.16f, .13f, .15f);
+        [SerializeField] private Color _overheadText = new(.97f, .95f, .9f);
+        [SerializeField] private Color _overheadOutline = new(.12f, .1f, .12f, .85f);
         [SerializeField] private Color _screenText = new(.97f, .95f, .9f);
         [SerializeField] private Color _screenShadow = new(0, 0, 0, .6f);
         [SerializeField] private Color _fadeColor = Color.black;
@@ -47,7 +46,7 @@ namespace TeachersCat.Narrative
 
         public Camera Camera => _camera;
 
-        /// <summary>提交本帧显示的一行文字；anchor 与 offset 仅气泡使用。</summary>
+        /// <summary>提交本帧显示的一行文字；anchor 与 offset 仅说话者上方文字使用。</summary>
         public void SubmitLine(DialogueStyle style, string text, Transform anchor, Vector3 offset, float alpha)
         {
             BeginFrame();
@@ -103,10 +102,10 @@ namespace TeachersCat.Narrative
             GUI.depth = -100;
             int scale = Mathf.Max(1, Screen.height / _referenceHeight);
 
-            // 气泡在黑场之下，字幕、画外音与标题在黑场之上
+            // 说话者上方文字在黑场之下，字幕、画外音与标题在黑场之上
             foreach (var line in _lines)
-                if (line.Style == DialogueStyle.Bubble && line.Anchor && _camera)
-                    DrawBubble(line, Mathf.Max(1, scale - 1));
+                if (line.Style == DialogueStyle.Overhead && line.Anchor && _camera)
+                    DrawOverhead(line, Mathf.Max(1, scale - 1));
             if (_fade > 0) Fill(0, 0, Screen.width, Screen.height, Fade(_fadeColor, _fade));
             foreach (var line in _lines)
             {
@@ -143,30 +142,21 @@ namespace TeachersCat.Narrative
             DrawText(rect, line.Text, Fade(_screenText, line.Alpha), scale);
         }
 
-        // 像素气泡：边框与填充按 u（1 个放大后的像素）对齐，四角切去 1 像素，底部中央 3 行小尾巴指向说话者
-        private void DrawBubble(Line line, int u)
+        // 说话者上方文字：无边框，四向 1 像素深色描边保证在场景上可读；文字底边对齐锚点，坐标按放大像素取整
+        private void DrawOverhead(Line line, int u)
         {
             Vector3 screen = _camera.WorldToScreenPoint(line.Anchor.position + line.Offset);
             if (screen.z <= 0) return;
             Vector2 size = Measure(line.Text, u);
-            float w = size.x + 8 * u, h = size.y + 4 * u;
-            float cx = Mathf.Round(screen.x / u) * u;
-            float bottom = Mathf.Round((Screen.height - screen.y) / u) * u - 3 * u;
-            float x = cx - Mathf.Round(w / 2 / u) * u, y = bottom - h;
-            Color border = Fade(_bubbleBorder, line.Alpha), fill = Fade(_bubbleFill, line.Alpha);
-
-            Fill(x + u, y, w - 2 * u, h, border);
-            Fill(x, y + u, w, h - 2 * u, border);
-            Fill(x + 2 * u, y + u, w - 4 * u, h - 2 * u, fill);
-            Fill(x + u, y + 2 * u, w - 2 * u, h - 4 * u, fill);
-            for (int row = 0; row < 3; row++)
-            {
-                float half = (3 - row) * u;
-                Fill(cx - half, bottom - u + row * u, 2 * half, u, border);
-                if (row < 2) Fill(cx - half + u, bottom - u + row * u, 2 * half - 2 * u, u, fill);
-            }
-            DrawText(new Rect(x + 4 * u, y + 2 * u, size.x, size.y), line.Text, Fade(_bubbleText, line.Alpha), u);
+            float x = Mathf.Round((screen.x - size.x / 2) / u) * u;
+            float y = Mathf.Round((Screen.height - screen.y - size.y) / u) * u;
+            Color outline = Fade(_overheadOutline, line.Alpha);
+            foreach (var (dx, dy) in Outline)
+                DrawText(new Rect(x + dx * u, y + dy * u, size.x, size.y), line.Text, outline, u);
+            DrawText(new Rect(x, y, size.x, size.y), line.Text, Fade(_overheadText, line.Alpha), u);
         }
+
+        private static readonly (int, int)[] Outline = { (-1, 0), (1, 0), (0, -1), (0, 1) };
 
         private void Fill(float x, float y, float w, float h, Color color)
         {

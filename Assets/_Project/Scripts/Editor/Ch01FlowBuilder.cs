@@ -39,6 +39,8 @@ namespace TeachersCat.Editor
         private const float GraveyardLength = 60f;
         private const float ActorZ = .9f;
         private const float GhostZ = .3f;
+        private const float SpeakerHeight = 1.15f;
+        private const float WindowHeight = .85f;
 
         // 文案取自 Docs/chapter1 执行策划 1.1；当前仅显示英文（启动语言为 en），中文同步录入
         private static readonly (string table, string key, string zh, string en)[] Lines =
@@ -387,15 +389,28 @@ namespace TeachersCat.Editor
                 Person("Teacher_T4", new Vector3(79.5f, 14, GhostZ), 1.7f, false);
                 Person("Teacher_T7", new Vector3(172.5f, 10, GhostZ), 1.7f, false);
                 Person("Teacher_T8", new Vector3(209.5f, 13, GhostZ), 1.7f, false);
-                // 触发点 4：老师化成的音符（色块，暂不可拾取）
-                var note = Block(_actors, "Note_T4", new Vector3(79.5f, 14.6f, GhostZ), new Vector3(.5f, .5f, .1f), _materials.Note);
-                note.SetActive(false);
-                _named["Note_T4"] = note.transform;
+                // 触发点 4：老师化成的音符（色块）。演出显示 Visual 后，猫碰到即吃掉并消失
+                var note = new GameObject("Note_T4");
+                note.transform.SetParent(_actors, false);
+                note.transform.position = new Vector3(79.5f, 14.6f, 0);
+                var visual = Block(note.transform, "Visual", note.transform.position, new Vector3(.5f, .5f, .1f), _materials.Note);
+                visual.SetActive(false);
+                var pickup = new SerializedObject(note.AddComponent<FragmentPickup>());
+                pickup.FindProperty("_id").stringValue = "ch01_frag_note_t4";
+                pickup.FindProperty("_visual").objectReferenceValue = visual;
+                pickup.FindProperty("_player").objectReferenceValue = _player;
+                pickup.FindProperty("_chapter").objectReferenceValue = _chapter;
+                pickup.ApplyModifiedPropertiesWithoutUndo();
+                _named["Note_T4"] = visual.transform;
                 // 触发点 3、6：传出交谈的窗户（色块，暂不做开关动画）
                 _named["Window_T3"] = Block(_actors, "Window_T3", new Vector3(56.5f, 9f, 1.9f), new Vector3(1f, 1.2f, .1f), _materials.Window).transform;
                 _named["Window_T6"] = Block(_actors, "Window_T6", new Vector3(108.5f, 11.5f, 1.9f), new Vector3(1f, 1.2f, .1f), _materials.Window).transform;
-                // 镜头横摇的注视点
+                // 镜头横摇与对话时的注视点（放在路径平面上，避免镜头前后移动）
                 Marker("Focus_Opening", new Vector3(-58, 1, 0));
+                Marker("Focus_T1", new Vector3(6.85f, 1, 0));
+                Marker("Focus_T3", new Vector3(56.5f, 8.5f, 0));
+                Marker("Focus_T5", new Vector3(86.95f, 1, 0));
+                Marker("Focus_T6", new Vector3(108.5f, 11f, 0));
             }
 
             // ---------- Timeline ----------
@@ -419,6 +434,7 @@ namespace TeachersCat.Editor
                     var go = new GameObject($"TL_Ch01_{name}");
                     go.transform.SetParent(ctx._timelines, false);
                     Director = go.AddComponent<PlayableDirector>();
+                    go.AddComponent<DialogueLineSkipper>();
                     Director.playableAsset = Asset;
                     Director.playOnAwake = false;
                     Director.extrapolationMode = wrap;
@@ -448,7 +464,7 @@ namespace TeachersCat.Editor
                     return reference;
                 }
 
-                public void Say(double start, double duration, string key, DialogueStyle style, Transform speaker = null, float height = 2.1f, string table = DialogueTable)
+                public void Say(double start, double duration, string key, DialogueStyle style, Transform speaker = null, float height = SpeakerHeight, string table = DialogueTable)
                 {
                     Clip(Track(ref _dialogue, "Dialogue", _ctx._overlay), start, duration, out DialogueClip clip).displayName = key;
                     clip.Line = new LocalizedString(table, key);
@@ -519,12 +535,15 @@ namespace TeachersCat.Editor
                 }
 
                 // 依次说出多句；返回结束时间
-                public double Sequence(double start, double each, double gap, DialogueStyle style, params (string key, Transform speaker)[] lines)
+                public double Sequence(double start, double each, double gap, DialogueStyle style, params (string key, Transform speaker)[] lines) =>
+                    Sequence(start, each, gap, style, SpeakerHeight, lines);
+
+                public double Sequence(double start, double each, double gap, DialogueStyle style, float height, params (string key, Transform speaker)[] lines)
                 {
                     double t = start;
                     foreach (var (key, speaker) in lines)
                     {
-                        Say(t, each, key, style, speaker);
+                        Say(t, each, key, style, speaker, height);
                         t += each + gap;
                     }
                     return t - gap;
@@ -540,7 +559,7 @@ namespace TeachersCat.Editor
             private Builder NewTimeline(string name, DirectorWrapMode wrap = DirectorWrapMode.None) => new(this, name, wrap);
 
             // 触发区：以触发点为中心的竖直盒子
-            private void Trigger(Transform point, PlayableDirector director, Vector3 size, Vector3 center)
+            private void Trigger(Transform point, PlayableDirector director, Vector3 size, Vector3 center, bool requireGrounded = false)
             {
                 var box = point.gameObject.AddComponent<BoxCollider>();
                 box.isTrigger = true;
@@ -551,7 +570,21 @@ namespace TeachersCat.Editor
                 so.FindProperty("_director").objectReferenceValue = director;
                 so.FindProperty("_player").objectReferenceValue = _player;
                 so.FindProperty("_chapter").objectReferenceValue = _chapter;
+                so.FindProperty("_requireGrounded").boolValue = requireGrounded;
                 so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // NPC 对话：猫落地后触发，猫停下、镜头移到说话者，对白结束后交还操作与镜头
+            private Builder Conversation(string name, Transform focus, Transform point, DialogueStyle style, float height,
+                params (string key, Transform speaker)[] lines)
+            {
+                var timeline = NewTimeline(name);
+                double end = timeline.Sequence(.6, 2.6, .2, style, height, lines);
+                timeline.Player(0, end + .4, 0);
+                timeline.Focus(0, end + .8, focus, .8f);
+                timeline.Save();
+                Trigger(point, timeline.Director, TriggerSize, TriggerCenter, true);
+                return timeline;
             }
 
             private Transform TriggerPoint(string prefix)
@@ -582,7 +615,7 @@ namespace TeachersCat.Editor
 
             public void CreateTimelines()
             {
-                const DialogueStyle bubble = DialogueStyle.Bubble, sub = DialogueStyle.Subtitle;
+                const DialogueStyle overhead = DialogueStyle.Overhead, sub = DialogueStyle.Subtitle;
                 var post = ActivationTrack.PostPlaybackState.Revert;
 
                 // 开场：黑场（CG 留空）→ 章节名 → 镜头从墓园左侧摇到墓碑 → 人群致哀 → 镜头右移，老师灵魂渐显并向右走
@@ -595,7 +628,8 @@ namespace TeachersCat.Editor
                 opening.Say(2, 3.5, "ch01.title", DialogueStyle.Title, table: ChaptersTable);
                 opening.Focus(0, 20.5, this["Focus_Opening"], 1);
                 opening.Move(this["Focus_Opening"], 6, 6, new Vector3(-58, 1, 0), new Vector3(-38, 1, 0));
-                opening.Sequence(12.5, 2, .1, bubble, ("ch01.opening.crowd.01", this["Crowd_OldMan"]),
+                opening.Move(this["Focus_Opening"], 12, 1.5, new Vector3(-38, 1, 0), new Vector3(-32.5f, 1, 0));
+                opening.Sequence(12.5, 2, .1, overhead, ("ch01.opening.crowd.01", this["Crowd_OldMan"]),
                     ("ch01.opening.crowd.02", this["Crowd_UmbrellaWoman"]), ("ch01.opening.crowd.03", this["Crowd_Mourner_A"]),
                     ("ch01.opening.crowd.04", this["Crowd_Mother"]));
                 var teacher = this["Teacher_Opening"];
@@ -610,12 +644,10 @@ namespace TeachersCat.Editor
                 opening.Save();
                 Trigger(NewTriggerPoint("Trigger_Opening", _spawnPosition), opening.Director, new Vector3(6, 8, 8), TriggerCenter);
 
-                // 触发点 1：人群议论（边走边说，不锁操作）
-                var t1 = NewTimeline("T1");
-                t1.Sequence(0, 2.2, .2, bubble, ("ch01.t1.01", this["T1_Mourner_A"]), ("ch01.t1.02", this["T1_Mourner_B"]),
+                // 触发点 1：人群议论
+                Conversation("T1", this["Focus_T1"], TriggerPoint("Trigger_6_46"), overhead, SpeakerHeight,
+                    ("ch01.t1.01", this["T1_Mourner_A"]), ("ch01.t1.02", this["T1_Mourner_B"]),
                     ("ch01.t1.03", this["T1_Mourner_C"]), ("ch01.t1.04", this["T1_Mourner_D"]));
-                t1.Save();
-                Trigger(TriggerPoint("Trigger_6_46"), t1.Director, TriggerSize, TriggerCenter);
 
                 // 触发点 2：镜头右移追上走路的老师，老师渐隐 → 黑场字幕 → 画面渐显
                 var t2 = NewTimeline("T2");
@@ -633,12 +665,10 @@ namespace TeachersCat.Editor
                 t2.Save();
                 Trigger(TriggerPoint("Trigger_17_46"), t2.Director, TriggerSize, TriggerCenter);
 
-                // 触发点 3：窗内交谈
-                var t3 = NewTimeline("T3");
+                // 触发点 3：窗内交谈（文字浮现在窗户上方）
                 var window3 = this["Window_T3"];
-                t3.Sequence(0, 2.6, .2, bubble, ("ch01.t3.01", window3), ("ch01.t3.02", window3), ("ch01.t3.03", window3), ("ch01.t3.04", window3));
-                t3.Save();
-                Trigger(TriggerPoint("Trigger_50_40"), t3.Director, TriggerSize, TriggerCenter);
+                Conversation("T3", this["Focus_T3"], TriggerPoint("Trigger_50_40"), overhead, WindowHeight,
+                    ("ch01.t3.01", window3), ("ch01.t3.02", window3), ("ch01.t3.03", window3), ("ch01.t3.04", window3));
 
                 // 触发点 4：老师坐在房顶看天，渐隐后化成音符
                 var t4 = NewTimeline("T4");
@@ -651,19 +681,15 @@ namespace TeachersCat.Editor
                 Trigger(TriggerPoint("Trigger_76_32"), t4.Director, TriggerSize, TriggerCenter);
 
                 // 触发点 5：街道上两个 NPC 交谈
-                var t5 = NewTimeline("T5");
                 Transform a = this["T5_NPC_1"], b = this["T5_NPC_2"];
-                t5.Sequence(0, 2.6, .2, bubble, ("ch01.t5.01", a), ("ch01.t5.02", b), ("ch01.t5.03", a), ("ch01.t5.04", b),
+                Conversation("T5", this["Focus_T5"], TriggerPoint("Trigger_83_43"), overhead, SpeakerHeight,
+                    ("ch01.t5.01", a), ("ch01.t5.02", b), ("ch01.t5.03", a), ("ch01.t5.04", b),
                     ("ch01.t5.05", a), ("ch01.t5.06", a), ("ch01.t5.07", b));
-                t5.Save();
-                Trigger(TriggerPoint("Trigger_83_43"), t5.Director, TriggerSize, TriggerCenter);
 
                 // 触发点 6：窗户被关上（暂无动画），窗内交谈
-                var t6 = NewTimeline("T6");
                 var window6 = this["Window_T6"];
-                t6.Sequence(0, 2.4, .2, bubble, ("ch01.t6.01", window6), ("ch01.t6.02", window6));
-                t6.Save();
-                Trigger(TriggerPoint("Trigger_106_36"), t6.Director, TriggerSize, TriggerCenter);
+                Conversation("T6", this["Focus_T6"], TriggerPoint("Trigger_106_36"), overhead, WindowHeight,
+                    ("ch01.t6.01", window6), ("ch01.t6.02", window6));
 
                 // 触发点 7：靠近时老师渐显坐在树枝上；走到触发点后小猫走到老师身边（坐下、倚靠留空），老师渐隐
                 var teacher7 = this["Teacher_T7"];
@@ -694,7 +720,7 @@ namespace TeachersCat.Editor
                 t8.Show(teacher8, 0, 21, post);
                 t8.Alpha(teacher8, 0, 1.5, 0, 1);
                 t8.Focus(0, 22, teacher8, 1.5f);
-                t8.Sequence(2.5, 2.2, .2, bubble, ("ch01.t8.01", teacher8), ("ch01.t8.02", teacher8));
+                t8.Sequence(2.5, 2.2, .2, overhead, ("ch01.t8.01", teacher8), ("ch01.t8.02", teacher8));
                 t8.Fade(7.3, .1, 0, 1);
                 t8.Fade(7.4, 4.6, 1, 1);
                 t8.Say(8.5, 2.5, "ch01.t8.sub.01", sub);

@@ -47,12 +47,17 @@ namespace TeachersCat.Rendering
         private GUIStyle _overlayStyle;
         private Vector3 _focusOverride;
         private float _focusOverrideWeight;
+        private float _focusOverrideZoom = 1;
 
-        /// <summary>演出镜头：按权重把注视点从角色移向指定世界坐标，权重 0 恢复跟随角色。由 Timeline 每帧设置。</summary>
-        public void SetFocusOverride(Vector3 point, float weight)
+        /// <summary>
+        /// 演出镜头：按权重把注视点从角色移向指定世界坐标，同时把放大倍率乘以 zoom（小于 1 时镜头略微拉远）；
+        /// 权重 0 恢复跟随角色与原倍率。由 Timeline 每帧设置。
+        /// </summary>
+        public void SetFocusOverride(Vector3 point, float weight, float zoom = 1)
         {
             _focusOverride = point;
             _focusOverrideWeight = Mathf.Clamp01(weight);
+            _focusOverrideZoom = Mathf.Max(.1f, zoom);
         }
 
         private void Awake()
@@ -80,7 +85,7 @@ namespace TeachersCat.Rendering
             float pitch = _pitch * Mathf.Deg2Rad;
             var direction = horizontal * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch);
 
-            _distance = DistanceFor(_magnification);
+            _distance = DistanceFor(EffectiveMagnification);
             transform.position = focus + direction * _distance;
             transform.LookAt(focus);
         }
@@ -108,6 +113,9 @@ namespace TeachersCat.Rendering
             return side.sqrMagnitude > 1e-6f ? side.normalized : Vector3.back;
         }
 
+        // 演出锁定镜头时按权重乘以缩放系数；调试信息显示的也是这个实际倍率
+        private float EffectiveMagnification => _magnification * Mathf.Lerp(1, _focusOverrideZoom, _focusOverrideWeight);
+
         private float DistanceFor(float magnification)
         {
             float tanHalfFov = Mathf.Tan(_camera.fieldOfView * .5f * Mathf.Deg2Rad);
@@ -120,7 +128,7 @@ namespace TeachersCat.Rendering
             if (!_showOverlay) return;
             _overlayStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 16 };
 
-            string text = $"Magnification  {_magnification:F2}x\nPitch  {_pitch:F0}°\nYaw  {_yaw:F0}°\nDistance  {_distance:F1} m";
+            string text = $"Magnification  {EffectiveMagnification:F2}x\nPitch  {_pitch:F0}°\nYaw  {_yaw:F0}°\nDistance  {_distance:F1} m";
             var rect = new Rect(12, 10, 260, 100);
             _overlayStyle.normal.textColor = new Color(0, 0, 0, .75f);
             GUI.Label(new Rect(rect.x + 1, rect.y + 1, rect.width, rect.height), text, _overlayStyle);

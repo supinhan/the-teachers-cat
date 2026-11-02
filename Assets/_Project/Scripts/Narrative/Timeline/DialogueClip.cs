@@ -11,10 +11,10 @@ namespace TeachersCat.Narrative
     public sealed class DialogueClip : PlayableAsset, ITimelineClipAsset
     {
         public LocalizedString Line = new();
-        public DialogueStyle Style = DialogueStyle.Bubble;
-        [Tooltip("气泡的说话者；字幕、画外音、标题不使用")]
+        public DialogueStyle Style = DialogueStyle.Overhead;
+        [Tooltip("说话者（文字浮现在其上方）；字幕、画外音、标题不使用")]
         public ExposedReference<Transform> Speaker;
-        [Tooltip("气泡尖端相对说话者的位置（米）")]
+        [Tooltip("文字底边相对说话者的位置（米）")]
         public Vector3 Offset = new(0, 2f, 0);
         [Min(0)] public float Fade = .4f;
 

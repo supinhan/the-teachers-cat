@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-7154725525048490330
+--- !u!114 &-8362729195983755389
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -17,20 +17,20 @@ MonoBehaviour:
       m_TableCollectionName: Dialogue
     m_TableEntryReference:
       m_KeyId: 0
-      m_Key: ch01.t5.04
+      m_Key: ch01.t5.01
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
   Speaker:
-    exposedName: cd36efdd7a432e84fa2f0cc42d390447
+    exposedName: 4f941be359a80374eaee7d8f12179cc5
     defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.1, z: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
   Fade: 0.4
   references:
     version: 2
     RefIds: []
---- !u!114 &-2213432237116871973
+--- !u!114 &-8207250359212298862
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -39,79 +39,90 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
-  m_Name: DialogueClip
-  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
-  Line:
-    m_TableReference:
-      m_TableCollectionName: Dialogue
-    m_TableEntryReference:
-      m_KeyId: 0
-      m_Key: ch01.t5.05
-    m_FallbackState: 0
-    m_WaitForCompletion: 0
-    m_LocalVariables: []
-  Style: 0
-  Speaker:
-    exposedName: 3a773377fa7848d4fbb7a76262eddaeb
-    defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.1, z: 0}
-  Fade: 0.4
-  references:
-    version: 2
-    RefIds: []
---- !u!114 &-482720019321718619
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
-  m_Name: DialogueClip
-  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
-  Line:
-    m_TableReference:
-      m_TableCollectionName: Dialogue
-    m_TableEntryReference:
-      m_KeyId: 0
-      m_Key: ch01.t5.02
-    m_FallbackState: 0
-    m_WaitForCompletion: 0
-    m_LocalVariables: []
-  Style: 0
-  Speaker:
-    exposedName: 213658b66e6af154fa20e294eaca9253
-    defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.1, z: 0}
-  Fade: 0.4
-  references:
-    version: 2
-    RefIds: []
---- !u!114 &11400000
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bfda56da833e2384a9677cd3c976a436, type: 3}
-  m_Name: TL_Ch01_T5
-  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.TimelineAsset
-  m_Version: 0
-  m_Tracks:
-  - {fileID: 4231534367530375412}
-  m_FixedDuration: 0
-  m_EditorSettings:
-    m_Framerate: 60
-    m_ScenePreview: 1
-  m_DurationMode: 0
-  m_MarkerTrack: {fileID: 0}
---- !u!114 &306694406396452493
+  m_Script: {fileID: 11500000, guid: 9430562938354a90afd831ae49302b09, type: 3}
+  m_Name: Camera Focus
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.CameraFocusTrack
+  m_Version: 3
+  m_AnimClip: {fileID: 0}
+  m_Locked: 0
+  m_Muted: 0
+  m_CustomPlayableFullTypename: 
+  m_Curves: {fileID: 0}
+  m_Parent: {fileID: 11400000}
+  m_Children: []
+  m_Clips:
+  - m_Version: 1
+    m_Start: 0
+    m_ClipIn: 0
+    m_Asset: {fileID: 367473536172417346}
+    m_Duration: 20.800000000000004
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: -8207250359212298862}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0
+    m_BlendInDuration: 0
+    m_BlendOutDuration: 0
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: Focus_T5
+  m_Markers:
+    m_Objects: []
+--- !u!114 &-7785535956449890292
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -134,14 +145,278 @@ MonoBehaviour:
     m_LocalVariables: []
   Style: 0
   Speaker:
-    exposedName: 348dab1238fe64f4296383c19dba814e
+    exposedName: 57f8c4125620bf548b2222010b08c0ca
     defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.1, z: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
   Fade: 0.4
   references:
     version: 2
     RefIds: []
---- !u!114 &4231534367530375412
+--- !u!114 &-6736586691227738131
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
+  m_Name: DialogueClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
+  Line:
+    m_TableReference:
+      m_TableCollectionName: Dialogue
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ch01.t5.03
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  Style: 0
+  Speaker:
+    exposedName: a983e6baffb690643914b34f00759aa2
+    defaultValue: {fileID: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
+  Fade: 0.4
+  references:
+    version: 2
+    RefIds: []
+--- !u!114 &-3876582801255369237
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea719a66cf68485399d770c5ffbb9823, type: 3}
+  m_Name: Player Cutscene
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneTrack
+  m_Version: 3
+  m_AnimClip: {fileID: 0}
+  m_Locked: 0
+  m_Muted: 0
+  m_CustomPlayableFullTypename: 
+  m_Curves: {fileID: 0}
+  m_Parent: {fileID: 11400000}
+  m_Children: []
+  m_Clips:
+  - m_Version: 1
+    m_Start: 0
+    m_ClipIn: 0
+    m_Asset: {fileID: -1998013617842359189}
+    m_Duration: 20.400000000000002
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: -3876582801255369237}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0
+    m_BlendInDuration: 0
+    m_BlendOutDuration: 0
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: Lock
+  m_Markers:
+    m_Objects: []
+--- !u!114 &-1998013617842359189
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f12afeeaf14243ebb74ec9143f26f80f, type: 3}
+  m_Name: PlayerCutsceneClip
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
+  Move: 0
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfda56da833e2384a9677cd3c976a436, type: 3}
+  m_Name: TL_Ch01_T5
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.TimelineAsset
+  m_Version: 0
+  m_Tracks:
+  - {fileID: 6716567867292910007}
+  - {fileID: -3876582801255369237}
+  - {fileID: -8207250359212298862}
+  m_FixedDuration: 0
+  m_EditorSettings:
+    m_Framerate: 60
+    m_ScenePreview: 1
+  m_DurationMode: 0
+  m_MarkerTrack: {fileID: 0}
+--- !u!114 &367473536172417346
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb86197b9f4f46d78394415103331d2e, type: 3}
+  m_Name: CameraFocusClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.CameraFocusClip
+  Target:
+    exposedName: 0898c52b2d1509f40af6e2205dcdb63d
+    defaultValue: {fileID: 0}
+  Blend: 0.8
+--- !u!114 &2196645128659276811
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
+  m_Name: DialogueClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
+  Line:
+    m_TableReference:
+      m_TableCollectionName: Dialogue
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ch01.t5.05
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  Style: 0
+  Speaker:
+    exposedName: 81b87918258f59646baba6d3e60381fa
+    defaultValue: {fileID: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
+  Fade: 0.4
+  references:
+    version: 2
+    RefIds: []
+--- !u!114 &3975408114306847780
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
+  m_Name: DialogueClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
+  Line:
+    m_TableReference:
+      m_TableCollectionName: Dialogue
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ch01.t5.07
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  Style: 0
+  Speaker:
+    exposedName: 24705ca250ad8d94badef8e64c4dcf1d
+    defaultValue: {fileID: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
+  Fade: 0.4
+  references:
+    version: 2
+    RefIds: []
+--- !u!114 &6686715084637374269
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
+  m_Name: DialogueClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
+  Line:
+    m_TableReference:
+      m_TableCollectionName: Dialogue
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ch01.t5.02
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  Style: 0
+  Speaker:
+    exposedName: d5783ab6ab8418e4a849b02b18f1a262
+    defaultValue: {fileID: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
+  Fade: 0.4
+  references:
+    version: 2
+    RefIds: []
+--- !u!114 &6716567867292910007
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -163,12 +438,12 @@ MonoBehaviour:
   m_Children: []
   m_Clips:
   - m_Version: 1
-    m_Start: 0
+    m_Start: 0.6
     m_ClipIn: 0
-    m_Asset: {fileID: 9183282859946057105}
+    m_Asset: {fileID: -8362729195983755389}
     m_Duration: 2.6
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 4231534367530375412}
+    m_ParentTrack: {fileID: 6716567867292910007}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -232,12 +507,12 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t5.01
   - m_Version: 1
-    m_Start: 2.8000000000000003
+    m_Start: 3.4000000000000004
     m_ClipIn: 0
-    m_Asset: {fileID: -482720019321718619}
+    m_Asset: {fileID: 6686715084637374269}
     m_Duration: 2.6
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 4231534367530375412}
+    m_ParentTrack: {fileID: 6716567867292910007}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -301,12 +576,12 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t5.02
   - m_Version: 1
-    m_Start: 5.6000000000000005
+    m_Start: 6.200000000000001
     m_ClipIn: 0
-    m_Asset: {fileID: 4424318801259668270}
+    m_Asset: {fileID: -6736586691227738131}
     m_Duration: 2.6
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 4231534367530375412}
+    m_ParentTrack: {fileID: 6716567867292910007}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -370,12 +645,12 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t5.03
   - m_Version: 1
-    m_Start: 8.4
+    m_Start: 9.000000000000002
     m_ClipIn: 0
-    m_Asset: {fileID: -7154725525048490330}
+    m_Asset: {fileID: 7415963583846757522}
     m_Duration: 2.6
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 4231534367530375412}
+    m_ParentTrack: {fileID: 6716567867292910007}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -439,12 +714,12 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t5.04
   - m_Version: 1
-    m_Start: 11.200000000000001
+    m_Start: 11.800000000000002
     m_ClipIn: 0
-    m_Asset: {fileID: -2213432237116871973}
+    m_Asset: {fileID: 2196645128659276811}
     m_Duration: 2.6
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 4231534367530375412}
+    m_ParentTrack: {fileID: 6716567867292910007}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -508,12 +783,12 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t5.05
   - m_Version: 1
-    m_Start: 14.000000000000002
+    m_Start: 14.600000000000003
     m_ClipIn: 0
-    m_Asset: {fileID: 306694406396452493}
+    m_Asset: {fileID: -7785535956449890292}
     m_Duration: 2.6
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 4231534367530375412}
+    m_ParentTrack: {fileID: 6716567867292910007}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -577,12 +852,12 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t5.06
   - m_Version: 1
-    m_Start: 16.8
+    m_Start: 17.400000000000002
     m_ClipIn: 0
-    m_Asset: {fileID: 5312459704341966192}
+    m_Asset: {fileID: 3975408114306847780}
     m_Duration: 2.6
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 4231534367530375412}
+    m_ParentTrack: {fileID: 6716567867292910007}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -647,7 +922,7 @@ MonoBehaviour:
     m_DisplayName: ch01.t5.07
   m_Markers:
     m_Objects: []
---- !u!114 &4424318801259668270
+--- !u!114 &7415963583846757522
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -664,75 +939,15 @@ MonoBehaviour:
       m_TableCollectionName: Dialogue
     m_TableEntryReference:
       m_KeyId: 0
-      m_Key: ch01.t5.03
+      m_Key: ch01.t5.04
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
   Speaker:
-    exposedName: 24344ca6f913d5e4799c481d52fbbe3c
+    exposedName: a8ca97bdb6f115f41a749ad6f4d8d120
     defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.1, z: 0}
-  Fade: 0.4
-  references:
-    version: 2
-    RefIds: []
---- !u!114 &5312459704341966192
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
-  m_Name: DialogueClip
-  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
-  Line:
-    m_TableReference:
-      m_TableCollectionName: Dialogue
-    m_TableEntryReference:
-      m_KeyId: 0
-      m_Key: ch01.t5.07
-    m_FallbackState: 0
-    m_WaitForCompletion: 0
-    m_LocalVariables: []
-  Style: 0
-  Speaker:
-    exposedName: 4cdbc959de1c59b4e94f682c826580a1
-    defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.1, z: 0}
-  Fade: 0.4
-  references:
-    version: 2
-    RefIds: []
---- !u!114 &9183282859946057105
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
-  m_Name: DialogueClip
-  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
-  Line:
-    m_TableReference:
-      m_TableCollectionName: Dialogue
-    m_TableEntryReference:
-      m_KeyId: 0
-      m_Key: ch01.t5.01
-    m_FallbackState: 0
-    m_WaitForCompletion: 0
-    m_LocalVariables: []
-  Style: 0
-  Speaker:
-    exposedName: 1239407053738564fb53db6edfc0dffd
-    defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.1, z: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
   Fade: 0.4
   references:
     version: 2

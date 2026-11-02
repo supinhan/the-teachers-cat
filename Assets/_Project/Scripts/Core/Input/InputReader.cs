@@ -60,6 +60,8 @@ namespace TeachersCat.Core
                                    _actions.Gameplay.Jump.WasPressedThisFrame();
         public bool PausePressed => _actions.Gameplay.Pause.WasPressedThisFrame();
         public bool RestartPressed => GameplayEnabled && _hasFocus && _actions.Gameplay.Restart.WasPressedThisFrame();
+        /// <summary>推进对白（空格或鼠标左键）；演出锁定期间同样有效。</summary>
+        public bool AdvancePressed => _hasFocus && _actions.Gameplay.Advance.WasPressedThisFrame();
         public bool CameraOrbitHeld => _actions.DebugCamera.OrbitHold.IsPressed();
         public Vector2 CameraOrbitDelta => _actions.DebugCamera.Orbit.ReadValue<Vector2>();
         public float CameraZoom => _actions.DebugCamera.Zoom.ReadValue<float>();

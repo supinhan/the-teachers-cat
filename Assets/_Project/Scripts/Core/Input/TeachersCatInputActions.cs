@@ -143,6 +143,16 @@ namespace TeachersCat.Core
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""Advance"",
+                    ""type"": ""Button"",
+                    ""id"": ""c3a1f6d2-5b7e-4c9a-8e14-2f6b9d0a7c51"",
+                    ""expectedControlType"": ""Button"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -242,6 +252,28 @@ namespace TeachersCat.Core
                     ""processors"": """",
                     ""groups"": ""KeyboardMouse"",
                     ""action"": ""Restart"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""d4b2e7f3-6c8f-4dab-9f25-3a7cae1b8d62"",
+                    ""path"": ""<Keyboard>/space"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""KeyboardMouse"",
+                    ""action"": ""Advance"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""e5c3f804-7d90-4ebc-a036-4b8dbf2c9e73"",
+                    ""path"": ""<Mouse>/leftButton"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""KeyboardMouse"",
+                    ""action"": ""Advance"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -471,6 +503,7 @@ namespace TeachersCat.Core
             m_Gameplay_Crouch = m_Gameplay.FindAction("Crouch", throwIfNotFound: true);
             m_Gameplay_Pause = m_Gameplay.FindAction("Pause", throwIfNotFound: true);
             m_Gameplay_Restart = m_Gameplay.FindAction("Restart", throwIfNotFound: true);
+            m_Gameplay_Advance = m_Gameplay.FindAction("Advance", throwIfNotFound: true);
             // UI
             m_UI = asset.FindActionMap("UI", throwIfNotFound: true);
             m_UI_Navigate = m_UI.FindAction("Navigate", throwIfNotFound: true);
@@ -568,6 +601,7 @@ namespace TeachersCat.Core
         private readonly InputAction m_Gameplay_Crouch;
         private readonly InputAction m_Gameplay_Pause;
         private readonly InputAction m_Gameplay_Restart;
+        private readonly InputAction m_Gameplay_Advance;
         /// <summary>
         /// Provides access to input actions defined in input action map "Gameplay".
         /// </summary>
@@ -599,6 +633,10 @@ namespace TeachersCat.Core
             /// Provides access to the underlying input action "Gameplay/Restart".
             /// </summary>
             public InputAction @Restart => m_Wrapper.m_Gameplay_Restart;
+            /// <summary>
+            /// Provides access to the underlying input action "Gameplay/Advance".
+            /// </summary>
+            public InputAction @Advance => m_Wrapper.m_Gameplay_Advance;
             /// <summary>
             /// Provides access to the underlying input action map instance.
             /// </summary>
@@ -640,6 +678,9 @@ namespace TeachersCat.Core
                 @Restart.started += instance.OnRestart;
                 @Restart.performed += instance.OnRestart;
                 @Restart.canceled += instance.OnRestart;
+                @Advance.started += instance.OnAdvance;
+                @Advance.performed += instance.OnAdvance;
+                @Advance.canceled += instance.OnAdvance;
             }
 
             /// <summary>
@@ -666,6 +707,9 @@ namespace TeachersCat.Core
                 @Restart.started -= instance.OnRestart;
                 @Restart.performed -= instance.OnRestart;
                 @Restart.canceled -= instance.OnRestart;
+                @Advance.started -= instance.OnAdvance;
+                @Advance.performed -= instance.OnAdvance;
+                @Advance.canceled -= instance.OnAdvance;
             }
 
             /// <summary>
@@ -990,6 +1034,13 @@ namespace TeachersCat.Core
             /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
             /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
             void OnRestart(InputAction.CallbackContext context);
+            /// <summary>
+            /// Method invoked when associated input action "Advance" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+            /// </summary>
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+            void OnAdvance(InputAction.CallbackContext context);
         }
         /// <summary>
         /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "UI" which allows adding and removing callbacks.

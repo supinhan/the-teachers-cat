@@ -21,7 +21,7 @@ namespace TeachersCat.Narrative
         {
             if (playerData is not PathOrbitCamera camera || !Application.isPlaying) return;
             _camera = camera;
-            float weight = 0;
+            float weight = 0, zoom = 1;
             Vector3 point = Vector3.zero;
             for (int i = 0; i < playable.GetInputCount(); i++)
             {
@@ -33,8 +33,9 @@ namespace TeachersCat.Narrative
                 if (w <= weight) continue;
                 weight = w;
                 point = focus.Target.position;
+                zoom = focus.Zoom;
             }
-            camera.SetFocusOverride(point, weight);
+            camera.SetFocusOverride(point, weight, zoom);
         }
 
         public override void OnPlayableDestroy(Playable playable)
