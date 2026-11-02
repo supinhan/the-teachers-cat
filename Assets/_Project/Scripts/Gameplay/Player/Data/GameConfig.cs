@@ -7,13 +7,19 @@ namespace TeachersCat.Gameplay
     public sealed class GameConfig : ScriptableObject
     {
         [SerializeField, Min(0f), Tooltip("地面行走速度，单位为米每秒。")] private float _walkSpeed = 4.5f;
-        [SerializeField, Min(.001f), Tooltip("基础跳跃最高高度，单位为米。")] private float _jumpHeight = 2f;
-        [SerializeField, Min(.001f), Tooltip("基础跳跃到达最高点的时间，单位为秒。")] private float _apexTime = .3651484f;
+        [SerializeField, Min(.001f), Tooltip("基础参考跳高，单位为米；启用顶点减重后实际跳高可能增加。")] private float _jumpHeight = 2f;
+        [SerializeField, Min(.001f), Tooltip("基础参考顶点时间，单位为秒；顶点减重会改变实际顶点时间。")] private float _apexTime = .3651484f;
         [SerializeField, Min(0f), Tooltip("完整基础跳跃的参考水平距离，单位为米。")] private float _horizontalRange = 3.286335f;
         [SerializeField, Min(0f), Tooltip("离开地面后仍可起跳的宽限时间，单位为秒。")] private float _coyoteTime = .1f;
         [SerializeField, Min(0f), Tooltip("落地前跳跃输入的保留时间，单位为秒。")] private float _jumpBufferTime = .12f;
         [SerializeField, Tooltip("A/B/墙跳空中有方向输入时立即切换水平速度；关闭则使用空中调整加速度。松键保持速度，冲刺不受影响。")] private bool _instantAirControl = true;
         [SerializeField, Min(0f), Tooltip("非瞬时模式空中水平调整加速度，米每平方秒；零表示不调整。目标速度沿用跳跃水平速度。")] private float _airControlAcceleration = 30f;
+        [Header("跳跃手感：减重会改变跳高、滞空时间与参考距离")]
+        [SerializeField, Min(.001f), Tooltip("下落重力倍率；1恢复对称重力，不用于冲刺专用下落。")] private float _fallGravityMultiplier = 1.6f;
+        [SerializeField, Range(.001f, 1f), Tooltip("接近顶点时相对基础重力的倍率；1关闭减重。")] private float _apexGravityMultiplier = .4f;
+        [SerializeField, Min(0f), Tooltip("进入顶点减重区的竖直速度绝对值，米每秒；0关闭。")] private float _apexSpeedThreshold = .75f;
+        [SerializeField, Min(0f), Tooltip("每段A/B/墙跳顶点减重的最长时间，秒；0关闭，撞头取消。")] private float _apexHangTime = .08f;
+        [SerializeField, Tooltip("允许真实脚部覆盖的微小边缘顶面支撑，含单向平台；不抬升、不吸附、不扩大脚部半径。")] private bool _edgeLandingTolerance = true;
         [SerializeField, Min(.001f), Tooltip("路径碰撞细分的最大步长，单位为米。")] private float _maxPathStep = .1f;
         [SerializeField, Min(0f), Tooltip("初始化和重置时的接地探测距离，单位为米。")] private float _groundProbeDistance = .08f;
         [SerializeField, Tooltip("工作策略：空中无二段跳资格时，新的跳跃按下可在缓冲期限内等待落地后触发 A。")] private bool _bufferUnavailableAirJump = true;
@@ -33,6 +39,8 @@ namespace TeachersCat.Gameplay
             doubleTapWindow: _doubleTapWindow, dashSpeed: _dashSpeed, dashDuration: _dashDuration,
             ballSpeed: _ballSpeed, idleStretchDelay: _idleStretchDelay,
             maxPathChordError: _maxPathChordError, wallNormalThreshold: _wallNormalThreshold,
-            bufferUnavailableAirJump: _bufferUnavailableAirJump, airControlAcceleration: _airControlAcceleration, instantAirControl: _instantAirControl);
+            bufferUnavailableAirJump: _bufferUnavailableAirJump, airControlAcceleration: _airControlAcceleration, instantAirControl: _instantAirControl,
+            fallGravityMultiplier: _fallGravityMultiplier, apexGravityMultiplier: _apexGravityMultiplier,
+            apexSpeedThreshold: _apexSpeedThreshold, apexHangTime: _apexHangTime, edgeLandingTolerance: _edgeLandingTolerance);
     }
 }

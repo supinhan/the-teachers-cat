@@ -1,0 +1,48 @@
+using System;
+using NUnit.Framework;
+using TeachersCat.Gameplay;
+using UnityEngine;
+
+namespace TeachersCat.Tests
+{
+    public sealed class JumpFeelConfigTests
+    {
+        [Test] public void AssetDefaultsEnableFeelAndConstructorCanRestoreBaseline()
+        {
+            var asset = ScriptableObject.CreateInstance<GameConfig>();
+            try
+            {
+                var c = asset.CreateMotionConfig();
+                Assert.That(c.FallGravityMultiplier, Is.EqualTo(1.6f));
+                Assert.That(c.ApexGravityMultiplier, Is.EqualTo(.4f));
+                Assert.That(c.ApexSpeedThreshold, Is.EqualTo(.75f));
+                Assert.That(c.ApexHangTime, Is.EqualTo(.08f));
+                Assert.That(c.EdgeLandingTolerance, Is.True);
+                Assert.That(c.CoyoteTime, Is.EqualTo(.1f));
+                Assert.That(c.JumpBufferTime, Is.EqualTo(.12f));
+                var baseline = new PlayerMotionConfig(edgeLandingTolerance: false);
+                Assert.That(baseline.FallGravityMultiplier, Is.EqualTo(1));
+                Assert.That(baseline.ApexHangTime, Is.Zero);
+                Assert.That(baseline.EdgeLandingTolerance, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(asset); }
+        }
+
+        [TestCase(-1f)] [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)]
+        public void InvalidFeelParametersFailEarly(float value)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(fallGravityMultiplier: value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexGravityMultiplier: value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexHangTime: value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexSpeedThreshold: value));
+        }
+
+        [Test] public void ZeroGravityIsRejectedButZeroWindowsAreValid()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(fallGravityMultiplier: 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexGravityMultiplier: 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexGravityMultiplier: 1.1f));
+            Assert.DoesNotThrow(() => new PlayerMotionConfig(apexSpeedThreshold: 0, apexHangTime: 0, coyoteTime: 0, jumpBufferTime: 0));
+        }
+    }
+}

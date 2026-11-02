@@ -2,7 +2,7 @@ using System;
 
 namespace TeachersCat.Gameplay
 {
-    /// <summary>不可变的独立运动参数；弹道数值由高度、到达顶点时间和水平距离推导。</summary>
+    /// <summary>不可变运动参数；基础重力和初速由参考弹道推导，手感倍率另行改变实际轨迹。</summary>
     public sealed class PlayerMotionConfig
     {
         public static PlayerMotionConfig Default { get; } = new PlayerMotionConfig();
@@ -14,11 +14,19 @@ namespace TeachersCat.Gameplay
             float doubleTapWindow = .25f, float dashSpeed = 10f, float dashDuration = .2f,
             float ballSpeed = 4.5f, float idleStretchDelay = 5f,
             float maxPathChordError = .01f, float wallNormalThreshold = .5f,
-            bool bufferUnavailableAirJump = true, float airControlAcceleration = 30f, bool instantAirControl = true)
+            bool bufferUnavailableAirJump = true, float airControlAcceleration = 30f, bool instantAirControl = true,
+            float fallGravityMultiplier = 1f, float apexGravityMultiplier = 1f,
+            float apexSpeedThreshold = .75f, float apexHangTime = 0f, bool edgeLandingTolerance = true)
         {
             BufferUnavailableAirJump = bufferUnavailableAirJump;
             AirControlAcceleration = Check(airControlAcceleration, nameof(airControlAcceleration), true);
             InstantAirControl = instantAirControl;
+            FallGravityMultiplier = Check(fallGravityMultiplier, nameof(fallGravityMultiplier));
+            ApexGravityMultiplier = Check(apexGravityMultiplier, nameof(apexGravityMultiplier));
+            if (ApexGravityMultiplier > 1f) throw new ArgumentOutOfRangeException(nameof(apexGravityMultiplier), "[PlayerMotionConfig] 顶点减重倍率应大于零且不大于1。");
+            ApexSpeedThreshold = Check(apexSpeedThreshold, nameof(apexSpeedThreshold), true);
+            ApexHangTime = Check(apexHangTime, nameof(apexHangTime), true);
+            EdgeLandingTolerance = edgeLandingTolerance;
             WalkSpeed = Check(walkSpeed, nameof(walkSpeed), true);
             JumpHeight = Check(jumpHeight, nameof(jumpHeight));
             ApexTime = Check(apexTime, nameof(apexTime));
@@ -51,6 +59,13 @@ namespace TeachersCat.Gameplay
         /// <summary>非瞬时模式下空中水平速度的调整加速度，单位米每平方秒；零不调整。</summary>
         public float AirControlAcceleration { get; }
         public bool InstantAirControl { get; }
+        /// <summary>普通下落重力倍率；冲刺专用下落不使用。</summary>
+        public float FallGravityMultiplier { get; }
+        public float ApexGravityMultiplier { get; }
+        public float ApexSpeedThreshold { get; }
+        public float ApexHangTime { get; }
+        /// <summary>只补充真实脚部覆盖范围内的顶面支撑，不增加跳高或吸附。</summary>
+        public bool EdgeLandingTolerance { get; }
         public float MaxPathStep { get; }
         public float GroundProbeDistance { get; }
         public float DoubleTapWindow { get; }

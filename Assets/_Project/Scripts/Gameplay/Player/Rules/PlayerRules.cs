@@ -24,6 +24,10 @@ namespace TeachersCat.Gameplay
         private bool _hasBufferedJump;
         private bool _coyoteAvailable;
         private bool _jumping;
+        private bool _apexEligible, _apexActive;
+        private double _apexHangRemaining;
+        /// <summary>本 A/B/墙跳段剩余顶点减重预算；进入速度带后只消耗、不续期。</summary>
+        public float ApexHangRemaining => (float)_apexHangRemaining;
         private bool _jumpHeld;
         private bool _bAvailable;
         private bool _pendingBEligible;
@@ -49,6 +53,7 @@ namespace TeachersCat.Gameplay
         public float SecondMotionDuration { get; private set; }
         public JumpPhase JumpPhase { get; private set; }
         public float JumpElapsed { get; private set; }
+        /// <summary>中性重力的参考往返时长；启用顶点减重/加速下落后不代表真实滞空时间。</summary>
         public float JumpDuration => 2 * _config.ApexTime;
         public bool CanDoubleJump => !DashActive && !DashFall && _bAvailable && _jumping &&
             _abilities.Contains(SkillIds.Jump) && _abilities.Contains(SkillIds.DoubleJump);
@@ -167,6 +172,7 @@ namespace TeachersCat.Gameplay
             GroundSpeed = 0; AirHorizontalSpeed = 0; _groundSurface = GroundSurfaceMotion.Normal;
             IdleStretchStartedThisStep = false; IdleStretchActionId = 0;
             IsGrounded = grounded; VerticalSpeed = 0; _jumping = false;
+            ClearApex();
             JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
             _lockedDirection = 0; _coyoteAvailable = grounded;
             _coyoteRemaining = grounded ? _config.CoyoteTime : 0;
@@ -222,6 +228,9 @@ namespace TeachersCat.Gameplay
                     AirHorizontalSpeed = _lockedDirection * _config.HorizontalJumpSpeed;
                 if (_lockedDirection != 0) Facing = _lockedDirection;
                 VerticalSpeed = _config.JumpSpeed;
+                _apexHangRemaining = _config.ApexHangTime;
+                _apexActive = false;
+                _apexEligible = _config.ApexHangTime > 0 && _config.ApexSpeedThreshold > 0;
                 ActionInstanceId++;
                 JumpStartedThisStep = true;
             }
@@ -265,9 +274,56 @@ namespace TeachersCat.Gameplay
                 if (horizontal != 0) Facing = Math.Sign(horizontal);
             }
             else horizontal = _lockedDirection * _config.WalkSpeed;
-            float dy = IsGrounded ? -.5f * _config.Gravity * dt * dt : VerticalSpeed * dt - .5f * _config.Gravity * dt * dt;
-            if (!IsGrounded) VerticalSpeed -= _config.Gravity * dt;
+            float dy = IsGrounded ? -.5f * _config.Gravity * dt * dt : IntegrateOrdinaryGravity(dt);
             return new PathMotionRequest(horizontal * dt, dy);
+        }
+
+        private void ClearApex()
+        {
+            _apexEligible = _apexActive = false;
+            _apexHangRemaining = 0;
+        }
+
+        private float IntegrateOrdinaryGravity(float dt)
+        {
+            // 中性兼容模式保留旧 float 运算顺序，连逐步浮点弹道也不改变。
+            if (_config.FallGravityMultiplier == 1f && _config.ApexHangTime == 0f)
+            {
+                float dy = VerticalSpeed * dt - .5f * _config.Gravity * dt * dt;
+                VerticalSpeed -= _config.Gravity * dt;
+                return dy;
+            }
+            double velocity = VerticalSpeed, remaining = dt, displacement = 0;
+            double threshold = _config.ApexSpeedThreshold;
+            // 竖直速度单调递减，最多跨过 +阈值、零、-阈值及一次预算到期；
+            // 八次迭代提供明确上界，不以 dt 大小增加循环次数。
+            for (int i = 0; i < 8 && remaining > 0; i++)
+            {
+                if (_apexActive && (velocity <= -threshold || _apexHangRemaining <= 0)) ClearApex();
+                if (_apexEligible && velocity <= threshold)
+                {
+                    _apexEligible = false;
+                    if (velocity > -threshold && _apexHangRemaining > 0) _apexActive = true;
+                    else ClearApex();
+                }
+                double gravity = (double)_config.Gravity * (_apexActive ? _config.ApexGravityMultiplier :
+                    velocity > 0 ? 1d : _config.FallGravityMultiplier);
+                double slice = remaining;
+                double boundary = velocity > threshold ? threshold : velocity > 0 ? 0 :
+                    velocity > -threshold ? -threshold : double.NegativeInfinity;
+                double boundaryTime = (velocity - boundary) / gravity;
+                if (boundaryTime < slice) slice = boundaryTime;
+                if (_apexActive && _apexHangRemaining < slice) slice = _apexHangRemaining;
+                displacement += velocity * slice - .5d * gravity * slice * slice;
+                velocity -= gravity * slice;
+                if (slice == boundaryTime) velocity = boundary;
+                if (_apexActive) _apexHangRemaining = Math.Max(0, _apexHangRemaining - slice);
+                remaining -= slice;
+            }
+            // 边界恰好落在步末时也立即清理已耗尽/已离开速度带的预算。
+            if (_apexActive && (velocity <= -threshold || _apexHangRemaining <= 0)) ClearApex();
+            VerticalSpeed = (float)velocity;
+            return (float)displacement;
         }
         private float AdvanceGroundSpeed(float dt)
         {
@@ -306,6 +362,7 @@ namespace TeachersCat.Gameplay
             Facing = direction; _lockedDirection = direction;
             if (DashAirborne) { _airDashAvailable = false; VerticalSpeed = 0; }
             _jumping = false; JumpPhase = JumpPhase.None; JumpElapsed = 0;
+            ClearApex();
             _bAvailable = _pendingBEligible = false;
             _wallJumpArmed = _pendingWallEligible = false;
             _coyoteAvailable = false; _coyoteRemaining = 0;
@@ -369,12 +426,17 @@ namespace TeachersCat.Gameplay
                 if (actual * _dashDirection + tolerance < Math.Abs(_stepDashDeltaS)) DashBlocked = true;
             }
             if (_jumping) JumpElapsed += _stepDt;
-            if (result.CeilingHit && VerticalSpeed > 0) VerticalSpeed = 0;
+            if (result.CeilingHit)
+            {
+                if (VerticalSpeed > 0) VerticalSpeed = 0;
+                ClearApex();
+            }
             bool grounded = result.Grounded && VerticalSpeed <= 0;
             if (grounded)
             {
                 LandedThisStep = !wasGrounded;
                 _jumping = false; VerticalSpeed = 0; AirHorizontalSpeed = 0;
+                ClearApex();
                 JumpPhase = JumpPhase.None; JumpElapsed = 0; _bAvailable = false;
                 _pendingBEligible = false;
                 _wallJumpArmed = false; _pendingWallEligible = false;

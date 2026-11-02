@@ -12,6 +12,7 @@ namespace TeachersCat.Gameplay
         private readonly PathFollower _follower;
         private readonly PlayerMotionConfig _config;
         private readonly RaycastHit[] _groundHits = new RaycastHit[16];
+        private readonly Collider[] _edgeCandidates = new Collider[32];
         private bool _hadWall;
         private int _wallEpoch;
         private bool _sideHit;
@@ -328,13 +329,87 @@ namespace TeachersCat.Gameplay
                 bestId = id;
                 ground = hit.collider;
             }
-            if (!ground) return false;
+            if (!ground)
+            {
+                if (!_config.EdgeLandingTolerance) return false;
+                Vector3 foot = FootPoint();
+                if (!TryFootprintSupport(foot, foot.y - TopTolerance, foot.y,
+                    out Collider edge, out _)) return false;
+                SetGroundSupport(edge);
+                return true;
+            }
             // 保留原邻近接地探测距离，但承载只接受皮肤接触距离内的支撑。
             if (bestDistance <= TopTolerance + .021f + fullRadius - radius)
                 GroundSupportCollider = ground;
             var surface = ground.GetComponentInParent<WorldSurface>();
             GroundSurface = surface ? surface.Motion : GroundSurfaceMotion.Normal;
             return true;
+        }
+
+        // footprint 是真实脚平面的圆盘，不是胶囊圆底的收缩球。查询仅证明支撑，
+        // 绝不抬升、吸附或写入位置。宽相有界、逐碰撞体射线有界，饱和整体拒绝。
+        private bool TryFootprintSupport(Vector3 foot, float lowerY, float upperY,
+            out Collider support, out float top)
+        {
+            support = null;
+            top = float.NegativeInfinity;
+            float scale = Mathf.Max(Mathf.Abs(_controller.transform.lossyScale.x),
+                Mathf.Abs(_controller.transform.lossyScale.z));
+            float radius = _controller.radius * scale;
+            if (radius <= 0 || upperY < lowerY) return false;
+            const float rayPad = .002f;
+            Vector3 center = new Vector3(foot.x, (lowerY + upperY) * .5f, foot.z);
+            int count = Physics.OverlapBoxNonAlloc(center,
+                new Vector3(radius, (upperY - lowerY) * .5f + rayPad, radius),
+                _edgeCandidates, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            if (count >= _edgeCandidates.Length) return false;
+            float minY = Mathf.Max(.00001f, Mathf.Cos(_controller.slopeLimit * Mathf.Deg2Rad));
+            int bestId = int.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider candidate = _edgeCandidates[i];
+                if (!IsBlockingCollider(candidate)) continue;
+                var marker = candidate.GetComponent<OneWayPlatform>();
+                if (marker && marker.TryGetTop(out float platformTop) &&
+                    !CanStandOn(platformTop, foot.y, _lastDeltaY)) continue;
+                Bounds bounds = candidate.bounds;
+                // bounds 最近点覆盖极小盒边/角重叠；ClosestPoint 补充其他形状。
+                // 它们仅是采样点，必须有向下射线实际命中才可成为支撑。
+                Vector3 closest = candidate.ClosestPoint(new Vector3(foot.x, bounds.max.y + rayPad, foot.z));
+                for (int sample = 0; sample < 3; sample++)
+                {
+                    Vector3 point = sample == 0 ? foot : sample == 1
+                        ? new Vector3(Mathf.Clamp(foot.x, bounds.min.x, bounds.max.x), 0,
+                            Mathf.Clamp(foot.z, bounds.min.z, bounds.max.z)) : closest;
+                    if (sample != 0)
+                    {
+                        // 避免射线恰好在碰撞体边界；随后严格检查，绝不超出真实半径。
+                        Vector2 inward = new Vector2(bounds.center.x - point.x, bounds.center.z - point.z);
+                        if (inward.sqrMagnitude > 0)
+                        {
+                            inward = inward.normalized * .0001f;
+                            point.x += inward.x; point.z += inward.y;
+                        }
+                    }
+                    float dx = point.x - foot.x, dz = point.z - foot.z;
+                    if (dx * dx + dz * dz >= radius * radius) continue;
+                    point.y = upperY + rayPad;
+                    if (!candidate.Raycast(new Ray(point, Vector3.down), out RaycastHit hit,
+                        upperY - lowerY + 2 * rayPad) || hit.normal.y < minY ||
+                        hit.point.y < lowerY || hit.point.y > upperY) continue;
+                    int id = candidate.GetInstanceID();
+                    if (hit.point.y < top || (hit.point.y == top && id >= bestId)) continue;
+                    support = candidate; top = hit.point.y; bestId = id;
+                }
+            }
+            return support;
+        }
+
+        private void SetGroundSupport(Collider support)
+        {
+            GroundSupportCollider = support;
+            var surface = support.GetComponentInParent<WorldSurface>();
+            GroundSurface = surface ? surface.Motion : GroundSurfaceMotion.Normal;
         }
 
         /// <summary>承载只在当前弧长的严格闭区间投影；不允许跳到路径其他分支。</summary>
@@ -499,10 +574,31 @@ namespace TeachersCat.Gameplay
                 {
                     if (++moves > 512) throw StepLimit();
                     PrepareOneWay(delta.y);
+                    bool edgeCrossing = false;
+                    float requestedDown = delta.y;
+                    if (_config.EdgeLandingTolerance && !_carrying && delta.y < 0)
+                    {
+                        Vector3 endFoot = foot + new Vector3(delta.x, 0, delta.z);
+                        // 只截断从上方穿过顶面的下降；初始低于顶面不补正，
+                        // 不用旧近地查询距离提前刷新空中跳跃。
+                        if (TryFootprintSupport(endFoot, foot.y + delta.y, foot.y,
+                            out _, out float edgeTop))
+                        {
+                            delta.y = Mathf.Max(delta.y, edgeTop - foot.y);
+                            edgeCrossing = true;
+                        }
+                    }
                     CollisionFlags flags = _controller.Move(delta);
+                    // 侧碰撞可能改变 XZ，必须用实际终点重验；截断本身不是接地证据。
+                    if (edgeCrossing && requestedDown < 0)
+                    {
+                        Vector3 finalFoot = FootPoint();
+                        edgeCrossing = TryFootprintSupport(finalFoot, finalFoot.y - TopTolerance,
+                            Mathf.Min(foot.y, finalFoot.y + .001f), out _, out _);
+                    }
                     _sideHit |= (flags & CollisionFlags.Sides) != 0;
                     ceiling |= (flags & CollisionFlags.Above) != 0;
-                    ground = (flags & CollisionFlags.Below) != 0;
+                    ground = (flags & CollisionFlags.Below) != 0 || edgeCrossing;
                     // 闭区间防止碰撞后的局部投影跳到回折分支，或把修正误算为额外动作距离。
                     float actual = path.OutgoingLinks.Count == 0 && !_carrying
                         ? path.Project(transform.position, from, Mathf.Abs(ds) + .1f)
@@ -546,6 +642,18 @@ namespace TeachersCat.Gameplay
                 // 零 fraction 的连接也计数，最多四次即可截断环，且不重复消费时间。
             }
             if (ground) ProbeGround();
+            if (_config.EdgeLandingTolerance && !_carrying && request.DeltaY <= 0 && _lastDeltaY <= 0)
+            {
+                Vector3 finalFoot = FootPoint();
+                // 只接纳接触皮肤距离，不使用旧近地距离；实际脚平面上方顶面
+                // 不算支撑，避免角色已经低于顶面时的补高或假接地。
+                if (TryFootprintSupport(finalFoot, finalFoot.y - TopTolerance, finalFoot.y,
+                    out Collider edge, out _))
+                {
+                    ground = true;
+                    SetGroundSupport(edge);
+                }
+            }
             bool wallContact = ProbeWall(out Vector3 wallNormal, out int wallAwayDirection);
             if (wallContact && !_hadWall) _wallEpoch++;
             _hadWall = wallContact;
