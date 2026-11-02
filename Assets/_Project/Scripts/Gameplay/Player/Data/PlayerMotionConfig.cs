@@ -21,7 +21,7 @@ namespace TeachersCat.Gameplay
             : base(jumpHeight, apexTime, horizontalRange, airControlAcceleration, instantAirControl,
                 fallGravityMultiplier, apexGravityMultiplier, apexSpeedThreshold, apexHangTime)
         {
-            BJump = bJump ?? new JumpMotionConfig();
+            BJump = bJump ?? this;
             BufferUnavailableAirJump = bufferUnavailableAirJump;
             EdgeLandingTolerance = edgeLandingTolerance;
             WalkSpeed = Check(walkSpeed, nameof(walkSpeed), true);
@@ -41,7 +41,7 @@ namespace TeachersCat.Gameplay
 
         /// <summary>工作策略：空中不能触发 B 的新按下，是否保留为落地 A 缓冲。</summary>
         public bool BufferUnavailableAirJump { get; }
-        /// <summary>B 跳独立参数；未指定时新建默认跳跃配置，绝不继承 A 的取值。</summary>
+        /// <summary>B 跳参数；未指定时使用 A 跳的完整参数，指定后使用独立配置。</summary>
         public JumpMotionConfig BJump { get; }
         public float WalkSpeed { get; }
         public float CoyoteTime { get; }

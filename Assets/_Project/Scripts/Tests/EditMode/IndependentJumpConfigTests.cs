@@ -43,23 +43,22 @@ namespace TeachersCat.Tests
         }
 
         [Test]
-        public void MissingBUsesIndependentDefaultsAndSuppliedBIsNotRecursivelyResolved()
+        public void MissingBUsesAAndSuppliedBIsNotRecursivelyResolved()
         {
             var a = new PlayerMotionConfig(jumpHeight: 3f, apexTime: .8f, horizontalRange: 9f,
                 instantAirControl: false, airControlAcceleration: 2f, fallGravityMultiplier: 3f,
                 apexGravityMultiplier: .2f, apexSpeedThreshold: 2f, apexHangTime: .5f);
-            var defaults = new JumpMotionConfig();
-            Assert.That(a.BJump, Is.Not.SameAs(a));
-            Assert.That(a.BJump.GetType(), Is.EqualTo(typeof(JumpMotionConfig)));
+            JumpMotionConfig defaults = a;
+            Assert.That(a.BJump, Is.SameAs(a));
             Assert.That(a.BJump.JumpHeight, Is.EqualTo(defaults.JumpHeight));
             Assert.That(a.BJump.ApexTime, Is.EqualTo(defaults.ApexTime));
             Assert.That(a.BJump.HorizontalRange, Is.EqualTo(defaults.HorizontalRange));
             Assert.That(a.BJump.InstantAirControl, Is.EqualTo(defaults.InstantAirControl));
             Assert.That(a.BJump.AirControlAcceleration, Is.EqualTo(defaults.AirControlAcceleration));
-            Assert.That(a.BJump.FallGravityMultiplier, Is.EqualTo(1f));
-            Assert.That(a.BJump.ApexGravityMultiplier, Is.EqualTo(1f));
+            Assert.That(a.BJump.FallGravityMultiplier, Is.EqualTo(a.FallGravityMultiplier));
+            Assert.That(a.BJump.ApexGravityMultiplier, Is.EqualTo(a.ApexGravityMultiplier));
             Assert.That(a.BJump.ApexSpeedThreshold, Is.EqualTo(defaults.ApexSpeedThreshold));
-            Assert.That(a.BJump.ApexHangTime, Is.Zero);
+            Assert.That(a.BJump.ApexHangTime, Is.EqualTo(a.ApexHangTime));
             Assert.That(a.BJump.Gravity, Is.EqualTo(defaults.Gravity));
             Assert.That(a.BJump.JumpSpeed, Is.EqualTo(defaults.JumpSpeed));
             Assert.That(a.BJump.HorizontalJumpSpeed, Is.EqualTo(defaults.HorizontalJumpSpeed));

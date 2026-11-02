@@ -28,7 +28,7 @@ namespace TeachersCat.Tests
             finally { UnityEngine.Object.DestroyImmediate(asset); }
         }
 
-        [Test] public void IndependentBAssetValuesNeverFollowA()
+        [Test] public void BFieldsIndividuallyInheritAndExplicitZeroAndFalseRemainValid()
         {
             var asset = ScriptableObject.CreateInstance<GameConfig>();
             try
@@ -38,14 +38,29 @@ namespace TeachersCat.Tests
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 var initial = asset.CreateMotionConfig();
                 Assert.That(initial.BJump, Is.Not.SameAs(initial));
-                Assert.That(initial.BJump.JumpHeight, Is.EqualTo(2f));
-                serialized.FindProperty("_bJump").FindPropertyRelative("JumpHeight").floatValue = 3f;
-                serialized.FindProperty("_bJump").FindPropertyRelative("ApexTime").floatValue = .6f;
+                Assert.That(initial.BJump.JumpHeight, Is.EqualTo(5f));
+                var b = serialized.FindProperty("_bJump");
+                var height = b.FindPropertyRelative("JumpHeight");
+                height.FindPropertyRelative("Override").boolValue = true;
+                height.FindPropertyRelative("Value").floatValue = 3f;
+                var acceleration = b.FindPropertyRelative("AirControlAcceleration");
+                acceleration.FindPropertyRelative("Override").boolValue = true;
+                acceleration.FindPropertyRelative("Value").floatValue = 0;
+                var instant = b.FindPropertyRelative("InstantAirControl");
+                instant.FindPropertyRelative("Override").boolValue = true;
+                instant.FindPropertyRelative("Value").boolValue = false;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 var split = asset.CreateMotionConfig();
                 Assert.That(split.JumpHeight, Is.EqualTo(5f));
                 Assert.That(split.BJump.JumpHeight, Is.EqualTo(3f));
-                Assert.That(split.BJump.ApexTime, Is.EqualTo(.6f));
+                Assert.That(split.BJump.ApexTime, Is.EqualTo(split.ApexTime));
+                Assert.That(split.BJump.HorizontalRange, Is.EqualTo(split.HorizontalRange));
+                Assert.That(split.BJump.FallGravityMultiplier, Is.EqualTo(split.FallGravityMultiplier));
+                Assert.That(split.BJump.ApexGravityMultiplier, Is.EqualTo(split.ApexGravityMultiplier));
+                Assert.That(split.BJump.ApexSpeedThreshold, Is.EqualTo(split.ApexSpeedThreshold));
+                Assert.That(split.BJump.ApexHangTime, Is.EqualTo(split.ApexHangTime));
+                Assert.That(split.BJump.AirControlAcceleration, Is.Zero);
+                Assert.That(split.BJump.InstantAirControl, Is.False);
                 serialized.FindProperty("_jumpHeight").floatValue = 7f;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 Assert.That(asset.CreateMotionConfig().BJump.JumpHeight, Is.EqualTo(3f));
