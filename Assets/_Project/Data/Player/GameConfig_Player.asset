@@ -13,11 +13,18 @@ MonoBehaviour:
   m_Name: GameConfig_Player
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.GameConfig
   _walkSpeed: 5
-  _jumpHeight: 5
-  _apexTime: 0.5
-  _horizontalRange: 8
-  _coyoteTime: 0.05
-  _jumpBufferTime: 0.05
+  _jumpHeight: 3
+  _apexTime: 0.45
+  _horizontalRange: 4
+  _coyoteTime: 0.1
+  _jumpBufferTime: 0.1
+  _instantAirControl: 1
+  _airControlAcceleration: 30
+  _fallGravityMultiplier: 1.6
+  _apexGravityMultiplier: 0.4
+  _apexSpeedThreshold: 0.75
+  _apexHangTime: 0.08
+  _edgeLandingTolerance: 1
   _maxPathStep: 0.1
   _groundProbeDistance: 0.08
   _bufferUnavailableAirJump: 1
@@ -28,3 +35,13 @@ MonoBehaviour:
   _idleStretchDelay: 5
   _maxPathChordError: 0.01
   _wallNormalThreshold: 0.5
+  _bJump:
+    JumpHeight: 2
+    ApexTime: 
+    HorizontalRange: 4
+    InstantAirControl: 
+    AirControlAcceleration: 
+    FallGravityMultiplier: 
+    ApexGravityMultiplier: 
+    ApexSpeedThreshold: 
+    ApexHangTime: 
