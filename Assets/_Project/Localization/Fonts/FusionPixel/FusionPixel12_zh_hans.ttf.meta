@@ -1,0 +1,22 @@
+fileFormatVersion: 2
+guid: f0a1c2e3b4d54f6a8b9c0d1e2f3a4b5c
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 12
+  forceTextureCase: -2
+  characterSpacing: 0
+  characterPadding: 1
+  includeFontData: 1
+  fontName: Fusion Pixel 12px Prop zh-Hans
+  fontNames:
+  - Fusion Pixel 12px Prop zh-Hans
+  fallbackFontReferences: []
+  customCharacters:
+  fontRenderingMode: 2
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
+  userData:
+  assetBundleName:
+  assetBundleVariant:

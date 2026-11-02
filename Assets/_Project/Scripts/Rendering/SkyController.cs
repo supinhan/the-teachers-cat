@@ -55,6 +55,8 @@ namespace TeachersCat.Rendering
         [SerializeField] private Vector3 _parallaxReference = new(130f, 11.14f, -23.87f);
         [Tooltip("太阳至少高出地平线的角度，防止镜头升高时沉入地平线")]
         [SerializeField, Range(0, 10)] private float _minSunHeight = 1f;
+        [Tooltip("关闭后太阳只随镜头水平移动产生视差；镜头升降时太阳方向不变（视为无穷远），也不做上面的最低高度抬升")]
+        [SerializeField] private bool _verticalParallax = true;
 
         [Header("眩光随画面变化")]
         [Tooltip("眩光源与相机的距离，须小于相机远裁剪面")]
@@ -191,9 +193,12 @@ namespace TeachersCat.Rendering
         {
             Vector3 sun = Direction(_sunAzimuth, _horizonElevation + _sunHeight);
             if (_camera == null) return sun;
-            Vector3 toSun = _parallaxReference + sun * _sunDistance - _camera.transform.position;
+            Vector3 eye = _camera.transform.position;
+            if (!_verticalParallax) eye.y = _parallaxReference.y;
+            Vector3 toSun = _parallaxReference + sun * _sunDistance - eye;
             if (toSun.sqrMagnitude < 1f) return sun;
             sun = toSun.normalized;
+            if (!_verticalParallax) return sun;
             // 在与天空相同的倾斜坐标中判断高出地平线的角度
             float horizon = horizonDeg * Mathf.Deg2Rad;
             Vector3 tilted = SkyCloudSampler.TiltToHorizon(sun, horizon);
