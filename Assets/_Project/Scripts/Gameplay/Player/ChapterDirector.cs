@@ -47,6 +47,12 @@ namespace TeachersCat.Gameplay
             if (!_entryAttempted) EnterChapter();
         }
 
+        // 重开键：按上次进入时的出生点重开本章，不读写存档。
+        private void Update()
+        {
+            if (_hasChapter && GameServices.Input.RestartPressed) RestartChapter();
+        }
+
         public bool EnterChapter() => EnterChapter(_gameConfig, _chapterDatabase, _chapterId, _path, _spawnTransform);
 
         /// <summary>显式章入口，失败保留当前章节与角色状态；出生 Transform 仅在进入时采样。</summary>

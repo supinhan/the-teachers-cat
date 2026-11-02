@@ -21867,8 +21867,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _spriteRenderer: {fileID: 1885718055}
-  _ppu: 32
-  _artFacesLeft: 1
+  _ppu: 160
+  _artFacesLeft: 0
   _dashEffect: {fileID: 0}
   _dashBlockedEffect: {fileID: 0}
   _idleStretchEffect: {fileID: 0}
@@ -45197,7 +45197,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3650825c9a3740e9b2106b901fab6fbb, type: 2}
+  - {fileID: 2100000, guid: 0ce29cd04ffd43d1a13dfb377dca43cb, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -47102,6 +47102,7 @@ GameObject:
   - component: {fileID: 1613747830}
   - component: {fileID: 1350074911}
   - component: {fileID: 1382364843}
+  - component: {fileID: 1925459708}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -47109,6 +47110,41 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1925459708
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1925459701}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34d2651a543b4d05bf86d5d8abcd3ef5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerSpriteFlipbook
+  _renderer: {fileID: 1885718055}
+  _idle:
+  - {fileID: 2800000, guid: 496e45cbb5c43e94c9a5a2e59e51b2df, type: 3}
+  - {fileID: 2800000, guid: 64d8e4bb994717a4ebba589f19b67a95, type: 3}
+  - {fileID: 2800000, guid: 69385d60743964f4e93052c73baad4b0, type: 3}
+  - {fileID: 2800000, guid: ed96923df7234914a81defcd73437c31, type: 3}
+  - {fileID: 2800000, guid: e04d42888aeac364e830fdb7710fa0da, type: 3}
+  - {fileID: 2800000, guid: ad73ab3fb2fb84741bd0ed44ce864563, type: 3}
+  - {fileID: 2800000, guid: 496c40422c386384bb39e184a8ab0585, type: 3}
+  _run:
+  - {fileID: 2800000, guid: 1f1eba54d75e2ee4ebdd05432459af37, type: 3}
+  - {fileID: 2800000, guid: fb5d6ed23eeea3c4eaac17d16d66610b, type: 3}
+  - {fileID: 2800000, guid: d63a32fcec3be4041b4d21f4df6e76b3, type: 3}
+  - {fileID: 2800000, guid: 281c51d806a7591488ae99edb49c8e0c, type: 3}
+  - {fileID: 2800000, guid: cabec2cfdba1b124d9b9115948f90eb6, type: 3}
+  - {fileID: 2800000, guid: 08aefffc02876664b8e984e0e6e87826, type: 3}
+  - {fileID: 2800000, guid: c5e13421b284de1469a21cd218f58e0f, type: 3}
+  _idleFps: 6
+  _runFps: 12
+  _runReferenceSpeed: 4.5
+  _runThreshold: 0.1
+  _airFrame: 3
+  _feetInset: 0.5
 --- !u!114 &1925746596
 MonoBehaviour:
   m_ObjectHideFlags: 0
