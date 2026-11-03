@@ -22,6 +22,8 @@ namespace TeachersCat.Gameplay
         // 每个 support pair 独立持有当前 fixedTime 的穿越租约；原始所有权只存于 _oneWayPairs。
         private readonly Dictionary<Collider, float> _platformPassages = new Dictionary<Collider, float>(4);
         private readonly HashSet<Collider> _passageRecovery = new HashSet<Collider>();
+        /// <summary>自身碰撞子步的实际脚点轨迹；仅用于运动完成后的机关扫掠，不在回调中修改运动。</summary>
+        public event Action<Vector3, Vector3> MotionSegmentCompleted;
         private bool _disposed;
         private bool _carrying;
         private bool _motionStepOpen;
@@ -812,6 +814,7 @@ namespace TeachersCat.Gameplay
                         edgeCrossing = TryFootprintSupport(finalFoot, finalFoot.y - TopTolerance,
                             Mathf.Min(foot.y, finalFoot.y + .001f), out _, out _);
                     }
+                    if (!_carrying) MotionSegmentCompleted?.Invoke(foot, FootPoint());
                     _sideHit |= (flags & CollisionFlags.Sides) != 0;
                     ceiling |= (flags & CollisionFlags.Above) != 0;
                     ground = (flags & CollisionFlags.Below) != 0 || edgeCrossing || snapped;
