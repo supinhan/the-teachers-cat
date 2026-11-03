@@ -19,7 +19,7 @@ namespace TeachersCat.Tests
                 Assert.That(c.ApexHangTime, Is.EqualTo(.08f));
                 Assert.That(c.EdgeLandingTolerance, Is.True);
                 Assert.That(c.GroundSnapEnabled, Is.True);
-                Assert.That(c.GroundSnapDistance, Is.EqualTo(.15f));
+                Assert.That(c.GroundSnapDistance, Is.EqualTo(.5f));
                 Assert.That(c.GroundSnapMaxAngle, Is.EqualTo(60f));
                 Assert.That(c.CoyoteTime, Is.EqualTo(.1f));
                 Assert.That(c.JumpBufferTime, Is.EqualTo(.12f));

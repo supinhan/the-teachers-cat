@@ -154,6 +154,151 @@ namespace TeachersCat.Tests
             }
         }
 
+        private BoxCollider RampFromTop(string name, Vector2 start, float angle, float length)
+        {
+            float radians = angle * Mathf.Deg2Rad;
+            Vector2 tangent = new Vector2(Mathf.Cos(radians), -Mathf.Sin(radians));
+            Vector2 normal = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
+            Vector2 center = start + tangent * (length * .5f) - normal * .1f;
+            var box = Ramp(angle, length, center.x);
+            box.name = name;
+            box.transform.localPosition = new Vector3(center.x, center.y, 0);
+            return box;
+        }
+
+        [UnityTest]
+        public IEnumerator ExactFortyFiveAtControllerLimitStaysGroundedAtWalkAndHighSpeed()
+        {
+            var ramp = Ramp(45);
+            yield return null;
+            foreach (float speed in new[] { 5f, 20f })
+            {
+                Configure(distance: .5f);
+                Settle(ramp);
+                for (int frame = 0; frame < 20; frame++)
+                {
+                    var move = _motor.Move(new PathMotionRequest(speed * Dt, -.002f), Dt);
+                    string context = $"45度/45度限制 speed={speed}, frame={frame}, s={_follower.S}";
+                    Assert.That(move.Grounded, Is.True, context);
+                    Assert.That(_motor.GroundSupportCollider, Is.SameAs(ramp), context);
+                    Assert.That(_controller.transform.position.y,
+                        Is.EqualTo(ExactStandY(ramp, _follower.S)).Within(.05f), context);
+                    Assert.That(move.ActualDeltaS, Is.EqualTo(speed * Dt).Within(.015f), context);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FlatToSeparateFortyFiveRampKeepsContinuousSupport()
+        {
+            var flat = Flat("EntryFlat", 0, 6, 4);
+            var ramp = RampFromTop("Entry45", new Vector2(6, 4), 45, 20);
+            yield return null;
+            Configure(distance: .5f);
+            Settle(flat, 5);
+            for (int frame = 0; frame < 40; frame++)
+            {
+                var move = _motor.Move(new PathMotionRequest(.1f, -.002f), Dt);
+                string context = $"flat->45 frame={frame}, s={_follower.S}, support={_motor.GroundSupportCollider}";
+                Assert.That(move.Grounded, Is.True, context);
+                Assert.That(_motor.GroundSupportCollider, Is.Not.Null, context);
+                if (_follower.S > 6.5f)
+                    Assert.That(_controller.transform.position.y,
+                        Is.EqualTo(ExactStandY(ramp, _follower.S)).Within(.05f), context);
+            }
+            Assert.That(_motor.GroundSupportCollider, Is.SameAs(ramp));
+        }
+
+        [UnityTest]
+        public IEnumerator SeparateFortyFiveRampCollidersWithSharedTopEdgeKeepSupport()
+        {
+            var first = RampFromTop("First45", new Vector2(2, 10), 45, 8 * Mathf.Sqrt(2));
+            var second = RampFromTop("Second45", new Vector2(10, 2), 45, 10 * Mathf.Sqrt(2));
+            yield return null;
+            Configure(distance: .5f);
+            Settle(first, 8.5f);
+            for (int frame = 0; frame < 40; frame++)
+            {
+                var move = _motor.Move(new PathMotionRequest(.1f, -.002f), Dt);
+                string context = $"45接缝 frame={frame}, s={_follower.S}, support={_motor.GroundSupportCollider}";
+                Assert.That(move.Grounded, Is.True, context);
+                Assert.That(_motor.GroundSupportCollider, Is.Not.Null, context);
+                float expectedY = _root.transform.position.y + 12 - _follower.S +
+                    _controller.radius * (Mathf.Sqrt(2) - 1);
+                Assert.That(_controller.transform.position.y, Is.EqualTo(expectedY).Within(.05f), context);
+            }
+            Assert.That(_motor.GroundSupportCollider, Is.SameAs(second));
+        }
+
+        [UnityTest]
+        public IEnumerator AboveFortyFiveSlopesDoNotGainWalkableSupportFromTolerance()
+        {
+            foreach (float angle in new[] { 45.5f, 46f })
+            {
+                var ramp = Ramp(angle);
+                yield return null;
+                Configure(distance: .5f);
+                SetFoot(5, ExactStandY(ramp, 5) + .05f);
+                for (int frame = 0; frame < 12; frame++)
+                    _motor.Move(new PathMotionRequest(0, -.01f), Dt);
+                Assert.That(_motor.ProbeGround(), Is.False, $"angle={angle}");
+                Assert.That(_motor.GroundSupportCollider, Is.Null, $"angle={angle}");
+                float before = _controller.transform.position.y;
+                var move = _motor.Move(new PathMotionRequest(.4f, -.002f), Dt);
+                Assert.That(_motor.GroundSupportCollider, Is.Null, $"angle={angle}");
+                Assert.That(before - _controller.transform.position.y, Is.LessThan(.05f), $"angle={angle}");
+                Object.Destroy(ramp.gameObject);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NarrowGapBetweenCoplanarSlopesDoesNotAuthorizeNewDownhillSnap()
+        {
+            var first = RampFromTop("BeforeGap45", new Vector2(2, 10), 45, 8 * Mathf.Sqrt(2));
+            var second = RampFromTop("AfterGap45", new Vector2(10.05f, 1.95f), 45, 10 * Mathf.Sqrt(2));
+            yield return null;
+            Configure(distance: .5f);
+            Settle(first, 9);
+            bool lostGround = false;
+            for (int frame = 0; frame < 30; frame++)
+            {
+                var move = _motor.Move(new PathMotionRequest(.1f, 0), Dt);
+                lostGround |= !move.Grounded;
+            }
+            Assert.That(lostGround, Is.True, "0.05米真实间隙不能被当作共享顶面接缝。");
+            Assert.That(_motor.GroundSupportCollider, Is.Not.SameAs(second));
+            Assert.That(_controller.transform.position.y,
+                Is.GreaterThan(ExactStandY(second, _follower.S) + .15f));
+        }
+
+        [UnityTest]
+        public IEnumerator WideSlopeGapAndLowerStepDoNotBecomeCertifiedSeams()
+        {
+            foreach (bool gap in new[] { true, false })
+            {
+                var first = RampFromTop("BeforeDiscontinuity", new Vector2(2, 10), 45, 8 * Mathf.Sqrt(2));
+                var second = RampFromTop("AfterDiscontinuity",
+                    gap ? new Vector2(10.6f, 1.4f) : new Vector2(10, 1.8f), 45, 10 * Mathf.Sqrt(2));
+                yield return null;
+                Configure(distance: .5f);
+                Settle(first, 9);
+                bool lostGround = false;
+                for (int frame = 0; frame < 35; frame++)
+                {
+                    var move = _motor.Move(new PathMotionRequest(.1f, 0), Dt);
+                    lostGround |= !move.Grounded;
+                }
+                Assert.That(lostGround, Is.True, $"gap={gap}; 断口和下层台阶不能成为连续接缝。");
+                Assert.That(_motor.GroundSupportCollider, Is.Not.SameAs(second), $"gap={gap}");
+                Assert.That(_controller.transform.position.y,
+                    Is.GreaterThan(ExactStandY(second, _follower.S) + .15f), $"gap={gap}");
+                Object.Destroy(first.gameObject);
+                Object.Destroy(second.gameObject);
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator DisabledOrZeroDistanceRetainsUnsnapBaselineAndLosesSupport()
         {

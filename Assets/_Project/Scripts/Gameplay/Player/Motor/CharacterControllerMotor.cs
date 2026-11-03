@@ -240,7 +240,7 @@ namespace TeachersCat.Gameplay
             score = Mathf.Abs(Vector3.Dot(normal, tangent));
             // 对称排除地面与顶头；至少 45 度的墙判据，并随 slopeLimit 排除全部可走坡。
             // slopeLimit 为 90 度时仍接受严格竖直面，但不把任何有向上分量的可走坡当墙。
-            float maxY = Mathf.Min(.7071068f, Mathf.Max(0f, Mathf.Cos(_controller.slopeLimit * Mathf.Deg2Rad)));
+            float maxY = Mathf.Min(.7071068f, Mathf.Max(0f, WalkableMinY(_controller.slopeLimit)));
             return (Mathf.Abs(normal.y) < maxY || Mathf.Abs(normal.y) <= .00001f) && tangent.sqrMagnitude > .5f &&
                    score >= _config.WallNormalThreshold;
         }
@@ -298,6 +298,10 @@ namespace TeachersCat.Gameplay
             return true;
         }
 
+        // 仅吸收物理查询的角度舍入，不扩大正式可走坡度范围。
+        private static float WalkableMinY(float degrees) =>
+            Mathf.Cos(Mathf.Min(90f, degrees + .05f) * Mathf.Deg2Rad);
+
         public bool ProbeGround()
         {
             if (_disposed) throw new ObjectDisposedException(nameof(CharacterControllerMotor));
@@ -317,7 +321,7 @@ namespace TeachersCat.Gameplay
                 ~0, QueryTriggerInteraction.Ignore);
             // 饱和意味着集合被截断，拒绝从随机子集产生错误接地或表面分类。
             if (count >= _groundHits.Length) return false;
-            float minY = Mathf.Cos(_controller.slopeLimit * Mathf.Deg2Rad);
+            float minY = WalkableMinY(_controller.slopeLimit);
             float bestDistance = float.PositiveInfinity;
             int bestId = int.MaxValue;
             Collider ground = null;
@@ -374,7 +378,7 @@ namespace TeachersCat.Gameplay
                 new Vector3(radius, (upperY - lowerY) * .5f + rayPad, radius),
                 _edgeCandidates, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
             if (count >= _edgeCandidates.Length) return false;
-            float minY = Mathf.Max(.00001f, Mathf.Cos(_controller.slopeLimit * Mathf.Deg2Rad));
+            float minY = Mathf.Max(.00001f, WalkableMinY(_controller.slopeLimit));
             int bestId = int.MaxValue;
             for (int i = 0; i < count; i++)
             {
@@ -449,11 +453,21 @@ namespace TeachersCat.Gameplay
                 nearest = hit.distance;
                 support = hit;
             }
-            if (!support.collider || support.distance <= 0 || support.normal.y < minY) return false;
+            if (!support.collider || support.distance <= 0 || support.normal.y <= .00001f) return false;
+            // SphereCast 在凸边返回圆角插值法线，不能把它当作真实顶面平面。
+            // 间隙仍按原球接触法线补偿；接缝几何使用同一碰撞体上的短射线真实面。
+            float rawGap = support.distance - lift - inset / support.normal.y;
+            Vector3 point = support.point;
+            Vector3 inward = support.collider.bounds.center - point;
+            inward.y = 0;
+            if (inward.sqrMagnitude > 0) point += inward.normalized * .00075f;
+            if (!support.collider.Raycast(new Ray(point + Vector3.up * .03f, Vector3.down),
+                out RaycastHit face, .06f) || face.normal.y < minY) return false;
+            support = face;
             if (_platformPassages.ContainsKey(support.collider) || _passageRecovery.Contains(support.collider)) return false;
             var platform = support.collider.GetComponent<OneWayPlatform>();
             if (platform && (!platform.TryGetTop(out float top) || !CanStandOn(top, FootY(), _lastDeltaY))) return false;
-            gap = support.distance - lift - inset / support.normal.y;
+            gap = rawGap;
             return gap <= reach;
         }
 
@@ -465,6 +479,53 @@ namespace TeachersCat.Gameplay
             return t.TransformPoint(_controller.center) - Vector3.up * (half - radius);
         }
 
+        private static float PlaneHeight(RaycastHit hit, Vector3 point) => hit.point.y -
+            ((point.x - hit.point.x) * hit.normal.x + (point.z - hit.point.z) * hit.normal.z) / hit.normal.y;
+
+        // 接缝必须由两侧真实向下射线共同证明；仅相邻包围盒或近似法线不能证明无缝。
+        private bool JoinedSupport(RaycastHit a, RaycastHit b, float minY)
+        {
+            Vector3 from = a.point, to = b.point;
+            Vector3 span = to - from; span.y = 0;
+            if (span.sqrMagnitude < .00000001f) return false;
+            float d0 = PlaneHeight(a, from) - PlaneHeight(b, from);
+            float d1 = PlaneHeight(a, to) - PlaneHeight(b, to);
+            float t;
+            if (Mathf.Abs(d0 - d1) > .00001f)
+            {
+                t = d0 / (d0 - d1);
+                if (t < -.01f || t > 1.01f) return false;
+                t = Mathf.Clamp01(t);
+            }
+            else
+            {
+                if (Mathf.Abs(d0) > .002f) return false;
+                // 共面接缝用有限二分定位源面的实际边缘，避免跨过细小空隙。
+                float lo = 0, hi = 1;
+                for (int i = 0; i < 12; i++)
+                {
+                    float mid = (lo + hi) * .5f;
+                    Vector3 p = from + span * mid;
+                    p.y = PlaneHeight(a, p) + .02f;
+                    if (a.collider.Raycast(new Ray(p, Vector3.down), out RaycastHit h, .04f) && h.normal.y >= minY)
+                        lo = mid;
+                    else hi = mid;
+                }
+                t = (lo + hi) * .5f;
+            }
+            Vector3 seam = from + span * t;
+            Vector3 pad = span.normalized * .00075f;
+            Vector3 left = seam - pad, right = seam + pad;
+            left.y = Mathf.Max(PlaneHeight(a, left), PlaneHeight(b, left)) + .02f;
+            right.y = Mathf.Max(PlaneHeight(a, right), PlaneHeight(b, right)) + .02f;
+            if (!a.collider.Raycast(new Ray(left, Vector3.down), out RaycastHit ah, .04f) ||
+                !b.collider.Raycast(new Ray(right, Vector3.down), out RaycastHit bh, .04f) ||
+                ah.normal.y < minY || bh.normal.y < minY) return false;
+            return Mathf.Abs(ah.point.y - PlaneHeight(a, left)) <= .002f &&
+                Mathf.Abs(bh.point.y - PlaneHeight(b, right)) <= .002f &&
+                Mathf.Abs(PlaneHeight(a, seam) - PlaneHeight(b, seam)) <= .002f;
+        }
+
         private bool TrySnapDown(Vector3 startLower, RaycastHit startSupport, float startGap, Vector3 heading,
             float minY, float skin, ref float budget, out CollisionFlags flags)
         {
@@ -473,12 +534,12 @@ namespace TeachersCat.Gameplay
             Vector3 horizontal = endLower - startLower;
             horizontal.y = 0;
             float distance = horizontal.magnitude;
-            if (distance <= .00001f || Vector3.Dot(heading, startSupport.normal) <= .00001f) return false;
-            // 保守限制为同一碰撞体，不跨独立相邻坡面。
-            // 有界密集采样同时核对切平面高度和法线，拒绝下层平地、
-            // 同网格断崖和不连续台阶，不单凭碰撞体身份认为坡面连续。
+            if (distance <= .00001f || Vector3.Dot(heading, startSupport.normal) < -.00001f) return false;
+            // 平地入坡和不同碰撞体的接续必须通过真实面接缝验证；
+            // 不能仅凭下降距离小于预算就从断崖吸向下层。
             int samples = Mathf.CeilToInt(distance / .025f);
             if (samples > 16) return false;
+            RaycastHit previousHit = startSupport;
             Vector3 previousNormal = startSupport.normal;
             float previousGap = startGap;
             Vector3 step = horizontal / samples;
@@ -487,10 +548,22 @@ namespace TeachersCat.Gameplay
             {
                 Vector3 sample = startLower + horizontal * ((float)i / samples);
                 if (!TrySnapSurface(sample, maxDrop + skin, minY, out RaycastHit hit, out float gap) ||
-                    hit.collider != startSupport.collider || Vector3.Dot(heading, hit.normal) <= .00001f ||
-                    Vector3.Dot(previousNormal, hit.normal) < .98f) return false;
-                float expected = Vector3.Dot(step, previousNormal) / previousNormal.y;
-                if (Mathf.Abs((gap - previousGap) - expected) > .003f + step.magnitude * .05f) return false;
+                    Vector3.Dot(heading, hit.normal) < -.00001f) return false;
+                bool transition = hit.collider != previousHit.collider ||
+                    Vector3.Dot(previousNormal, hit.normal) < .9999f;
+                if (transition)
+                {
+                    if (!JoinedSupport(previousHit, hit, minY)) return false;
+                }
+                else
+                {
+                    // 同面直接核对真实面高度；凸边球接触间隙会连续变化，
+                    // 不能要求它严格符合无限平面的球间隙导数。
+                    if (Mathf.Abs(PlaneHeight(previousHit, hit.point) - hit.point.y) >
+                        .003f + step.magnitude * .05f) return false;
+                }
+                // 球底在坡度突变时接触点横移，不能用球间隙差代替真实面高度连续性。
+                previousHit = hit;
                 previousNormal = hit.normal;
                 previousGap = gap;
             }
@@ -501,7 +574,7 @@ namespace TeachersCat.Gameplay
             flags = _controller.Move(Vector3.down * down);
             budget = Mathf.Max(0, budget - Mathf.Max(0, before.y - _controller.transform.position.y));
             if (!TrySnapSurface(LowerSphere(), skin, minY, out RaycastHit final, out float finalGap) ||
-                final.collider != startSupport.collider || finalGap < -skin * 2) return false;
+                final.collider != previousHit.collider || finalGap < -skin * 2) return false;
             _snapContact = true;
             _snapSupport = final.collider;
             _snapPosition = _controller.transform.position;
@@ -612,8 +685,8 @@ namespace TeachersCat.Gameplay
             bool snapAllowed = !_carrying && _config.GroundSnapEnabled && request.DeltaY <= 0 &&
                 _config.GroundSnapDistance > 0 && _config.GroundSnapMaxAngle > 0;
             float snapBudget = snapAllowed ? _config.GroundSnapDistance : 0;
-            float snapMinY = Mathf.Max(.001f, Mathf.Cos(Mathf.Min(89f,
-                Mathf.Min(_controller.slopeLimit, _config.GroundSnapMaxAngle)) * Mathf.Deg2Rad));
+            float snapMinY = Mathf.Max(.001f, WalkableMinY(Mathf.Min(89f,
+                Mathf.Min(_controller.slopeLimit, _config.GroundSnapMaxAngle))));
             float snapNormalSkin = Mathf.Max(.001f, _controller.skinWidth * Mathf.Max(
                 Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z))) + .002f;
             float snapSkin = snapNormalSkin / snapMinY;
@@ -703,10 +776,12 @@ namespace TeachersCat.Gameplay
                     bool snapEligible = snapAllowed && snapBudget > 0 &&
                         (_controller.isGrounded || priorContact) &&
                         TrySnapSurface(snapStart, snapSkin, snapMinY, out snapStartHit, out snapStartGap) &&
+                        // 单向平台仅支持水平顶面，不允许沿其凸边额外下移或越层吸附。
+                        !snapStartHit.collider.GetComponent<OneWayPlatform>() &&
                         snapStartGap >= -snapSkin * 2 &&
                         snapStartGap * snapStartHit.normal.y <= snapNormalSkin &&
                         (!priorContact || _controller.isGrounded || snapStartHit.collider == _snapSupport) &&
-                        Vector3.Dot(snapHeading, snapStartHit.normal) > .00001f;
+                        Vector3.Dot(snapHeading, snapStartHit.normal) >= -.00001f;
                     ClearSnapContact();
                     bool edgeCrossing = false;
                     float requestedDown = delta.y;

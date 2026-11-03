@@ -18,7 +18,7 @@ namespace TeachersCat.Gameplay
             float fallGravityMultiplier = 1f, float apexGravityMultiplier = 1f,
             float apexSpeedThreshold = .75f, float apexHangTime = 0f, bool edgeLandingTolerance = true,
             JumpMotionConfig bJump = null, bool groundSnapEnabled = true,
-            float groundSnapDistance = .15f, float groundSnapMaxAngle = 60f)
+            float groundSnapDistance = .5f, float groundSnapMaxAngle = 60f)
             : base(jumpHeight, apexTime, horizontalRange, airControlAcceleration, instantAirControl,
                 fallGravityMultiplier, apexGravityMultiplier, apexSpeedThreshold, apexHangTime)
         {

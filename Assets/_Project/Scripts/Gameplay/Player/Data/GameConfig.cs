@@ -23,7 +23,7 @@ namespace TeachersCat.Gameplay
         [SerializeField, Tooltip("允许真实脚部覆盖的微小边缘顶面支撑，含单向平台；不抬升、不吸附、不扩大脚部半径。")] private bool _edgeLandingTolerance = true;
         [Header("通用有限贴坡：仅延续已有连续坡面支撑")]
         [SerializeField] private bool _groundSnapEnabled = true;
-        [SerializeField, Min(0f), Tooltip("单次运动可增加的最大下坡贴合距离，米；0关闭。不抬升，不跨间隙吸向下层。")] private float _groundSnapDistance = .15f;
+        [SerializeField, Min(0f), Tooltip("单次运动可增加的最大下坡贴合距离，米；0关闭。不抬升，不跨间隙吸向下层。")] private float _groundSnapDistance = .5f;
         [SerializeField, Range(0f, 89f), Tooltip("允许贴坡的最大角度，仍受控制器Slope Limit限制。")] private float _groundSnapMaxAngle = 60f;
         [SerializeField, Min(.001f), Tooltip("路径碰撞细分的最大步长，单位为米。")] private float _maxPathStep = .1f;
         [SerializeField, Min(0f), Tooltip("初始化和重置时的接地探测距离，单位为米。")] private float _groundProbeDistance = .08f;
