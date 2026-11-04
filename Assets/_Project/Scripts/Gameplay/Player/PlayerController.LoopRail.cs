@@ -6,7 +6,10 @@ namespace TeachersCat.Gameplay
     public partial class PlayerController
     {
         [SerializeField, Tooltip("绕圈时旋转的显示根节点；原点应在脚底，不旋转角色物理根节点。")] private Transform _railVisualRoot;
-        private LoopRailMotion _railMotion;
+        private IRailMotion _railMotion;
+        public int RailRequiredInput => (_railMotion as InputRailMotion)?.CurrentRequiredInput ?? 0;
+        public float RailNormalizedProgress => (_railMotion as InputRailMotion)?.NormalizedProgress ?? 0;
+        public float RailSpeed => _railMotion?.Speed ?? 0;
         private bool _railControllerWasEnabled;
         private Quaternion _railVisualRotation;
         private float _railEntryS;
@@ -33,7 +36,7 @@ namespace TeachersCat.Gameplay
             if (!RailPoseClear(from, rail.EntryPosition, Vector3.up, rail.Up(0))) return false;
             var motion = new LoopRailMotion(rail, _rules.AccelerationSpeed, _railPlayerConfig.Gravity);
             if (!_rules.TryBeginRailMotion()) return false;
-            _railMotion = motion;
+            _railMotion = new CircularRailAdapter(motion);
             _railEntryS = _follower.S;
             _railControllerWasEnabled = _controller.enabled;
             _railVisualRotation = _railVisualRoot ? _railVisualRoot.localRotation : Quaternion.identity;
@@ -41,6 +44,31 @@ namespace TeachersCat.Gameplay
             _motor.ClearGroundSupport();
             _passenger.ClearSupport(); _passenger.ClearOwnStep(); _passenger.CarryAllowed = false;
             transform.position = motion.Position;
+            RenderRailPose();
+            return true;
+        }
+
+        public bool TryEnterInputRail(SplineInputRail rail)
+        {
+            if (!_ready || _suspended || !_controlEnabled || _cutscene || !isActiveAndEnabled || RailMotionActive ||
+                !rail || !rail.isActiveAndEnabled || !rail.IsValid || !_rules.AccelerationActive || !_follower.HasPath) return false;
+            Vector3 tangent = _follower.Path.Tangent(_follower.S); tangent.y = 0;
+            if (tangent.sqrMagnitude < .5f || Vector3.Dot(tangent.normalized * _rules.Facing, rail.Axis) < .99f ||
+                !rail.TryCapture(transform.position, out float s, out Vector3 point)) return false;
+            Vector3 scale = transform.lossyScale;
+            if (Mathf.Abs(scale.x - scale.y) > .001f || Mathf.Abs(scale.x - scale.z) > .001f || scale.x <= 0 ||
+                Vector3.Dot(transform.up, Vector3.up) < .9999f || Mathf.Abs(_controller.center.x) > .001f ||
+                Mathf.Abs(_controller.center.z) > .001f || Mathf.Abs(_controller.center.y - _controller.height * .5f) > .001f) return false;
+            var motion = new InputRailMotion(rail, _rules.AccelerationSpeed, _railPlayerConfig.Gravity, s);
+            if (!RailPoseClear(transform.position, point, Vector3.up, motion.Up) || !_rules.TryBeginRailMotion()) return false;
+            _railMotion = motion;
+            _railEntryS = _follower.S;
+            _railControllerWasEnabled = _controller.enabled;
+            _railVisualRotation = _railVisualRoot ? _railVisualRoot.localRotation : Quaternion.identity;
+            _controller.enabled = false;
+            _motor.ClearGroundSupport();
+            _passenger.ClearSupport(); _passenger.ClearOwnStep(); _passenger.CarryAllowed = false;
+            transform.position = point;
             RenderRailPose();
             return true;
         }
@@ -98,8 +126,7 @@ namespace TeachersCat.Gameplay
         private void StepLoopRail(float dt)
         {
             if (_railMotion == null) return;
-            var rail = _railMotion.Rail;
-            if (!rail || !rail.isActiveAndEnabled || !rail.IsValid || !_rules.RailMotionActive)
+            if (!_railMotion.Valid || !_rules.RailMotionActive)
             { StopLoopRail(false); return; }
             float remaining = dt;
             int steps = 0;
@@ -108,12 +135,12 @@ namespace TeachersCat.Gameplay
                 if (++steps > 1024) { StopLoopRail(false); break; }
                 float part = Mathf.Min(remaining, Mathf.Min(.002f, .025f / Mathf.Max(1f, _railMotion.Speed)));
                 Vector3 from = transform.position, up = _railMotion.Up;
-                _railMotion.Advance(part);
-                if (_railMotion.Elapsed > rail.MaxDuration) { StopLoopRail(false); break; }
+                _railMotion.Advance(part, _input.Move);
+                if (_railMotion.Elapsed > _railMotion.MaxDuration) { StopLoopRail(false); break; }
                 Vector3 to = _railMotion.Position;
                 if (!RailPoseClear(from, to, up, _railMotion.Up)) { StopLoopRail(false); break; }
                 transform.position = to;
-                float reach = rail.Radius * 2 + rail.EntryCaptureDistance;
+                float reach = _railMotion.ProjectionReach;
                 _follower.CommitPosition(_follower.Path.Table.ProjectIntervalXZ(to, _railEntryS - reach, _railEntryS + reach));
                 RenderRailPose();
                 if (_railMotion.Completed) { StopLoopRail(true); break; }
