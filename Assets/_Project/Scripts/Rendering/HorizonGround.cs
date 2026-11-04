@@ -8,6 +8,8 @@ namespace TeachersCat.Rendering
     /// UV 以米为单位（u = x，v = 沿剖面的弧长），配合 1 米网格贴图。参数修改后即时重建网格。
     /// 平坦段越长、弯折半径越大，地面越宽，但地平线也越高、遮住的天空越多；Inspector 显示参考相机看到的地平线角度。
     /// 指定跟随目标后，地面高度始终保持在目标下方固定距离，地平线在画面中的位置不随镜头升降而变化。
+    /// 指定近处地面（如程序化铺设的整块地面）后改为接在它后面：与它同高、平坦段延伸到它的远边再向下弯折，
+    /// 地平线即为近处地面向远处的延续，不再被近处地面的远边挡住；此时不跟随相机升降。
     /// </summary>
     [ExecuteAlways, DefaultExecutionOrder(900), RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]   // 在相机之后、天空控制器之前
     public sealed class HorizonGround : MonoBehaviour
@@ -34,6 +36,12 @@ namespace TeachersCat.Rendering
         [Tooltip("地面平坦段位于跟随目标下方的距离（米）。越大地平线越低")]
         [SerializeField, Min(1f)] private float _depthBelowTarget = 51.14f;
 
+        [Header("接续近处地面")]
+        [Tooltip("指定后地平线地面与它同高（略低 2 厘米，藏在它下面），平坦段延伸到它的远边（+z）之后再弯折；跟随与平坦段结束位置的设置不再生效")]
+        [SerializeField] private Renderer _nearGround;
+        [Tooltip("近处地面远边之后再平坦延伸的距离（米）")]
+        [SerializeField, Min(0f)] private float _flatBeyondNear;
+
         [Header("参考")]
         [Tooltip("用于估算地平线角度的相机位置（世界坐标），默认为关卡中段贴地时的相机")]
         [SerializeField] private Vector3 _referenceCamera = new(130f, 11.14f, -23.87f);
@@ -49,6 +57,8 @@ namespace TeachersCat.Rendering
         private readonly List<int> _triangles = new();
         private readonly List<Vector3> _profile = new();     // (z, y, 弧长)
         private readonly List<Vector2> _profileNormals = new();
+        private float _flatEndUsed;
+        private const float BelowNearGround = .02f;
 
         public float HorizonAtReference => _horizonAtReference;
 
@@ -63,11 +73,16 @@ namespace TeachersCat.Rendering
 
         private void Update()
         {
-            if (_dirty) Rebuild();
+            if (_dirty || _nearGround && !Mathf.Approximately(FlatEnd(), _flatEndUsed)) Rebuild();
         }
 
         private void LateUpdate()
         {
+            if (_nearGround)
+            {
+                AttachToNearGround();
+                return;
+            }
             if (!_followTarget) return;
             Vector3 p = transform.position;
             float y = _followTarget.position.y - _depthBelowTarget;
@@ -81,9 +96,25 @@ namespace TeachersCat.Rendering
             else DestroyImmediate(_mesh);
         }
 
+        // 平坦段结束位置（本地 z）：接续近处地面时为它的远边
+        private float FlatEnd()
+        {
+            if (!_nearGround) return _flatEnd;
+            float far = transform.InverseTransformPoint(_nearGround.bounds.max).z;
+            return Mathf.Max(_zNear, far + _flatBeyondNear);
+        }
+
+        private void AttachToNearGround()
+        {
+            Vector3 p = transform.position;
+            float y = _nearGround.bounds.min.y - BelowNearGround;
+            if (p.y != y) transform.position = new Vector3(p.x, y, p.z);
+        }
+
         public void Rebuild()
         {
             _dirty = false;
+            if (_nearGround) AttachToNearGround();
             if (!_mesh) _mesh = new Mesh { name = "HorizonGround", hideFlags = HideFlags.HideAndDontSave };
             BuildProfile();
 
@@ -123,7 +154,7 @@ namespace TeachersCat.Rendering
             GetComponent<MeshFilter>().sharedMesh = _mesh;
             // 跟随时地面与相机的高度差恒定，按该高度差估算
             Vector3 reference = transform.InverseTransformPoint(_referenceCamera);
-            if (_followTarget) reference.y = _depthBelowTarget;
+            if (_followTarget && !_nearGround) reference.y = _depthBelowTarget;
             _horizonAtReference = HorizonFromLocal(reference);
         }
 
@@ -131,18 +162,19 @@ namespace TeachersCat.Rendering
         private void BuildProfile()
         {
             _profile.Clear(); _profileNormals.Clear();
-            int flatSteps = Mathf.Max(1, Mathf.CeilToInt((_flatEnd - _zNear) / _cellSize));
+            float flatEnd = _flatEndUsed = FlatEnd();
+            int flatSteps = Mathf.Max(1, Mathf.CeilToInt((flatEnd - _zNear) / _cellSize));
             for (int i = 0; i <= flatSteps; i++)
             {
-                float z = Mathf.Lerp(_zNear, _flatEnd, (float)i / flatSteps);
+                float z = Mathf.Lerp(_zNear, flatEnd, (float)i / flatSteps);
                 _profile.Add(new Vector3(z, 0, z - _zNear));
                 _profileNormals.Add(Vector2.up);
             }
-            float flatLength = _flatEnd - _zNear;
+            float flatLength = flatEnd - _zNear;
             for (int i = 1; i <= _curveSegments; i++)
             {
                 float t = _curveAngle * Mathf.Deg2Rad * i / _curveSegments;
-                _profile.Add(new Vector3(_flatEnd + _curveRadius * Mathf.Sin(t), -_curveRadius * (1 - Mathf.Cos(t)), flatLength + _curveRadius * t));
+                _profile.Add(new Vector3(flatEnd + _curveRadius * Mathf.Sin(t), -_curveRadius * (1 - Mathf.Cos(t)), flatLength + _curveRadius * t));
                 _profileNormals.Add(new Vector2(Mathf.Cos(t), Mathf.Sin(t)));
             }
         }

@@ -2,6 +2,9 @@
 // 影子以表面像素（1/32 米）为单位整格变暗：静态遮挡来自烘焙图集（第二套 UV，见 StaticShadowBake），
 // 会动物体投下的实时阴影也在像素中心取样，二者使用同一影子色；背对光源的面同样视为在影子中。
 // 抗锯齿：贴图与影子都只在美术像素交界处约 _PixelEdgeWidth 个屏幕像素内混合，像素内部保持单色；物体轮廓交给 MSAA。
+// 勾选 See Through 时与 HD2D/Graybox 的正面墙相同（见 HD2D_SeeThrough.hlsl）：目标所在房屋 x 范围内、最下面一排以上朝前后的面
+// 在主场景与深度图里剔除，由 "SeeThroughFront" 通道（OccluderLayerFeature 绘制）半透明画回，并在模板第 0 位写 1。
+// 只给可穿过房屋立面正面的部件用（生成器的 *_ST 材质）。
 Shader "HD2D/EnvLit"
 {
     Properties
@@ -9,6 +12,7 @@ Shader "HD2D/EnvLit"
         _BaseMap ("Texture", 2D) = "white" {}
         _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _PixelEdgeWidth ("Pixel Edge Width (screen px)", Range(0, 2)) = 1
+        [Toggle] _SeeThrough ("See Through", Float) = 0
     }
 
     SubShader
@@ -17,6 +21,7 @@ Shader "HD2D/EnvLit"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "../Includes/HD2D_SeeThrough.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -26,6 +31,7 @@ Shader "HD2D/EnvLit"
             float4 _BaseMap_TexelSize;
             float4 _BaseColor;
             float _PixelEdgeWidth;
+            float _SeeThrough;
         CBUFFER_END
 
         struct Attributes
@@ -35,6 +41,18 @@ Shader "HD2D/EnvLit"
             float2 uv : TEXCOORD0;
             float2 shadowUV : TEXCOORD1;
         };
+
+        // 片元在目标所在房屋的 x 范围内（朝左右的面不算）
+        bool InSeeThroughHouse(float3 positionWS, float3 normalWS)
+        {
+            return _SeeThrough > 0.5 && abs(normalWS.x) < 0.5 && HD2DInSeeThroughHouse(positionWS);
+        }
+
+        // 片元属于半透明的部分（最下面一排以上）
+        bool InSeeThroughFront(float3 positionWS, float3 normalWS)
+        {
+            return _SeeThrough > 0.5 && abs(normalWS.x) < 0.5 && HD2DInSeeThroughFront(positionWS);
+        }
         ENDHLSL
 
         Pass
@@ -48,105 +66,38 @@ Shader "HD2D/EnvLit"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fog
 
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "../Includes/HD2D_PixelSampling.hlsl"
-
-            #define HD2D_TEXELS_PER_METER 32.0
-
-            TEXTURE2D(_HD2D_StaticShadowAtlas);
-            float4 _HD2D_StaticShadowParams;   // x 是否已烘焙，y 光源由 A 转向 B 的进度（0–1），z 碎点扩散范围（占过渡的比例）
-            float4 _HD2D_ShadowColor;          // 影子中相对受光的颜色倍率
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float2 uv : TEXCOORD0;
-                float2 shadowUV : TEXCOORD1;
-                float3 positionWS : TEXCOORD2;
-                float3 normalWS : TEXCOORD3;
-                float fogFactor : TEXCOORD4;
-            };
-
-            Varyings Vert(Attributes input)
-            {
-                Varyings output;
-                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionCS = position.positionCS;
-                output.positionWS = position.positionWS;
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.uv = input.uv;
-                output.shadowUV = input.shadowUV;
-                output.fogFactor = ComputeFogFactor(position.positionCS.z);
-                return output;
-            }
-
-            float TexelNoise(int2 texel)
-            {
-                return frac(sin(dot(float2(texel), float2(12.9898, 78.233))) * 43758.5453);
-            }
-
-            // 单个图集纹素：1 为受光，0 为在影子中。
-            // 编码：最高位为光源方向 A 时是否受光，低 7 位为光源由 A 转向 B 时进出影子的时刻（0–126），127 表示不变。
-            // 影子随光源转动逐像素扫过；每个像素的翻转时刻再与随机时刻按碎点范围混合，扫动的前沿带着一圈碎点。
-            // 混合后的时刻仍均匀分布在 [0, 1] 内，不会在过渡开头或结尾堆积成一次性翻转，两端状态保持准确
-            float StaticTexel(int2 texel)
-            {
-                float value = round(LOAD_TEXTURE2D(_HD2D_StaticShadowAtlas, texel).r * 255.0);
-                float litA = step(127.5, value);
-                float code = value - litA * 128.0;
-                float time = lerp(code / 126.0, TexelNoise(texel), _HD2D_StaticShadowParams.z);
-                float switched = step(code, 126.5) * step(time, _HD2D_StaticShadowParams.y);
-                return abs(litA - switched);
-            }
-
-            // 相邻 2×2 纹素按交界权重混合；烘焙时每个面外围留有 1 格复制边，交界处不会混入其他面
-            float StaticVisibility(float2 shadowUV)
-            {
-                if (_HD2D_StaticShadowParams.x < 0.5 || shadowUV.x < 0.0) return 1.0;
-                int2 t; float2 w;
-                HD2DTexelBlend(shadowUV, _PixelEdgeWidth, t, w);
-                float bottom = lerp(StaticTexel(t), StaticTexel(t + int2(1, 0)), w.x);
-                float top = lerp(StaticTexel(t + int2(0, 1)), StaticTexel(t + int2(1, 1)), w.x);
-                return lerp(bottom, top, w.y);
-            }
-
-            // 会动物体的实时阴影：在相邻 2×2 表面像素中心各取一次，按同样的权重混合
-            float DynamicVisibility(float3 positionWS, float2 uv)
-            {
-                #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE) || defined(_MAIN_LIGHT_SHADOWS_SCREEN)
-                    float2 texel = uv * HD2D_TEXELS_PER_METER;
-                    float3 dPdu, dPdv;
-                    HD2DSurfaceTexelBasis(positionWS, texel, dPdu, dPdv);
-                    int2 t; float2 w;
-                    HD2DTexelBlend(texel, _PixelEdgeWidth, t, w);
-                    float2 corner = float2(t) + 0.5 - texel;   // 左下像素中心相对当前片元的纹素偏移
-                    float v[4];
-                    [unroll] for (int i = 0; i < 4; i++)
-                    {
-                        float2 o = corner + float2(i & 1, i >> 1);
-                        float3 p = positionWS + dPdu * o.x + dPdv * o.y;
-                        v[i] = step(0.5, MainLightRealtimeShadow(TransformWorldToShadowCoord(p)));
-                    }
-                    return lerp(lerp(v[0], v[1], w.x), lerp(v[2], v[3], w.x), w.y);
-                #else
-                    return 1.0;
-                #endif
-            }
+            #include "HD2D_EnvLit_Lit.hlsl"
 
             half4 Frag(Varyings input) : SV_Target
             {
-                float2 uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                half3 albedo = HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, uv, _PixelEdgeWidth).rgb * _BaseColor.rgb;
+                clip(InSeeThroughFront(input.positionWS, input.normalWS) ? -1 : 1);
+                return half4(EnvLitShade(input), 1.0);
+            }
+            ENDHLSL
+        }
 
-                float3 normalWS = normalize(input.normalWS);
-                Light light = GetMainLight();
-                float facing = dot(normalWS, light.direction);
-                float visible = step(1e-3, facing) * StaticVisibility(input.shadowUV) * DynamicVisibility(input.positionWS, input.uv);
+        // 透视：目标所在房屋 x 范围内的面半透明画回（最下面一排不透，只为写模板）；未勾选 See Through 时全部剔除
+        Pass
+        {
+            Name "SeeThroughFront"
+            Tags { "LightMode" = "HD2DSeeThrough" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Stencil { Ref 1 WriteMask 1 Comp Always Pass Replace }
 
-                half3 lit = albedo * (SampleSH(normalWS) + light.color * saturate(facing));
-                half3 color = lit * lerp(_HD2D_ShadowColor.rgb, 1.0, visible);
-                color = MixFog(color, input.fogFactor);
-                return half4(color, 1.0);
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment FrontFrag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fog
+
+            #include "HD2D_EnvLit_Lit.hlsl"
+
+            half4 FrontFrag(Varyings input) : SV_Target
+            {
+                clip(InSeeThroughHouse(input.positionWS, input.normalWS) ? 1 : -1);
+                float alpha = InSeeThroughFront(input.positionWS, input.normalWS) ? 1.0 - HD2DSeeThroughAmount(input.positionWS, true) : 1.0;
+                return half4(EnvLitShade(input), alpha);
             }
             ENDHLSL
         }
@@ -205,13 +156,25 @@ Shader "HD2D/EnvLit"
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
 
-            float4 DepthVert(Attributes input) : SV_POSITION
+            struct DepthVaryings
             {
-                return TransformObjectToHClip(input.positionOS.xyz);
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+            };
+
+            DepthVaryings DepthVert(Attributes input)
+            {
+                DepthVaryings output;
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                return output;
             }
 
-            half DepthFrag() : SV_Target
+            half DepthFrag(DepthVaryings input) : SV_Target
             {
+                clip(InSeeThroughFront(input.positionWS, input.normalWS) ? -1 : 1);
                 return 0;
             }
             ENDHLSL
@@ -230,19 +193,22 @@ Shader "HD2D/EnvLit"
             struct NormalsVaryings
             {
                 float4 positionCS : SV_POSITION;
-                float3 normalWS : TEXCOORD0;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
             };
 
             NormalsVaryings NormalsVert(Attributes input)
             {
                 NormalsVaryings output;
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 return output;
             }
 
             half4 NormalsFrag(NormalsVaryings input) : SV_Target
             {
+                clip(InSeeThroughFront(input.positionWS, input.normalWS) ? -1 : 1);
                 return half4(NormalizeNormalPerPixel(input.normalWS), 0.0);
             }
             ENDHLSL

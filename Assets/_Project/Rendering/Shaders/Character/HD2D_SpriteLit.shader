@@ -49,6 +49,7 @@ Shader "HD2D/SpriteLit"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Stencil { Ref 1 WriteMask 1 Comp Always Pass Replace }   // 游玩平面标记：挡在前面的房屋在角色上改为半透明
             AlphaToMask On
 
             HLSLPROGRAM

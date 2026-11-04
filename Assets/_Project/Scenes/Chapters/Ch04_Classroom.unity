@@ -170,7 +170,7 @@ MonoBehaviour:
   _sunFlare: {fileID: 643120691}
   _shadowBake: {fileID: 1320248827}
   _shadowBrightness: 0.55
-  _fog: {fileID: 1830467203}
+  _fog: {fileID: 0}
   _fogLightTint: 0.35
   _ground: {fileID: 162180686}
   _horizonElevation: -24
@@ -182,6 +182,7 @@ MonoBehaviour:
   _sunDistance: 1200
   _parallaxReference: {x: 130, y: 11.14, z: -23.87}
   _minSunHeight: 1
+  _verticalParallax: 1
   _flareDistance: 300
   _edgeIntensity: 0.55
   _centerIntensity: 1.25
@@ -2092,7 +2093,7 @@ MonoBehaviour:
   occlusionRadius: 0.06
   sampleCount: 32
   occlusionOffset: 0.05
-  scale: 0.90023565
+  scale: 0.85
   allowOffScreen: 1
   volumetricCloudOcclusion: 0
   occlusionRemapCurve:
@@ -25423,7 +25424,6 @@ Transform:
   - {fileID: 1979711277}
   - {fileID: 74701970}
   - {fileID: 1322062016}
-  - {fileID: 1830467202}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &1449125342
@@ -42882,86 +42882,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!1 &1830467201
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1830467202}
-  - component: {fileID: 1830467203}
-  m_Layer: 0
-  m_Name: VolumetricFog
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1830467202
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1830467201}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1447957920}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1830467203
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1830467201}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2dff77c4aacf4c40b22475c7556630ce, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: TeachersCat.Rendering::TeachersCat.Rendering.VolumetricFog
-  _shadowBake: {fileID: 1320248827}
-  _slices:
-  - -2.5
-  - -1.5
-  - -0.5
-  - 0.5
-  - 1.5
-  - 3
-  - 5.5
-  - 9
-  _texelsPerMeter: 32
-  _shaftTexelsPerMeter: 8
-  _opacity: 0.2
-  _levels: 4
-  _heightFalloff: 3
-  _noiseScale: 6
-  _noiseStrength: 0.8
-  _wind: {x: 0.4, y: 0}
-  _frameRate: 10
-  _litColor: {r: 0.82315266, g: 0.68235266, b: 0.5849527, a: 1}
-  _shadowColor: {r: 0.35188073, g: 0.29450175, b: 0.31135613, a: 1}
-  _forwardScatter: 0.25
-  _shaftAtlas: {fileID: 2800000, guid: 03f328a0a85c1c4408ab96eddf2aa3f5, type: 3}
-  _bakedOrigin: {x: -2, y: -2}
-  _bakedSize: {x: 2112, y: 880}
-  _bakedTexelsPerMeter: 8
-  _bakedSlices:
-  - -2.5
-  - -1.5
-  - -0.5
-  - 0.5
-  - 1.5
-  - 3
-  - 5.5
-  - 9
-  _bakedHash: 12e37755d30948cca4a4fc18fbf2023e
 --- !u!1 &1832805108
 GameObject:
   m_ObjectHideFlags: 0

@@ -30,6 +30,21 @@ namespace TeachersCat.Rendering
         public static readonly int StaticShadowParams = Shader.PropertyToID("_HD2D_StaticShadowParams");
         public static readonly int ShadowColor = Shader.PropertyToID("_HD2D_ShadowColor");
 
+        // 遮挡透视（SeeThroughFocus）
+        public static readonly int SeeThroughHiddenMin = Shader.PropertyToID("_HD2D_SeeThroughHiddenMin");
+        public static readonly int SeeThroughHiddenMax = Shader.PropertyToID("_HD2D_SeeThroughHiddenMax");
+        public static readonly int SeeThroughVeilMin = Shader.PropertyToID("_HD2D_SeeThroughVeilMin");
+        public static readonly int SeeThroughVeilMax = Shader.PropertyToID("_HD2D_SeeThroughVeilMax");
+        public static readonly int SeeThroughVeilParams = Shader.PropertyToID("_HD2D_SeeThroughVeilParams");
+        public static readonly int SeeThroughHouses = Shader.PropertyToID("_HD2D_SeeThroughHouses");
+        public static readonly int SeeThroughActive = Shader.PropertyToID("_HD2D_SeeThroughActive");
+
+        // 遮挡物图层（OccluderLayerFeature）
+        public static readonly int OccluderColor = Shader.PropertyToID("_HD2D_OccluderColor");
+        public static readonly int OccluderDepth = Shader.PropertyToID("_HD2D_OccluderDepth");
+        public static readonly int OccluderPeelDepth = Shader.PropertyToID("_HD2D_OccluderPeelDepth");
+        public static readonly int OccluderOverPlayPlane = Shader.PropertyToID("_HD2D_OccluderOverPlayPlane");
+
         // 分层像素体积雾（VolumetricFog）
         public static readonly int FogParams = Shader.PropertyToID("_HD2D_FogParams");
         public static readonly int FogNoise = Shader.PropertyToID("_HD2D_FogNoise");

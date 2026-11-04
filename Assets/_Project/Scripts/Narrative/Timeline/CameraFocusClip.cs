@@ -11,8 +11,8 @@ namespace TeachersCat.Narrative
     {
         public ExposedReference<Transform> Target;
         [Min(0)] public float Blend = 1f;
-        [Tooltip("锁定镜头时的放大倍率系数：小于 1 镜头略微拉远，随 Blend 平滑过渡，交还操作时恢复")]
-        [Range(.5f, 1.5f)] public float Zoom = .8f;
+        [Tooltip("锁定镜头时的放大倍率系数：大于 1 镜头推近、小于 1 拉远，随 Blend 平滑过渡，交还操作时恢复")]
+        [Range(.5f, 1.5f)] public float Zoom = 1.25f;
 
         public ClipCaps clipCaps => ClipCaps.None;
 

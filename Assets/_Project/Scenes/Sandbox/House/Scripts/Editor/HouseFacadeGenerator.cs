@@ -1,0 +1,806 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using TeachersCat.Rendering;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace TeachersCat.Sandbox
+{
+    /// <summary>
+    /// 第 1 章小镇房屋（无内饰）的程序化生成：读取排列区每栋灰盒 Body 的尺寸，由 FacadePlanner 分配类型并规划立面，
+    /// 按材质合并为网格（原点在房屋中心，遮挡层按原点 x、z 区分房屋），网格存入 Art/Models/Generated/&lt;房屋&gt;.asset，写入每栋 Art/Generated。
+    /// 前后景房屋都用 EnvLit（后景压暗），材质为灰黑石材。可重复运行：先删除上次生成的物体与网格资源。
+    /// 沿街 11 栋可穿过的房屋（[Environment]/Town）另按灰盒外壳生成空心外观（FacadePlanner.PlanPassable）与室内（InteriorPlanner），
+    /// 侧墙离地洞口两侧加小平台（碰撞在 [Collision]/Ledges），相邻两栋之间的空隙装饰在 [Environment]/Alleys，其余碰撞不动；
+    /// [Environment]/Cutaway 在每栋正前方放一个去掉正面墙的副本，供 Scene 视图看室内。
+    /// 章节模式（GenerateChapter）把同一套房屋、室内、洞口平台与楼间物体直接生成到 Ch01_Funeral 的原位置：网格与材质写到
+    /// Art/Environment/Ch01_Funeral/Houses（章节场景不引用沙盒资源），游戏平面前方的房子用 HD2D/GrayboxOccluder（遮挡物图层），
+    /// 可穿过房屋立面正面的部件用勾选 See Through 的 EnvLit（*_ST），不生成剖面副本。
+    /// </summary>
+    public static class HouseFacadeGenerator
+    {
+        private const string ScenePath = "Assets/_Project/Scenes/Sandbox/House/House.unity";
+        private const string FuneralDir = "Assets/_Project/Art/Environment/Ch01_Funeral/";
+        private const string TextureDir = FuneralDir + "Building/";
+        private const string GrayboxPlatform = "Assets/_Project/Rendering/Materials/M_Graybox_Platform.mat";
+        private const string ChapterScenePath = "Assets/_Project/Scenes/Chapters/Ch01_Funeral.unity";
+        private const string SandboxMaterialDir = "Assets/_Project/Scenes/Sandbox/House/Art/Materials/";
+        private const string SandboxMeshDir = "Assets/_Project/Scenes/Sandbox/House/Art/Models/Generated";
+        private const string ChapterMaterialDir = FuneralDir + "Houses/Materials/";
+        private const string ChapterMeshDir = FuneralDir + "Houses/Models";
+        private const string SeeThroughSuffix = "~ST";   // 部件键的后缀：可穿过房屋立面正面，用勾选 See Through 的材质
+
+        // 当前输出位置与模式（章节模式只在 GenerateChapter 期间打开）
+        private static string MaterialDir = SandboxMaterialDir, MeshDir = SandboxMeshDir;
+        private static bool _chapter;
+        private const string GeneratedName = "Generated";
+
+        // 材质键 → 贴图（32 px/m）与颜色。面材按米平铺；石材、木作与小件为按现有贴图风格程序化绘制的灰黑版本，美术交付后按同名替换
+        private static readonly Dictionary<string, (string Texture, Color Tint)> Surfaces = new()
+        {
+            ["DoorArch"] = ("T_Ch01_Door_Arch", Color.white),
+            ["Ashlar"] = ("T_Ch01_Ashlar_A", Color.white),
+            ["AshlarB"] = ("T_Ch01_Ashlar_B", Color.white),
+            ["AshlarSide"] = ("T_Ch01_Stone_Side", Color.white),
+            ["Rubble"] = ("T_Ch01_Stone_Rubble", Color.white),
+            ["Patch"] = ("T_Ch01_Stone_Patch", Color.white),
+            ["Trim"] = ("T_Ch01_Stone_Trim", Color.white),
+            ["Timber"] = ("T_Ch01_Timber", Color.white),
+            ["SignHang"] = ("T_Ch01_Sign_Hanging", Color.white),
+            ["Roof"] = ("T_Ch01_Roof_Slate", Color.white),
+            ["Window"] = ("T_Ch01_Window_Sash_01", Color.white),
+            ["Boarded"] = ("T_Ch01_Window_Boarded", Color.white),
+            ["ShopGlass"] = ("T_Ch01_ShopWindow", Color.white),
+            ["Door"] = ("T_Ch01_Door_Flat", Color.white),
+            ["WoodDark"] = ("T_Ch01_Wood_Dark", Color.white),
+            ["WoodBlack"] = ("T_Ch01_Wood_Dark", new Color(.4f, .4f, .4f)),
+            ["Sign"] = ("T_Ch01_Sign", Color.white),
+            ["Lamp"] = ("T_Ch01_Lamp", Color.white),
+            ["Laundry"] = ("T_Ch01_Laundry", Color.white),
+            ["Close"] = ("T_Ch01_Close_Dark", Color.white),
+            ["Poster"] = ("T_Ch01_Poster", Color.white),
+            ["Awning"] = ("T_Ch01_Awning", Color.white),
+            ["Pot"] = ("T_Ch01_ChimneyPot", Color.white),
+            ["Pipe"] = ("T_Ch01_Downpipe", Color.white),
+            ["IntPaperA"] = ("T_Ch01_Int_Wallpaper_A", Color.white),
+            ["IntPaperB"] = ("T_Ch01_Int_Wallpaper_B", Color.white),
+            ["IntPaperC"] = ("T_Ch01_Int_Wallpaper_C", Color.white),
+            ["IntPlaster"] = ("T_Ch01_Int_Plaster", Color.white),
+            ["IntFloor"] = ("T_Ch01_Int_Floor", Color.white),
+            ["IntBlanket"] = ("T_Ch01_Int_Blanket", Color.white),
+            ["IntFireplace"] = ("T_Ch01_Int_Fireplace", Color.white),
+            ["IntShelf"] = ("T_Ch01_Int_Shelf", Color.white),
+            ["IntWardrobe"] = ("T_Ch01_Int_Wardrobe", Color.white),
+            ["IntPicture"] = ("T_Ch01_Int_Picture", Color.white),
+            ["Bark"] = ("T_Ch01_Bark", Color.white),
+            // 裁切材质（HD2D/SpriteLit）：晾晒衣物、叶团与树，带斜杠的贴图名相对 Ch01_Funeral
+            ["ClothShirt"] = ("T_Ch01_Cloth_Shirt", Color.white),
+            ["ClothTrousers"] = ("T_Ch01_Cloth_Trousers", Color.white),
+            ["ClothSheet"] = ("T_Ch01_Cloth_Sheet", Color.white),
+            ["ClothApron"] = ("T_Ch01_Cloth_Apron", Color.white),
+            ["ClothSocks"] = ("T_Ch01_Cloth_Socks", Color.white),
+            ["ClothDress"] = ("T_Ch01_Cloth_Dress", Color.white),
+            ["LeavesA"] = ("T_Ch01_Leaves_A", Color.white),
+            ["LeavesB"] = ("T_Ch01_Leaves_B", Color.white),
+            ["LeavesC"] = ("T_Ch01_Leaves_C", Color.white),
+            ["Tree1"] = ("Tree/T_Ch01_Tree_Dark_01", Color.white),
+            ["Tree2"] = ("Tree/T_Ch01_Tree_Dark_02", Color.white),
+            ["Tree3"] = ("Tree/T_Ch01_Tree_Dark_03", Color.white),
+            ["Tree4"] = ("Tree/T_Ch01_Tree_Dark_04", Color.white),
+            ["Tree5"] = ("Tree/T_Ch01_Tree_Dark_05", Color.white),
+        };
+
+        private static bool Cutout(string key) => key.StartsWith("Cloth") || key.StartsWith("Tree") || key.StartsWith("Leaves");
+
+        private static string TexturePath(string name) => (name.Contains('/') ? FuneralDir : TextureDir) + name + ".png";
+
+        // 沿街可穿过的房屋：类型按尺寸与第 1 章的街景手定（G 为殡葬店，H 为宽山墙的仓库）
+        private static readonly Dictionary<char, HouseType> PassableTypes = new()
+        {
+            ['A'] = HouseType.ShopDwelling, ['B'] = HouseType.Terrace, ['C'] = HouseType.Tenement, ['D'] = HouseType.LodgingHouse,
+            ['E'] = HouseType.Tenement, ['F'] = HouseType.PublicHouse, ['G'] = HouseType.Undertaker, ['H'] = HouseType.Warehouse,
+            ['I'] = HouseType.ShopDwelling, ['J'] = HouseType.LodgingHouse, ['K'] = HouseType.LodgingHouse,
+        };
+
+        private const string CutawayName = "Cutaway";
+        private const float CutawayOffset = 65;
+
+        // 整件贴图：竖直的面把贴图中的这块（像素，原点左下；空矩形为整张）拉满，门窗的过梁、窗台等透明外沿不用；顶面与底面取中心色
+        private static readonly Dictionary<string, RectInt> Fitted = new()
+        {
+            ["Window"] = new RectInt(11, 15, 27, 42),
+            ["Door"] = new RectInt(3, 4, 37, 78),
+            ["DoorArch"] = new RectInt(0, 1, 32, 73),
+            ["Close"] = default,
+            ["Poster"] = default,
+            ["Sign"] = default,
+            ["SignHang"] = default,
+            ["Lamp"] = default,
+            ["Laundry"] = default,
+            ["Pot"] = default,
+            ["IntFireplace"] = default,
+            ["IntShelf"] = default,
+            ["IntWardrobe"] = default,
+            ["IntPicture"] = default,
+            ["ClothShirt"] = default,
+            ["ClothTrousers"] = default,
+            ["ClothSheet"] = default,
+            ["ClothApron"] = default,
+            ["ClothSocks"] = default,
+            ["ClothDress"] = default,
+            ["LeavesA"] = default,
+            ["LeavesB"] = default,
+            ["LeavesC"] = default,
+            ["Tree1"] = default,
+            ["Tree2"] = default,
+            ["Tree3"] = default,
+            ["Tree4"] = default,
+            ["Tree5"] = default,
+        };
+
+        // 后景房屋整体再暗、再冷一点，与前景拉开层次
+        private static readonly Color BackShade = new(.86f, .87f, .92f);
+
+        [MenuItem("Tools/TeachersCat/House Sandbox/Generate Facades")]
+        private static void GenerateActive() => Generate(SceneManager.GetActiveScene(), true);
+
+        /// <summary>批处理入口：打开 House 沙盒，生成全部小镇房屋并烘焙静态阴影后保存。</summary>
+        public static void GenerateSandbox()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Generate(scene, true);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        [MenuItem("Tools/TeachersCat/House Sandbox/Generate Into Ch01_Funeral")]
+        private static void GenerateChapterMenu()
+        {
+            if (EditorUtility.DisplayDialog("生成到第 1 章", "把房屋、室内、洞口平台与楼间物体生成到 Ch01_Funeral，并按路径收窄可见碰撞、加洞口平台碰撞。继续？", "生成", "取消"))
+                GenerateChapter();
+        }
+
+        /// <summary>批处理入口：打开 Ch01_Funeral，在原位置生成全部房屋与楼间物体后保存（网格与材质写到 Ch01_Funeral/Houses）。</summary>
+        public static void GenerateChapter()
+        {
+            var scene = EditorSceneManager.OpenScene(ChapterScenePath, OpenSceneMode.Single);
+            MaterialDir = ChapterMaterialDir;
+            MeshDir = ChapterMeshDir;
+            _chapter = true;
+            try
+            {
+                EnsureFolder(MeshDir);
+                EnsureFolder(MaterialDir.TrimEnd('/'));
+                Generate(scene, false);
+            }
+            finally
+            {
+                MaterialDir = SandboxMaterialDir;
+                MeshDir = SandboxMeshDir;
+                _chapter = false;
+            }
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        // 沙盒：[Environment]/Lineup 的 Front、Back 两组；章节：[Environment]/Town 中有 Body 的房子，
+        // 猫身上 SeeThroughFocus 的遮挡物列表里的为前景，前景、后景各按 x 排序（与沙盒排列区的顺序一致，类型与随机种子相同）
+        private static List<(Transform House, bool Front)> SmallHouses(Scene scene, Transform env)
+        {
+            var result = new List<(Transform, bool)>();
+            var lineup = env.Find("Lineup");
+            if (lineup)
+            {
+                foreach (var (group, front) in new[] { ("Front", true), ("Back", false) })
+                    if (lineup.Find(group))
+                        foreach (Transform house in lineup.Find(group)) result.Add((house, front));
+                return result;
+            }
+            var town = env.Find("Town");
+            if (!town) return result;
+            var focus = Object.FindObjectsByType<SeeThroughFocus>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(f => f.gameObject.scene == scene);
+            var occluders = new HashSet<Transform>();
+            if (focus)
+            {
+                var list = new SerializedObject(focus).FindProperty("_occluders");
+                for (int i = 0; i < list.arraySize; i++)
+                    if (list.GetArrayElementAtIndex(i).objectReferenceValue is Transform t) occluders.Add(t);
+            }
+            var bodies = town.Cast<Transform>().Where(h => h.Find("Body")).ToList();
+            foreach (bool front in new[] { true, false })
+                result.AddRange(bodies.Where(h => occluders.Contains(h) == front).OrderBy(h => h.Find("Body").position.x).Select(h => (h, front)));
+            return result;
+        }
+
+        public static void Generate(Scene scene, bool bake)
+        {
+            var env = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "[Environment]");
+            var small = env ? SmallHouses(scene, env.transform) : new List<(Transform House, bool Front)>();
+            if (small.Count == 0)
+            {
+                Debug.LogError("[HouseFacadeGenerator] 找不到 [Environment]/Lineup 或 [Environment]/Town 里的房屋");
+                return;
+            }
+
+            var houses = new List<(Transform Root, TexelBlock Body, TexelBlock Roof, FacadePlanner.HouseInput Input)>();
+            foreach (var (house, front) in small)
+            {
+                var body = house.Find("Body") ? house.Find("Body").GetComponent<TexelBlock>() : null;
+                if (!body) continue;
+                var roof = house.Find("Roof") ? house.Find("Roof").GetComponent<TexelBlock>() : null;
+                var custom = house.GetComponent<HouseTypeOverride>();
+                houses.Add((house, body, roof, new FacadePlanner.HouseInput
+                {
+                    Name = house.name,
+                    Width = Mathf.Max(4, Mathf.Round(body.Size.x)),
+                    Depth = Mathf.Max(4, Mathf.Round(body.Size.z)),
+                    BodyHeight = body.Size.y,
+                    Pitched = roof,
+                    Front = front,
+                    Override = custom ? custom.Type : null,
+                    SeedOffset = custom ? custom.SeedOffset : 0,
+                }));
+            }
+
+            var types = FacadePlanner.Assign(houses.Select(h => h.Input).ToList());
+            EnsureFolder(MeshDir);
+            for (int i = 0; i < houses.Count; i++)
+                Build(houses[i].Root, houses[i].Body, houses[i].Roof, houses[i].Input, types[i]);
+            int passable = GeneratePassable(scene, env.transform);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+
+            var summary = string.Join("，", types.GroupBy(t => t).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}"));
+            Debug.Log($"[HouseFacadeGenerator] {(_chapter ? "第 1 章" : "沙盒")}：生成 {houses.Count} 栋：{summary}；可穿过的房屋 {passable} 栋（含室内、洞口平台、楼间空隙{(_chapter ? "" : "与剖面副本")}）");
+            if (bake) BakeStaticShadows(scene);
+        }
+
+        private static void Build(Transform house, TexelBlock body, TexelBlock roof, FacadePlanner.HouseInput input, HouseType type)
+        {
+            var parts = FacadePlanner.Plan(input, type);
+            Emit(ArtOf(house), $"{GeneratedName} ({type})", body.transform.position - new Vector3(0, body.Size.y / 2, 0), parts, house.name, input.Front,
+                _chapter && input.Front);
+
+            // 灰盒体量只关掉显示，保留尺寸供下次生成
+            foreach (var r in new[] { body.GetComponent<Renderer>(), roof ? roof.GetComponent<Renderer>() : null })
+                if (r) r.enabled = false;
+        }
+
+        private static Transform ArtOf(Transform house)
+        {
+            var art = house.Find("Art");
+            if (!art)
+            {
+                art = new GameObject("Art").transform;
+                art.SetParent(house, false);
+            }
+            foreach (Transform child in art.Cast<Transform>().ToArray())
+                if (child.name.StartsWith(GeneratedName)) Object.DestroyImmediate(child.gameObject);
+            return art;
+        }
+
+        // 部件按材质合并成网格，存为一个网格资源，挂到 parent 下名为 name、原点在 origin 的新物体上
+        private static void Emit(Transform parent, string name, Vector3 origin, List<FacadePlanner.Part> parts, string assetName, bool front, bool occluder = false)
+        {
+            var generated = new GameObject(name).transform;
+            generated.SetParent(parent, false);
+            generated.SetPositionAndRotation(origin, Quaternion.identity);
+
+            string meshPath = $"{MeshDir}/{assetName}.asset";
+            AssetDatabase.DeleteAsset(meshPath);
+            Object container = null;
+            foreach (var (key, mesh) in Combine(parts, assetName))
+            {
+                if (!container) { AssetDatabase.CreateAsset(mesh, meshPath); container = mesh; }
+                else AssetDatabase.AddObjectToAsset(mesh, container);
+
+                var go = new GameObject(key, typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(generated, false);
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = go.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = MaterialFor(key, front, occluder);
+                renderer.shadowCastingMode = ShadowCastingMode.On;
+            }
+        }
+
+        // ---------- 可穿过的房屋 ----------
+
+        private const string LedgeGroup = "Ledges", AlleyName = "Alleys";
+
+        // 猫走的那条路的进深：猫的 CharacterController 半径 0.28 米，第 1 章只有一条路径 P1、没有路径切换，
+        // 可见的碰撞（M_Graybox_Platform）只留路径两侧各 0.6 米；路径斜的地方按块的宽度把偏移加上
+        private const float Lane = 1.2f;
+
+        /// <summary>
+        /// 按 Town 下每栋的灰盒外壳生成外观与室内，外壳与已装饰的碰撞块只关掉显示；每栋正前方 CutawayOffset 米放一个去掉正面墙的副本
+        /// （x 与原件相同，在游戏镜头身后，挡不住沿街画面），并加到比例猫的站点。
+        /// 侧墙离地的洞口两侧加小平台（OpeningPlanner），碰撞块放在 [Collision]/Ledges（每次重建；以后要同步到第 1 章正式场景）；
+        /// 相邻两栋之间的空隙由 AlleyPlanner 装饰，放在 [Environment]/Alleys。
+        /// 灰盒是否可见按材质判断（M_Graybox_Platform 为可见的白模，M_Graybox_Wall 为埋在外墙里的），重复运行结果相同。
+        /// </summary>
+        private static int GeneratePassable(Scene scene, Transform env)
+        {
+            var town = env.Find("Town");
+            var collision = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "[Collision]");
+            if (!town || !collision) return 0;
+            var houses = town.Cast<Transform>().Where(h => h.Find("FrontWall") && h.Find("BackWall"))
+                .OrderBy(h => h.Find("FrontWall").position.x).ToList();
+            var route = RouteOf(scene);
+            if (route.Length < 2)
+            {
+                Debug.LogError("[HouseFacadeGenerator] 比例猫上没有游戏平面折线（_route），无法按路径收窄碰撞");
+                return 0;
+            }
+
+            int narrowed = NarrowCollision(collision.transform, route, houses.First().Find("FrontWall").position.x - 20, houses.Last().Find("FrontWall").position.x + 20);
+            var ledgeParts = BuildLedges(houses, collision.transform, route, out int ledgeCount, out var bareOpenings);
+            var gameplay = collision.GetComponentsInChildren<TexelBlock>(true).Where(b => b.transform.position.y > -.5f).ToList();   // 不含地面
+
+            var cutRoot = env.Find(CutawayName);
+            if (cutRoot) Object.DestroyImmediate(cutRoot.gameObject);
+            if (!_chapter)
+            {
+                cutRoot = new GameObject(CutawayName).transform;
+                cutRoot.SetParent(env, false);
+            }
+            var stops = new List<HouseStreetWalker.Stop>();
+            var bands = new Dictionary<Transform, Vector2>();
+            var inside = new HashSet<TexelBlock>();
+            int count = 0;
+
+            foreach (var house in houses)
+            {
+                var front = house.Find("FrontWall").GetComponent<TexelBlock>();
+                var back = house.Find("BackWall").GetComponent<TexelBlock>();
+                if (!front || !back) continue;
+
+                float width = Mathf.Round(front.Size.x), height = front.Size.y;
+                float zf = front.transform.position.z - front.Size.z / 2 + .35f;            // 立面墙背面（立面墙厚 0.35 米，正面与灰盒正面平齐）
+                float depth = back.transform.position.z + back.Size.z / 2 - zf;
+                var origin = new Vector3(front.transform.position.x, 0, zf + depth / 2);
+                bool gableHouse = house.Find("Gable");
+
+                var shell = new List<(Vector3 Center, Vector3 Size)>();
+                var sides = new List<(Vector3 Center, Vector3 Size)>();
+                float roofBottom = float.MaxValue;
+                foreach (Transform child in house)
+                {
+                    var tb = child.GetComponent<TexelBlock>();
+                    if (!tb) continue;
+                    var entry = (child.position - origin, tb.Size);
+                    if (child.name.StartsWith("Side")) { shell.Add(entry); sides.Add(entry); }
+                    else if (child.name == "BackWall") shell.Add(entry);
+                    else if (child.name.StartsWith("Roof") && !gableHouse)
+                    {
+                        shell.Add(entry);
+                        roofBottom = Mathf.Min(roofBottom, child.position.y - tb.Size.y / 2);
+                    }
+                }
+
+                float x0 = origin.x - front.Size.x / 2 - .05f, x1 = origin.x + front.Size.x / 2 + .05f;
+                var mine = gameplay.Where(b => b.transform.position.x > x0 && b.transform.position.x < x1 && b.transform.position.y < height + 3).ToList();
+                inside.UnionWith(mine);
+                var core = mine.Where(b => !IsLedge(b)).ToList();
+                // 碰撞带：收窄后的可见碰撞（埋在墙里的不收窄，不算）
+                var lane = core.Where(b => b.BlockShape == TexelBlock.Shape.Box && Dressable(b)).ToList();
+                if (lane.Count == 0) lane = core;
+                var band = new Vector2(lane.Min(b => b.transform.position.z - b.Size.z / 2), lane.Max(b => b.transform.position.z + b.Size.z / 2)) - Vector2.one * origin.z;
+                bands[house] = band + Vector2.one * origin.z;
+                var platforms = core.Where(b => b.Size.y < .4f).Select(b => b.transform.position.z - origin.z).OrderBy(z => z).ToList();
+                float pathZ = platforms.Count > 0 ? platforms[platforms.Count / 2] : (band.x + band.y) / 2;
+
+                FacadePlanner.GableSpec? gable = null;
+                var triangles = core.Where(b => b.BlockShape == TexelBlock.Shape.Wedge).ToList();
+                if (gableHouse && triangles.Count > 0)
+                    gable = new FacadePlanner.GableSpec
+                    {
+                        Apex = triangles.Max(t => t.transform.position.y + t.Size.y / 2),
+                        Slope = triangles[0].Size.y / triangles[0].Size.x,
+                        Span = triangles.Max(t => t.transform.position.x + t.Size.x / 2) - triangles.Min(t => t.transform.position.x - t.Size.x / 2),
+                        Back = depth / 2,
+                    };
+
+                var type = TypeOf(house);
+                var exterior = FacadePlanner.PlanPassable(new FacadePlanner.HouseInput
+                {
+                    Name = house.name, Width = width, Depth = depth, BodyHeight = height, Pitched = gable != null, Front = true,
+                    Hollow = true, Stack = height - .8f, Shell = shell, Gable = gable, Band = band,
+                }, type, out var levels);
+
+                var interior = InteriorPlanner.Plan(new InteriorPlanner.Input
+                {
+                    Name = house.name, Type = type,
+                    X0 = sides.Where(s => s.Center.x < 0).Select(s => s.Center.x + s.Size.x / 2).DefaultIfEmpty(-width / 2 + 1).Max(),
+                    X1 = sides.Where(s => s.Center.x > 0).Select(s => s.Center.x - s.Size.x / 2).DefaultIfEmpty(width / 2 - 1).Min(),
+                    Front = -depth / 2,
+                    Back = back.transform.position.z - back.Size.z / 2 - origin.z,
+                    Top = Mathf.Min(roofBottom, levels[^1]),
+                    PathZ = pathZ, Band = band, Levels = levels, SideWalls = sides,
+                    Blocks = mine.Select(b => new InteriorPlanner.Block
+                    {
+                        Shape = b.BlockShape, Center = b.transform.position - origin, Size = b.Size, Visible = Dressable(b),
+                    }).ToList(),
+                });
+                // 洞口的平台、隅石与过梁（世界坐标转到房屋本地）；剖面副本里也要有
+                interior.AddRange(ledgeParts[house].Select(p => { p.Center -= origin; return p; }));
+
+                // 章节里立面正面（立面墙背面之前）的部件随猫进屋半透明，与原来灰盒的正面墙一样
+                var shown = _chapter
+                    ? exterior.Select(p => { if (p.Center.z < -depth / 2 + .02f) p.Key += SeeThroughSuffix; return p; }).ToList()
+                    : exterior;
+                Emit(ArtOf(house), $"{GeneratedName} ({type})", origin, shown.Concat(interior).ToList(), house.name, true);
+                foreach (Transform child in house)
+                    if (child.TryGetComponent(out TexelBlock _) && child.TryGetComponent(out Renderer shellRenderer)) shellRenderer.enabled = false;
+                foreach (var b in mine)
+                    if (b.BlockShape == TexelBlock.Shape.Box && Dressable(b) && b.TryGetComponent(out Renderer r)) r.enabled = false;
+
+                count++;
+                if (_chapter) continue;
+                // 剖面副本：去掉立面墙与墙前的一切（中心在立面墙背面之前的部件），保留侧墙、后墙、屋顶与室内
+                var cutaway = exterior.Where(p => p.Center.z > -depth / 2 + .2f).Concat(interior).ToList();
+                var holder = new GameObject($"{house.name} (剖面)").transform;
+                holder.SetParent(cutRoot, false);
+                Emit(holder, $"{GeneratedName} ({type})", new Vector3(origin.x, 0, origin.z - CutawayOffset), cutaway, $"Cutaway_{house.name}", true);
+                stops.Add(new HouseStreetWalker.Stop { Name = $"{CutawayName}/{house.name}", X = origin.x, OnRoute = false, Z = -6.25f - 3f - CutawayOffset });
+            }
+
+            var backdrop = env.Find("Background") ? env.Find("Background").GetComponentsInChildren<TexelBlock>(true).ToList() : new List<TexelBlock>();
+            int alleys = BuildAlleys(env, houses, gameplay.Where(b => !inside.Contains(b)).ToList(), gameplay, backdrop, bands, route);
+
+            var walker = Object.FindObjectsByType<HouseStreetWalker>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(w => w.gameObject.scene == scene);
+            if (walker)
+            {
+                var so = new SerializedObject(walker);
+                var array = so.FindProperty("_stops");
+                for (int i = array.arraySize - 1; i >= 0; i--)
+                    if (array.GetArrayElementAtIndex(i).FindPropertyRelative("Name").stringValue.StartsWith(CutawayName + "/")) array.DeleteArrayElementAtIndex(i);
+                foreach (var stop in stops)
+                {
+                    array.InsertArrayElementAtIndex(array.arraySize);
+                    var e = array.GetArrayElementAtIndex(array.arraySize - 1);
+                    e.FindPropertyRelative("Name").stringValue = stop.Name;
+                    e.FindPropertyRelative("X").floatValue = stop.X;
+                    e.FindPropertyRelative("OnRoute").boolValue = stop.OnRoute;
+                    e.FindPropertyRelative("Z").floatValue = stop.Z;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            Debug.Log($"[HouseFacadeGenerator] 按路径收窄碰撞 {narrowed} 块（进深 {Lane} 米）；洞口小平台 {ledgeCount} 块（碰撞在 [Collision]/{LedgeGroup}）；楼间空隙 {alleys} 处" +
+                      (bareOpenings.Count > 0 ? $"；离地但没放平台的洞口：{string.Join("，", bareOpenings)}" : ""));
+            return count;
+        }
+
+        private static HouseType TypeOf(Transform house) => PassableTypes.TryGetValue(house.name[^1], out var t) ? t : HouseType.LodgingHouse;
+
+        private static bool IsLedge(TexelBlock b) => b.transform.parent && b.transform.parent.name == LedgeGroup;
+
+        // 要装饰的白模：材质为 M_Graybox_Platform（埋在墙里的是 M_Graybox_Wall），洞口平台另有外观
+        private static bool Dressable(TexelBlock b) =>
+            !IsLedge(b) && b.TryGetComponent(out Renderer r) && r.sharedMaterial && r.sharedMaterial.name == "M_Graybox_Platform";
+
+        private static Bounds BoundsOf(TexelBlock b) => new(b.transform.position, b.Size);
+
+        // 游戏平面折线（世界坐标，按 x 递增）：沙盒取比例猫的 _route，章节按 0.5 米间隔采样玩法路径 P1
+        private static Vector3[] RouteOf(Scene scene)
+        {
+            var walker = Object.FindObjectsByType<HouseStreetWalker>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(w => w.gameObject.scene == scene);
+            if (!walker)
+            {
+                var path = Object.FindObjectsByType<TeachersCat.Core.GameplayPath>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(g => g.gameObject.scene == scene && g.name == "P1");
+                if (!path || !path.IsValid) return Array.Empty<Vector3>();
+                var points = new List<Vector3>();
+                for (float t = 0; t < path.Length; t += .5f) points.Add(path.Evaluate(t));
+                points.Add(path.Evaluate(path.Length));
+                return points.OrderBy(q => q.x).ToArray();
+            }
+            var array = new SerializedObject(walker).FindProperty("_route");
+            return Enumerable.Range(0, array.arraySize).Select(i => array.GetArrayElementAtIndex(i).vector3Value).ToArray();
+        }
+
+        private static float RouteZ(Vector3[] route, float x)
+        {
+            if (x <= route[0].x) return route[0].z;
+            for (int i = 1; i < route.Length; i++)
+            {
+                if (x > route[i].x) continue;
+                float span = route[i].x - route[i - 1].x;
+                return Mathf.Lerp(route[i - 1].z, route[i].z, span > 1e-4f ? (x - route[i - 1].x) / span : 1);
+            }
+            return route[^1].z;
+        }
+
+        // x0..x1 这一段上猫走的那条路（z 范围）：路径在两端与中间各折点的 z，再向两侧各放宽 Lane / 2
+        private static Vector2 LaneOf(Vector3[] route, float x0, float x1)
+        {
+            var zs = route.Where(p => p.x > x0 && p.x < x1).Select(p => p.z).Append(RouteZ(route, x0)).Append(RouteZ(route, x1)).ToList();
+            return new Vector2(zs.Min() - Lane / 2, zs.Max() + Lane / 2);
+        }
+
+        // 可见的方块碰撞（M_Graybox_Platform）只留猫走的那条路：宽、高与位置的 x、y 不变，z 收到路径两侧；
+        // 只收不放（比路宽的才改），重复运行结果相同。埋在墙里的（M_Graybox_Wall）、三角形与洞口平台不动
+        private static int NarrowCollision(Transform collision, Vector3[] route, float xMin, float xMax)
+        {
+            int count = 0;
+            foreach (var b in collision.GetComponentsInChildren<TexelBlock>(true))
+            {
+                var p = b.transform.position;
+                if (b.BlockShape != TexelBlock.Shape.Box || !Dressable(b) || p.y < -.5f || p.x < xMin || p.x > xMax) continue;
+                var lane = LaneOf(route, p.x - b.Size.x / 2, p.x + b.Size.x / 2);
+                if (b.Size.z <= lane.y - lane.x + .01f) continue;
+                b.Size = new Vector3(b.Size.x, b.Size.y, lane.y - lane.x);
+                b.transform.position = new Vector3(p.x, p.y, (lane.x + lane.y) / 2);
+                b.Rebuild();
+                if (b.TryGetComponent(out BoxCollider box)) { box.size = b.Size; box.center = Vector3.zero; }
+                EditorUtility.SetDirty(b);
+                count++;
+            }
+            return count;
+        }
+
+        private static List<OpeningPlanner.Piece> SidePieces(Transform house, string prefix) =>
+            house.Cast<Transform>().Where(t => t.name.StartsWith(prefix) && t.GetComponent<TexelBlock>())
+                .Select(t => new OpeningPlanner.Piece { Name = t.name, Center = t.position, Size = t.GetComponent<TexelBlock>().Size }).ToList();
+
+        // 洞口两侧的小平台：重建 [Collision]/Ledges 下的碰撞块，返回每栋的外观部件（世界坐标）
+        private static Dictionary<Transform, List<FacadePlanner.Part>> BuildLedges(List<Transform> houses, Transform collision, Vector3[] route,
+            out int count, out List<string> bare)
+        {
+            var old = collision.Find(LedgeGroup);
+            if (old) Object.DestroyImmediate(old.gameObject);
+            var group = new GameObject(LedgeGroup).transform;
+            group.SetParent(collision, false);
+
+            var solid = collision.GetComponentsInChildren<TexelBlock>(true).Where(b => b.transform.position.y > -.5f).Select(BoundsOf).ToList();
+            var shells = houses.SelectMany(h => h.Cast<Transform>()).Where(t => t.name != "Gable")
+                .Select(t => t.GetComponent<TexelBlock>()).Where(b => b).Select(BoundsOf).ToList();
+            var material = AssetDatabase.LoadAssetAtPath<Material>(GrayboxPlatform);
+            var result = new Dictionary<Transform, List<FacadePlanner.Part>>();
+            count = 0;
+            bare = new List<string>();
+            foreach (var house in houses)
+            {
+                var parts = new List<FacadePlanner.Part>();
+                foreach (bool right in new[] { false, true })
+                {
+                    var pieces = SidePieces(house, right ? "SideR" : "SideL");
+                    float wallX = pieces.Count > 0 ? pieces[0].Center.x : 0;
+                    var side = new OpeningPlanner.Side
+                    {
+                        House = house.name, Right = right, Bare = TypeOf(house) == HouseType.Warehouse,
+                        Pieces = pieces, Lane = LaneOf(route, wallX - .5f - OpeningPlanner.Reach, wallX + .5f + OpeningPlanner.Reach),
+                    };
+                    var (p, ledges, openings) = OpeningPlanner.Plan(side, solid, shells);
+                    parts.AddRange(p);
+                    foreach (var l in ledges)
+                    {
+                        var go = new GameObject(l.Name, typeof(MeshFilter), typeof(MeshRenderer));
+                        go.transform.SetParent(group, false);
+                        go.transform.position = l.Center;
+                        var block = go.AddComponent<TexelBlock>();
+                        block.BlockShape = TexelBlock.Shape.Box;
+                        block.Size = l.Size;
+                        block.Rebuild();
+                        var renderer = go.GetComponent<MeshRenderer>();
+                        renderer.sharedMaterial = material;
+                        renderer.shadowCastingMode = ShadowCastingMode.Off;
+                        renderer.enabled = false;
+                        go.AddComponent<BoxCollider>().size = l.Size;
+                        var oneWay = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("TeachersCat.Gameplay.OneWayPlatform")).FirstOrDefault(t => t != null);
+                        if (oneWay != null) go.AddComponent(oneWay);   // 与其他横向平台一样，从下面可以跳上来
+                        solid.Add(new Bounds(l.Center, l.Size));
+                        count++;
+                    }
+                    foreach (var (y0, _, ledged) in openings)
+                        if (y0 >= .5f && !ledged) bare.Add($"{house.name} {(right ? "右" : "左")} {y0:0.#} 米");
+                }
+                result[house] = parts;
+            }
+            return result;
+        }
+
+        // 相邻两栋之间的空隙：外侧碰撞里的白模平台与 [Environment]/Background 的背景白模由 AlleyPlanner 装饰并关掉显示，空隙里另加院墙、杂物、晾衣绳与树
+        private static int BuildAlleys(Transform env, List<Transform> houses, List<TexelBlock> outside, List<TexelBlock> gameplay, List<TexelBlock> backdrop,
+            Dictionary<Transform, Vector2> bands, Vector3[] route)
+        {
+            var root = env.Find(AlleyName);
+            if (root) Object.DestroyImmediate(root.gameObject);
+            root = new GameObject(AlleyName).transform;
+            root.SetParent(env, false);
+            int count = 0;
+            for (int i = 0; i + 1 < houses.Count; i++)
+            {
+                Transform a = houses[i], b = houses[i + 1];
+                var right = SidePieces(a, "SideR");
+                var left = SidePieces(b, "SideL");
+                if (right.Count == 0 || left.Count == 0 || !bands.ContainsKey(a) || !bands.ContainsKey(b)) continue;
+                float x0 = right.Max(p => p.Center.x + p.Size.x / 2), x1 = left.Min(p => p.Center.x - p.Size.x / 2);
+                if (x1 - x0 < .3f) continue;
+
+                var dressed = outside.Where(g => g.transform.position.x > x0 && g.transform.position.x < x1 && Dressable(g)).ToList();
+                var near = gameplay.Where(g => g.transform.position.x + g.Size.x / 2 > x0 - .6f && g.transform.position.x - g.Size.x / 2 < x1 + .6f).ToList();
+                var behind = backdrop.Where(g => g.transform.position.x > x0 && g.transform.position.x < x1).ToList();
+                float bandFront = Mathf.Min(bands[a].x, bands[b].x), bandBack = Mathf.Max(bands[a].y, bands[b].y);
+                foreach (var g in dressed)
+                {
+                    bandFront = Mathf.Min(bandFront, g.transform.position.z - g.Size.z / 2);
+                    bandBack = Mathf.Max(bandBack, g.transform.position.z + g.Size.z / 2);
+                }
+                var walls = right.Concat(left).Select(p => new Bounds(p.Center, p.Size))
+                    .Concat(new[] { a, b }.SelectMany(h => new[] { h.Find("BackWall"), h.Find("FrontWall") }).Select(t => BoundsOf(t.GetComponent<TexelBlock>())))
+                    .ToList();
+
+                string name = $"Alley_{a.name[^1]}_{b.name[^1]}";
+                var parts = AlleyPlanner.Plan(new AlleyPlanner.Input
+                {
+                    Name = name, X0 = x0, X1 = x1, BandFront = bandFront, BandBack = bandBack,
+                    BackLeft = BackOf(a), BackRight = BackOf(b), Walls = walls,
+                    Blocks = near.Select(g => new InteriorPlanner.Block
+                    {
+                        Shape = g.BlockShape, Center = g.transform.position, Size = g.Size, Visible = dressed.Contains(g),
+                    }).ToList(),
+                    Backdrop = behind.Select(BoundsOf).ToList(),
+                    LaneBack = x => LaneOf(route, x - .5f, x + .5f).y,
+                });
+                var origin = new Vector3((x0 + x1) / 2, 0, 0);
+                var holder = new GameObject(name).transform;
+                holder.SetParent(root, false);
+                Emit(holder, GeneratedName, origin, parts.Select(p => { p.Center -= origin; return p; }).ToList(), name, true);
+                foreach (var g in dressed.Concat(behind))
+                    if (g.BlockShape == TexelBlock.Shape.Box && g.TryGetComponent(out Renderer r)) r.enabled = false;
+                count++;
+            }
+            return count;
+        }
+
+        private static float BackOf(Transform house)
+        {
+            var wall = house.Find("BackWall").GetComponent<TexelBlock>();
+            return wall.transform.position.z + wall.Size.z / 2;
+        }
+
+        // 同材质的部件合并为一个网格；UV 保持以米为单位，第二套 UV 为"未烘焙"（不进静态阴影图集，视为受光）
+        private static List<(string Key, Mesh Mesh)> Combine(List<FacadePlanner.Part> parts, string houseName)
+        {
+            var temp = new GameObject("TexelBlockTemp", typeof(MeshFilter), typeof(MeshRenderer));
+            var block = temp.AddComponent<TexelBlock>();
+            var result = new List<(string, Mesh)>();
+            try
+            {
+                foreach (var group in parts.GroupBy(p => p.Key))
+                {
+                    var combine = new List<CombineInstance>();
+                    string baseKey = BaseKey(group.Key);
+                    Texture2D fitTexture = Fitted.ContainsKey(baseKey) ? LoadTexture(baseKey) : null;
+                    foreach (var p in group)
+                    {
+                        block.BlockShape = p.Shape;
+                        block.Size = p.Size;
+                        block.SolidCorner = p.Corner;
+                        block.Rebuild();
+                        var part = Object.Instantiate(block.BuiltMesh);
+                        if (fitTexture) FitFaces(part, p.Size, Fitted[baseKey], fitTexture);
+                        if (Cutout(baseKey)) KeepFrontAndBack(part);
+                        else if (baseKey == "Roof" && p.Euler.x > 0) FlipTop(part, p.Size);
+                        combine.Add(new CombineInstance
+                        {
+                            mesh = part,
+                            transform = Matrix4x4.TRS(p.Center, Quaternion.Euler(p.Euler), Vector3.one),
+                        });
+                    }
+                    var mesh = new Mesh
+                    {
+                        name = $"{houseName}_{group.Key}",
+                        indexFormat = combine.Sum(c => c.mesh.vertexCount) > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+                    };
+                    mesh.CombineMeshes(combine.ToArray(), true, true);
+                    mesh.RecalculateBounds();
+                    foreach (var c in combine) Object.DestroyImmediate(c.mesh);
+                    result.Add((group.Key, mesh));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(temp);
+            }
+            return result;
+        }
+
+        private static Texture2D LoadTexture(string key) => AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath(Surfaces[key].Texture));
+
+        // 整件贴图：每个竖直面（朝 ±z 的面宽为 size.x，朝 ±x 的为 size.z）的 UV 拉满所选区域，顶面与底面取该区域中心
+        private static void FitFaces(Mesh mesh, Vector3 size, RectInt pixels, Texture2D texture)
+        {
+            if (pixels.width == 0) pixels = new RectInt(0, 0, texture.width, texture.height);
+            var scale = new Vector2(1f / texture.width, 1f / texture.height);
+            Vector2 min = Vector2.Scale(pixels.min, scale), extent = Vector2.Scale(pixels.size, scale);
+            var normals = mesh.normals;
+            var uvs = mesh.uv;
+            for (int i = 0; i < uvs.Length; i++)
+            {
+                if (Mathf.Abs(normals[i].y) > .5f) { uvs[i] = min + extent / 2; continue; }
+                float width = Mathf.Abs(normals[i].x) > .5f ? size.z : size.x;
+                uvs[i] = min + Vector2.Scale(new Vector2(uvs[i].x / width, uvs[i].y / size.y), extent);
+            }
+            mesh.uv = uvs;
+        }
+
+        // 裁切的薄片（衣物、叶团、树）只留朝 ±z 的两面：顶、底与侧面会取到贴图中心的不透明色，在薄片四周描出一圈细框
+        private static void KeepFrontAndBack(Mesh mesh)
+        {
+            var normals = mesh.normals;
+            var kept = new List<int>();
+            var triangles = mesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+                if (Mathf.Abs(normals[triangles[i]].z) > .5f) kept.AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
+            mesh.triangles = kept.ToArray();
+        }
+
+        // 坡屋面：TexelBlock 顶面的 v 沿本地 +z，后倾的那片（绕 x 正转）+z 朝下坡，翻过来让两片的瓦都朝屋脊叠
+        private static void FlipTop(Mesh mesh, Vector3 size)
+        {
+            var normals = mesh.normals;
+            var uvs = mesh.uv;
+            for (int i = 0; i < uvs.Length; i++)
+                if (normals[i].y > .5f) uvs[i].y = size.z - uvs[i].y;
+            mesh.uv = uvs;
+        }
+
+        // 材质：衣物与树用 SpriteLit 裁切，其余前后景都用 EnvLit（写深度，Scene 视图里网格与 Gizmo 不会画到房子上；遮挡物图层的透视在沙盒中不用），后景整体压暗一档；
+        // 平铺按贴图的米数（像素 / 32）设置，每次生成时按表刷新贴图与颜色
+        private static string BaseKey(string key) => key.EndsWith(SeeThroughSuffix) ? key[..^SeeThroughSuffix.Length] : key;
+
+        // occluder：章节里游戏平面前方的房子，用 HD2D/GrayboxOccluder（画进遮挡物图层，挡住猫时半透明、镜头进入时消失）；
+        // 键带 ~ST 的为可穿过房屋立面正面，EnvLit 勾选 See Through
+        private static Material MaterialFor(string key, bool front, bool occluder = false)
+        {
+            bool seeThrough = key.EndsWith(SeeThroughSuffix);
+            key = BaseKey(key);
+            bool cutout = Cutout(key);
+            occluder &= !cutout;
+            string variant = occluder ? "_Occluder" : seeThrough ? "_SeeThrough" : "";
+            string path = $"{MaterialDir}M_House_{key}{(front ? "_Front" : "")}{variant}.mat";
+            var (textureName, tint) = Surfaces[key];
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            bool created = !material;
+            var shader = Shader.Find(cutout ? "HD2D/SpriteLit" : occluder ? "HD2D/GrayboxOccluder" : "HD2D/EnvLit");
+            if (created) material = new Material(shader);
+            else if (material.shader != shader) material.shader = shader;
+            if (cutout) material.SetFloat("_Cutoff", .5f);
+            if (shader.name == "HD2D/EnvLit") material.SetFloat("_SeeThrough", seeThrough ? 1 : 0);
+
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath(textureName));
+            material.SetTexture("_BaseMap", texture);
+            material.SetTextureScale("_BaseMap", Fitted.ContainsKey(key)
+                ? Vector2.one
+                : new Vector2(TexelBlock.TexelsPerMeter / (float)texture.width, TexelBlock.TexelsPerMeter / (float)texture.height));
+            material.SetColor("_BaseColor", front ? tint : tint * BackShade);
+            if (created) AssetDatabase.CreateAsset(material, path);
+            else EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static void BakeStaticShadows(Scene scene)
+        {
+            var bake = Object.FindObjectsByType<StaticShadowBake>(FindObjectsSortMode.None).FirstOrDefault(b => b.gameObject.scene == scene);
+            var baker = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("TeachersCat.Editor.StaticShadowBaker")).FirstOrDefault(t => t != null);
+            if (!bake || baker == null) return;
+            const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+            var blocks = baker.GetMethod("CollectBlocks", flags).Invoke(null, new object[] { scene });
+            var hash = baker.GetMethod("ComputeHash", flags).Invoke(null, new[] { bake, blocks });
+            baker.GetMethod("Bake", flags).Invoke(null, new[] { bake, blocks, hash });
+        }
+    }
+}
