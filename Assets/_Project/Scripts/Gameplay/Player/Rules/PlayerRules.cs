@@ -14,6 +14,56 @@ namespace TeachersCat.Gameplay
         private bool _accelerationDepartureThisStep;
         public bool AccelerationActive { get; private set; }
         public bool AccelerationAirborne { get; private set; }
+        /// <summary>轨道驱动持有运动权；外层必须暂停普通 BeginStep/CompleteStep。</summary>
+        public bool RailMotionActive { get; private set; }
+
+        public bool TryBeginRailMotion()
+        {
+            if (!AccelerationActive || RailMotionActive ||
+                (AccelerationAirborne && !_accelerationDepartureThisStep)) return false;
+            ClearInput(); ClearApex();
+            RailMotionActive = true;
+            _accelerationDepartureThisStep = false;
+            IsGrounded = false; _jumping = true; GroundSpeed = 0;
+            _coyoteAvailable = false; _coyoteRemaining = 0; _bAvailable = false;
+            return true;
+        }
+
+        private static void ValidateRailVelocity(float horizontalSpeed, float verticalSpeed)
+        {
+            if (float.IsNaN(horizontalSpeed) || float.IsInfinity(horizontalSpeed))
+                throw new ArgumentOutOfRangeException(nameof(horizontalSpeed));
+            if (float.IsNaN(verticalSpeed) || float.IsInfinity(verticalSpeed))
+                throw new ArgumentOutOfRangeException(nameof(verticalSpeed));
+            // 使用 double 防止有限 float 分量的平方溢出；合速度仍须可表示。
+            double speed = Math.Sqrt((double)horizontalSpeed * horizontalSpeed + (double)verticalSpeed * verticalSpeed);
+            if (speed > float.MaxValue) throw new ArgumentOutOfRangeException(nameof(horizontalSpeed), "[PlayerRules] 轨道合速度超出可表示范围。");
+        }
+
+        public bool TryReleaseRailMotion(float horizontalSpeed, float verticalSpeed)
+        {
+            ValidateRailVelocity(horizontalSpeed, verticalSpeed);
+            if (!RailMotionActive || _accelerationConfig == null) return false;
+            UpdateRailPresentation(horizontalSpeed, verticalSpeed);
+            RailMotionActive = false;
+            AccelerationAirborne = true; AccelerationElapsed = 0;
+            _accelerationDepartureThisStep = false;
+            IsGrounded = false; _jumping = true; GroundSpeed = 0;
+            _lockedDirection = _accelerationDirection;
+            ClearApex();
+            return true;
+        }
+
+        /// <summary>仅同步外部轨道速度用于显示，不积分轨道位置或消耗机关计时。</summary>
+        public void UpdateRailPresentation(float horizontalSpeed, float verticalSpeed)
+        {
+            ValidateRailVelocity(horizontalSpeed, verticalSpeed);
+            if (!RailMotionActive) throw new InvalidOperationException("[PlayerRules] 非轨道状态不能注入轨道显示速度。");
+            AirHorizontalSpeed = horizontalSpeed; VerticalSpeed = verticalSpeed;
+            AccelerationSpeed = (float)Math.Sqrt((double)horizontalSpeed * horizontalSpeed + (double)verticalSpeed * verticalSpeed);
+            if (horizontalSpeed != 0) _accelerationDirection = Math.Sign(horizontalSpeed);
+            _lockedDirection = _accelerationDirection; Facing = _accelerationDirection;
+        }
         public float AccelerationElapsed { get; private set; }
         public float AccelerationSpeed { get; private set; }
 
@@ -39,7 +89,7 @@ namespace TeachersCat.Gameplay
         {
             if (float.IsNaN(angleDegrees) || float.IsInfinity(angleDegrees) || angleDegrees < 0 || angleDegrees > 89)
                 throw new ArgumentOutOfRangeException(nameof(angleDegrees));
-            if (!AccelerationActive || (AccelerationAirborne && !_accelerationDepartureThisStep)) return false;
+            if (!AccelerationActive || RailMotionActive || (AccelerationAirborne && !_accelerationDepartureThisStep)) return false;
             _accelerationDepartureThisStep = false;
             double angle = angleDegrees * Math.PI / 180;
             AirHorizontalSpeed = _accelerationDirection * AccelerationSpeed * (float)Math.Cos(angle);
@@ -52,6 +102,7 @@ namespace TeachersCat.Gameplay
         /// <summary>退出机关运动并清除待执行动作；空中保留已有速度，交还普通重力。</summary>
         public void CancelAcceleration()
         {
+            RailMotionActive = false;
             if (!AccelerationActive) return;
             AccelerationActive = AccelerationAirborne = false;
             _accelerationDepartureThisStep = false;
@@ -303,6 +354,7 @@ namespace TeachersCat.Gameplay
         }
         public PathMotionRequest BeginStep(float dt)
         {
+            if (RailMotionActive) throw new InvalidOperationException("[PlayerRules] 轨道驱动期间不能推进普通运动。");
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt), "[PlayerRules] 时间步长必须为大于零的有限数值。");
             _stepDt = dt;
             _accelerationDepartureThisStep = false;
@@ -527,6 +579,7 @@ namespace TeachersCat.Gameplay
         /// <param name="actualDashDeltaS">分段执行时传第一段真实位移，避免反向余时净抵消导致误判。</param>
         public void CompleteStep(in MotorResult result, float? actualDashDeltaS = null)
         {
+            if (RailMotionActive) throw new InvalidOperationException("[PlayerRules] 轨道驱动期间不能回填普通碰撞。");
             bool wasGrounded = IsGrounded;
             if (AccelerationActive) { CompleteAcceleration(result); return; }
             if (_stepHadDash)

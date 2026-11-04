@@ -7,7 +7,7 @@ namespace TeachersCat.Gameplay
     /// <summary>角色运行时：固定步调用规则与 Motor，跨路径保留动作状态，LateUpdate 同步显示。</summary>
     [RequireComponent(typeof(CharacterController), typeof(PathFollower))]
     [RequireComponent(typeof(PlayerPlatformStepPreparation), typeof(PlatformPassenger))]
-    public class PlayerController : MonoBehaviour
+    public partial class PlayerController : MonoBehaviour
     {
         [SerializeField] private PlayerVisual _visual;
 
@@ -108,6 +108,7 @@ namespace TeachersCat.Gameplay
                 return false;
             }
 
+            StopLoopRail(false);
             EnsureComponents();
             SweptTriggerBox.ResetPlayer(this);
             _stepPrepared = false;
@@ -124,6 +125,7 @@ namespace TeachersCat.Gameplay
                 transform.position = projectedSpawn;
             }
             finally { controller.enabled = controllerEnabled; }
+            _railPlayerConfig = config;
             _motor = motor;
             _motor.MotionSegmentCompleted += RecordTriggerSegment;
             _rules = rules;
@@ -184,6 +186,7 @@ namespace TeachersCat.Gameplay
             var motor = new CharacterControllerMotor(_controller, _follower, config);
             _rules.ApplyGroundedConfig(config, abilities);
             _motor?.Dispose();
+            _railPlayerConfig = config;
             _motor = motor;
             _motor.MotionSegmentCompleted += RecordTriggerSegment;
             _passenger.Bind(motor);
@@ -210,7 +213,7 @@ namespace TeachersCat.Gameplay
         {
             float next = active ? Mathf.Clamp(move, -1, 1) : 0;
             if (active == _cutscene && next == _cutsceneMove) return;
-            if (active && !_cutscene) _rules?.CancelAcceleration();
+            if (active && !_cutscene) { StopLoopRail(false); _rules?.CancelAcceleration(); }
             _cutsceneChanged |= active != _cutscene;
             _cutscene = active;
             _cutsceneMove = next;
@@ -280,6 +283,12 @@ namespace TeachersCat.Gameplay
             if (_cutscene) _rules.AcceptMove(_cutsceneMove);
             _rules.SetGroundSurface(_motor.GroundSurface);
             _wasGrounded = _rules.IsGrounded;
+            if (RailMotionActive)
+            {
+                _passenger.ClearOwnStep(); _passenger.CarryAllowed = false; _passenger.ClearSupport();
+                _stepPrepared = true;
+                return;
+            }
             _preparedMotion = _rules.BeginStep(Time.fixedDeltaTime);
             _motor.BeginMotionStep(Time.fixedDeltaTime);
             _passenger.PublishOwnStep(Time.fixedTime, transform.position, _follower.S,
@@ -294,6 +303,7 @@ namespace TeachersCat.Gameplay
         {
             if (!_stepPrepared || !_ready || _suspended || !_controlEnabled) return;
             _stepPrepared = false;
+            if (RailMotionActive) { StepLoopRail(Time.fixedDeltaTime); return; }
             // 携带不计入短冲自身距离，但实际移动不能冒充整步安全静止。
             if (_passenger.ActualCarryDelta.sqrMagnitude > 1e-10f) _rules.NotifyActivity();
             var ownStartPath = _follower.Path;
@@ -381,6 +391,7 @@ namespace TeachersCat.Gameplay
         private void OnControllerColliderHit(ControllerColliderHit hit) => _motor?.RecordHit(hit);
         private void SuspendInput()
         {
+            StopLoopRail(false);
             _suspended = true;
             _stepPrepared = false;
             _motor?.EndMotionStep();

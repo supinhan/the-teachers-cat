@@ -150,6 +150,108 @@ namespace TeachersCat.Tests
             Assert.That(r.VerticalSpeed, Is.Zero);
         }
 
+        [Test] public void RailEntryRequiresAccelerationGlideOrSameStepDeparture()
+        {
+            var r = Rules();
+            Assert.That(r.TryBeginRailMotion(), Is.False);
+            r.TryStartAcceleration(new AccelerationMotionConfig(), 1);
+            Step(r, .1f);
+            float speed = r.AccelerationSpeed;
+            float elapsed = r.AccelerationElapsed;
+            Assert.That(r.TryBeginRailMotion(), Is.True);
+            Assert.That(r.TryBeginRailMotion(), Is.False);
+            Assert.That(r.RailMotionActive && r.AccelerationActive, Is.True);
+            Assert.That(r.IsGrounded, Is.False);
+            Assert.That(r.IsJumping, Is.True);
+            Assert.That(r.GroundSpeed, Is.Zero);
+            Assert.That(r.AccelerationSpeed, Is.EqualTo(speed));
+            Assert.That(r.AccelerationElapsed, Is.EqualTo(elapsed));
+            Assert.That(r.TryLaunchAcceleration(45), Is.False);
+            Assert.Throws<InvalidOperationException>(() => r.BeginStep(.02f));
+            Assert.Throws<InvalidOperationException>(() => r.CompleteStep(default));
+            var departure = Rules(); departure.TryStartAcceleration(new AccelerationMotionConfig(), 1);
+            Step(departure, .1f, false);
+            Assert.That(departure.TryBeginRailMotion(), Is.True);
+            var late = Rules(); late.TryStartAcceleration(new AccelerationMotionConfig(), 1);
+            Step(late, .1f, false); Step(late, .02f, false);
+            Assert.That(late.TryBeginRailMotion(), Is.False);
+            var launched = Rules(); launched.TryStartAcceleration(new AccelerationMotionConfig(), 1);
+            Step(launched, .1f); launched.TryLaunchAcceleration(45);
+            Assert.That(launched.TryBeginRailMotion(), Is.False);
+        }
+
+        [Test] public void RailReleasePreservesSpecifiedVelocityAndRestartsFlightTimeout()
+        {
+            var r = Rules(); r.TryStartAcceleration(new AccelerationMotionConfig(maxDuration: .2f), 1);
+            Step(r, .1f); r.TryBeginRailMotion();
+            r.UpdateRailPresentation(12, 16);
+            Assert.That(r.AccelerationSpeed, Is.EqualTo(20));
+            Assert.That(r.AccelerationElapsed, Is.EqualTo(.1f));
+            r.ClearInput();
+            Assert.That(r.RailMotionActive, Is.True);
+            Assert.That(r.TryReleaseRailMotion(6, 8), Is.True);
+            Assert.That(r.RailMotionActive, Is.False);
+            Assert.That(r.AccelerationAirborne && r.AccelerationActive, Is.True);
+            Assert.That(r.AccelerationElapsed, Is.Zero);
+            Assert.That(r.AccelerationSpeed, Is.EqualTo(10));
+            Assert.That(r.CanDoubleJump || r.WallJumpArmed, Is.False);
+            Assert.That(r.TryReleaseRailMotion(1, 1), Is.False);
+            var q = Step(r, .05f, false);
+            Assert.That(q.DeltaS, Is.EqualTo(.3f).Within(.00001f));
+            Assert.That(q.DeltaY, Is.EqualTo(.4f - .5f * PlayerMotionConfig.Default.Gravity * .0025f).Within(.00001f));
+            Assert.That(r.VerticalSpeed, Is.EqualTo(8 - PlayerMotionConfig.Default.Gravity * .05f).Within(.00001f));
+        }
+
+        [Test] public void RailPresentationAndReleaseSupportReverseAndVerticalTangents()
+        {
+            var r = Rules(); r.TryStartAcceleration(new AccelerationMotionConfig(), 1);
+            Step(r, .1f); r.TryBeginRailMotion();
+            r.UpdateRailPresentation(-3, -4);
+            Assert.That(r.AccelerationSpeed, Is.EqualTo(5));
+            Assert.That(r.Facing, Is.EqualTo(-1));
+            Assert.That(r.AccelerationElapsed, Is.EqualTo(.1f));
+            r.UpdateRailPresentation(0, 5);
+            Assert.That(r.Facing, Is.EqualTo(-1));
+            Assert.That(r.TryReleaseRailMotion(-6, 8), Is.True);
+            Assert.That(Step(r, .02f, false).DeltaS, Is.EqualTo(-.12f).Within(.00001f));
+            Assert.That(r.Facing, Is.EqualTo(-1));
+        }
+
+        [Test] public void CancelAndResetAlwaysReleaseRailOwnership()
+        {
+            var r = Rules(); r.TryStartAcceleration(new AccelerationMotionConfig(), 1);
+            Step(r, .1f); r.TryBeginRailMotion();
+            r.UpdateRailPresentation(-3, 4);
+            r.CancelAcceleration();
+            Assert.That(r.RailMotionActive || r.AccelerationActive, Is.False);
+            Assert.That(r.AirHorizontalSpeed, Is.EqualTo(-3));
+            Assert.That(r.VerticalSpeed, Is.EqualTo(4));
+            r.Reset(true);
+            r.TryStartAcceleration(new AccelerationMotionConfig(), 1); r.TryBeginRailMotion();
+            r.Reset(false);
+            Assert.That(r.RailMotionActive || r.AccelerationActive || r.AccelerationAirborne, Is.False);
+            Assert.That(r.VerticalSpeed, Is.Zero);
+            Assert.DoesNotThrow(() => r.BeginStep(.02f));
+            Assert.Throws<InvalidOperationException>(() => r.UpdateRailPresentation(0, 0));
+        }
+
+        [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)] [TestCase(float.NegativeInfinity)]
+        public void InvalidRailVelocityDoesNotMutateOwnershipOrPresentation(float value)
+        {
+            var r = Rules(); r.TryStartAcceleration(new AccelerationMotionConfig(), 1);
+            Step(r, .1f); r.TryBeginRailMotion();
+            r.UpdateRailPresentation(3, 4);
+            Assert.Throws<ArgumentOutOfRangeException>(() => r.TryReleaseRailMotion(value, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => r.TryReleaseRailMotion(1, value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => r.UpdateRailPresentation(value, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => r.UpdateRailPresentation(1, value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => r.TryReleaseRailMotion(float.MaxValue, float.MaxValue));
+            Assert.That(r.RailMotionActive, Is.True);
+            Assert.That(r.AirHorizontalSpeed, Is.EqualTo(3));
+            Assert.That(r.VerticalSpeed, Is.EqualTo(4));
+            Assert.That(r.AccelerationSpeed, Is.EqualTo(5));
+        }
+
         [TestCase(0f)] [TestCase(-1f)] [TestCase(float.NaN)] [TestCase(float.PositiveInfinity)]
         public void InvalidConfigFailsEarly(float value)
         {
