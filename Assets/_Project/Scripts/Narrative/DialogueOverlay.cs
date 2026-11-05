@@ -41,6 +41,8 @@ namespace TeachersCat.Narrative
         private readonly List<Line> _lines = new();
         private int _frame = -1;
         private float _fade;
+        private Texture2D _image;
+        private float _imageAlpha;
         private GUIStyle _style;
         private Texture2D _pixel;
 
@@ -61,12 +63,22 @@ namespace TeachersCat.Narrative
             _fade = Mathf.Max(_fade, Mathf.Clamp01(alpha));
         }
 
+        /// <summary>提交本帧的全屏图片（CG），盖在黑场之上、字幕之下。</summary>
+        public void SubmitImage(Texture2D image, float alpha)
+        {
+            BeginFrame();
+            _image = image;
+            _imageAlpha = Mathf.Clamp01(alpha);
+        }
+
         private void BeginFrame()
         {
             if (_frame == Time.frameCount) return;
             _frame = Time.frameCount;
             _lines.Clear();
             _fade = 0;
+            _image = null;
+            _imageAlpha = 0;
         }
 
         private void OnEnable()
@@ -107,6 +119,11 @@ namespace TeachersCat.Narrative
                 if (line.Style == DialogueStyle.Overhead && line.Anchor && _camera)
                     DrawOverhead(line, Mathf.Max(1, scale - 1));
             if (_fade > 0) Fill(0, 0, Screen.width, Screen.height, Fade(_fadeColor, _fade));
+            if (_image && _imageAlpha > 0)
+            {
+                GUI.color = new Color(1, 1, 1, _imageAlpha);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _image, ScaleMode.ScaleAndCrop);
+            }
             foreach (var line in _lines)
             {
                 switch (line.Style)
