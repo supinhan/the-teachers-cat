@@ -7,7 +7,7 @@ namespace TeachersCat.Gameplay
     /// <summary>角色运行时：固定步调用规则与 Motor，跨路径保留动作状态，LateUpdate 同步显示。</summary>
     [RequireComponent(typeof(CharacterController), typeof(PathFollower))]
     [RequireComponent(typeof(PlayerPlatformStepPreparation), typeof(PlatformPassenger))]
-    public class PlayerController : MonoBehaviour
+    public partial class PlayerController : MonoBehaviour
     {
         [SerializeField] private PlayerVisual _visual;
 
@@ -17,6 +17,8 @@ namespace TeachersCat.Gameplay
         private CharacterControllerMotor _motor;
         private PlatformPassenger _passenger;
         private PathMotionRequest _preparedMotion;
+        private readonly System.Collections.Generic.List<Vector3> _triggerSegments = new System.Collections.Generic.List<Vector3>();
+        private void RecordTriggerSegment(Vector3 from, Vector3 to) { _triggerSegments.Add(from); _triggerSegments.Add(to); }
         private bool _stepPrepared;
         private bool _wasGrounded;
         private PlayerRules _rules;
@@ -35,6 +37,23 @@ namespace TeachersCat.Gameplay
         public bool IsControlEnabled => _controlEnabled && _ready;
         private ChapterAbilitySet _abilities = ChapterAbilitySet.Initial;
         public bool IsGrounded => _rules != null && _rules.IsGrounded;
+        public bool AccelerationActive => _rules != null && _rules.AccelerationActive;
+        public bool AccelerationAirborne => _rules != null && _rules.AccelerationAirborne;
+        /// <summary>机关运动只在可控运行阶段进入，不消耗跳跃或冲刺能力。</summary>
+        public bool TryStartAcceleration(AccelerationMotionConfig config, int direction)
+        {
+            if (!_ready || !_controlEnabled || _suspended || _cutscene || !isActiveAndEnabled) return false;
+            if (!_rules.TryStartAcceleration(config, direction)) return false;
+            _doubleTap.Reset(_input.Move);
+            _passenger.CarryAllowed = false;
+            _passenger.ClearSupport();
+            return true;
+        }
+        public bool TryLaunchAcceleration(float angleDegrees)
+        {
+            if (!_ready || !_controlEnabled || _suspended || _cutscene || !isActiveAndEnabled) return false;
+            return _rules.TryLaunchAcceleration(angleDegrees);
+        }
         public int Facing => _rules != null ? _rules.Facing : 1;
         public PlayerRenderSnapshot Snapshot => _rules != null ? new PlayerRenderSnapshot(_rules) : default;
         public event Action<long> JumpStarted;
@@ -91,7 +110,9 @@ namespace TeachersCat.Gameplay
                 return false;
             }
 
+            StopLoopRail(false);
             EnsureComponents();
+            SweptTriggerBox.ResetPlayer(this);
             _stepPrepared = false;
             _preparedMotion = default;
             _pendingStun = 0;
@@ -107,7 +128,9 @@ namespace TeachersCat.Gameplay
                 transform.position = projectedSpawn;
             }
             finally { controller.enabled = controllerEnabled; }
+            _railPlayerConfig = config;
             _motor = motor;
+            _motor.MotionSegmentCompleted += RecordTriggerSegment;
             _rules = rules;
             _doubleTap = doubleTap;
             _passenger.Bind(motor);
@@ -129,6 +152,7 @@ namespace TeachersCat.Gameplay
         public void Shutdown()
         {
             _controlEnabled = false;
+            SweptTriggerBox.ResetPlayer(this);
             EnsureComponents();
             SuspendInput();
             _input.ClearGameplayState();
@@ -161,11 +185,13 @@ namespace TeachersCat.Gameplay
         internal bool TryReconfigure(PlayerMotionConfig config, ChapterAbilitySet abilities)
         {
             if (config == null || abilities == null || !_ready || !isActiveAndEnabled ||
-                !_follower.HasPath || !_rules.IsGrounded || _rules.IsJumping || _rules.DashActive) return false;
+                !_follower.HasPath || !_rules.IsGrounded || _rules.IsJumping || _rules.DashActive || _rules.AccelerationActive) return false;
             var motor = new CharacterControllerMotor(_controller, _follower, config);
             _rules.ApplyGroundedConfig(config, abilities);
             _motor?.Dispose();
+            _railPlayerConfig = config;
             _motor = motor;
+            _motor.MotionSegmentCompleted += RecordTriggerSegment;
             _passenger.Bind(motor);
             _motor.ProbeGround();
             _doubleTap = new DirectionDoubleTap(config.DoubleTapWindow);
@@ -190,6 +216,7 @@ namespace TeachersCat.Gameplay
         {
             float next = active ? Mathf.Clamp(move, -1, 1) : 0;
             if (active == _cutscene && next == _cutsceneMove) return;
+            if (active && !_cutscene) { StopLoopRail(false); _rules?.CancelAcceleration(); }
             _cutsceneChanged |= active != _cutscene;
             _cutscene = active;
             _cutsceneMove = next;
@@ -271,6 +298,12 @@ namespace TeachersCat.Gameplay
             if (_cutscene) _rules.AcceptMove(_cutsceneMove);
             _rules.SetGroundSurface(_motor.GroundSurface);
             _wasGrounded = _rules.IsGrounded;
+            if (RailMotionActive)
+            {
+                _passenger.ClearOwnStep(); _passenger.CarryAllowed = false; _passenger.ClearSupport();
+                _stepPrepared = true;
+                return;
+            }
             _preparedMotion = _rules.BeginStep(Time.fixedDeltaTime);
             // 眩晕结束：按当前真实按键恢复，从下一步起生效；不补发眩晕期间的边沿。
             if (_rules.StunEndedThisStep && !_cutscene)
@@ -284,7 +317,7 @@ namespace TeachersCat.Gameplay
                 _rules.HasSplitMotion ? _rules.FirstMotion : _preparedMotion,
                 _rules.HasSplitMotion ? _rules.SecondMotion : default, _rules.HasSplitMotion);
             _passenger.CarryAllowed = !_rules.JumpStartedThisStep && !_rules.DashStartedThisStep && !_rules.DashEndedThisStep &&
-                !_rules.IsJumping && !_rules.DashActive && !_rules.DashFall && _rules.IsGrounded;
+                !_rules.IsJumping && !_rules.DashActive && !_rules.DashFall && !_rules.AccelerationActive && _rules.IsGrounded;
             if (!_passenger.CarryAllowed) _passenger.ClearSupport();
             _stepPrepared = true;
         }
@@ -292,9 +325,12 @@ namespace TeachersCat.Gameplay
         {
             if (!_stepPrepared || !_ready || _suspended || !_controlEnabled) return;
             _stepPrepared = false;
+            if (RailMotionActive) { StepLoopRail(Time.fixedDeltaTime); return; }
             // 携带不计入短冲自身距离，但实际移动不能冒充整步安全静止。
             if (_passenger.ActualCarryDelta.sqrMagnitude > 1e-10f) _rules.NotifyActivity();
             var ownStartPath = _follower.Path;
+            _triggerSegments.Clear();
+            bool wasAcceleration = _rules.AccelerationActive;
             try
             {
                 if (_rules.HasSplitMotion)
@@ -327,6 +363,15 @@ namespace TeachersCat.Gameplay
                 }
             }
             _rules.SetGroundSurface(_motor.GroundSurface);
+            if (wasAcceleration && !_rules.AccelerationActive)
+            {
+                _rules.ClearInput(_input.Move, _input.JumpHeld);
+                _rules.SetCrouchHeld(_input.CrouchHeld);
+                _doubleTap.Reset(_input.Move);
+            }
+            if (!_cutscene && _controlEnabled)
+                for (int i = 0; i + 1 < _triggerSegments.Count; i += 2)
+                    SweptTriggerBox.ProcessMovement(this, _triggerSegments[i], _triggerSegments[i + 1]);
             // 起跳（含缓冲/墙A/B）、走落与落地均建立新的手势边界，保留按住但不合成首击。
             if (_rules.JumpStartedThisStep || _wasGrounded != _rules.IsGrounded)
                 _doubleTap.Reset(_input.Move);
@@ -368,12 +413,15 @@ namespace TeachersCat.Gameplay
         private void OnControllerColliderHit(ControllerColliderHit hit) => _motor?.RecordHit(hit);
         private void SuspendInput()
         {
+            StopLoopRail(false);
             _suspended = true;
             _stepPrepared = false;
             _motor?.EndMotionStep();
             if (_passenger) { _passenger.ClearOwnStep(); _passenger.CarryAllowed = false; _passenger.ClearSupport(); }
             _input?.SetGameplayEnabled(false);
+            _rules?.CancelAcceleration();
             _rules?.ClearInput();
+            SweptTriggerBox.ResetPlayer(this);
             _doubleTap?.Reset();
         }
         private void ResumeInput()

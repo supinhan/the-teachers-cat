@@ -8,6 +8,164 @@ namespace TeachersCat.Gameplay
         private PlayerMotionConfig _config;
         private JumpMotionConfig ActiveJumpConfig => JumpPhase == JumpPhase.B ? _config.BJump : _config;
         private ChapterAbilitySet _abilities;
+        private AccelerationMotionConfig _accelerationConfig;
+        private int _accelerationDirection;
+        private float _accelerationRequestedS;
+        private bool _accelerationDepartureThisStep;
+        public bool AccelerationActive { get; private set; }
+        public bool AccelerationAirborne { get; private set; }
+        /// <summary>轨道驱动持有运动权；外层必须暂停普通 BeginStep/CompleteStep。</summary>
+        public bool RailMotionActive { get; private set; }
+
+        public bool TryBeginRailMotion()
+        {
+            if (!AccelerationActive || RailMotionActive ||
+                (AccelerationAirborne && !_accelerationDepartureThisStep)) return false;
+            ClearInput(); ClearApex();
+            RailMotionActive = true;
+            _accelerationDepartureThisStep = false;
+            IsGrounded = false; _jumping = true; GroundSpeed = 0;
+            _coyoteAvailable = false; _coyoteRemaining = 0; _bAvailable = false;
+            return true;
+        }
+
+        private static void ValidateRailVelocity(float horizontalSpeed, float verticalSpeed)
+        {
+            if (float.IsNaN(horizontalSpeed) || float.IsInfinity(horizontalSpeed))
+                throw new ArgumentOutOfRangeException(nameof(horizontalSpeed));
+            if (float.IsNaN(verticalSpeed) || float.IsInfinity(verticalSpeed))
+                throw new ArgumentOutOfRangeException(nameof(verticalSpeed));
+            // 使用 double 防止有限 float 分量的平方溢出；合速度仍须可表示。
+            double speed = Math.Sqrt((double)horizontalSpeed * horizontalSpeed + (double)verticalSpeed * verticalSpeed);
+            if (speed > float.MaxValue) throw new ArgumentOutOfRangeException(nameof(horizontalSpeed), "[PlayerRules] 轨道合速度超出可表示范围。");
+        }
+
+        public bool TryReleaseRailMotion(float horizontalSpeed, float verticalSpeed)
+        {
+            ValidateRailVelocity(horizontalSpeed, verticalSpeed);
+            if (!RailMotionActive || _accelerationConfig == null) return false;
+            UpdateRailPresentation(horizontalSpeed, verticalSpeed);
+            RailMotionActive = false;
+            AccelerationAirborne = true; AccelerationElapsed = 0;
+            _accelerationDepartureThisStep = false;
+            IsGrounded = false; _jumping = true; GroundSpeed = 0;
+            _lockedDirection = _accelerationDirection;
+            ClearApex();
+            return true;
+        }
+
+        /// <summary>仅同步外部轨道速度用于显示，不积分轨道位置或消耗机关计时。</summary>
+        public void UpdateRailPresentation(float horizontalSpeed, float verticalSpeed)
+        {
+            ValidateRailVelocity(horizontalSpeed, verticalSpeed);
+            if (!RailMotionActive) throw new InvalidOperationException("[PlayerRules] 非轨道状态不能注入轨道显示速度。");
+            AirHorizontalSpeed = horizontalSpeed; VerticalSpeed = verticalSpeed;
+            AccelerationSpeed = (float)Math.Sqrt((double)horizontalSpeed * horizontalSpeed + (double)verticalSpeed * verticalSpeed);
+            if (horizontalSpeed != 0) _accelerationDirection = Math.Sign(horizontalSpeed);
+            _lockedDirection = _accelerationDirection; Facing = _accelerationDirection;
+        }
+        public float AccelerationElapsed { get; private set; }
+        public float AccelerationSpeed { get; private set; }
+
+        public bool TryStartAcceleration(AccelerationMotionConfig config, int direction)
+        {
+            if (config == null) throw new ArgumentNullException(nameof(config));
+            if ((direction != -1 && direction != 1) || !IsGrounded || _jumping ||
+                DashActive || DashFall || AccelerationActive) return false;
+            float initial = Math.Abs(GroundSpeed);
+            ClearInput(); ClearApex();
+            _accelerationConfig = config; _accelerationDirection = direction;
+            AccelerationActive = true; AccelerationAirborne = false; AccelerationElapsed = 0;
+            _accelerationDepartureThisStep = false;
+            AccelerationSpeed = Math.Max(initial, 0);
+            GroundSpeed = direction * AccelerationSpeed; AirHorizontalSpeed = GroundSpeed;
+            Facing = direction; VerticalSpeed = 0; _lockedDirection = direction;
+            _coyoteAvailable = false; _coyoteRemaining = 0; _bAvailable = false;
+            JumpPhase = JumpPhase.None; JumpElapsed = 0;
+            return true;
+        }
+
+        public bool TryLaunchAcceleration(float angleDegrees)
+        {
+            if (float.IsNaN(angleDegrees) || float.IsInfinity(angleDegrees) || angleDegrees < 0 || angleDegrees > 89)
+                throw new ArgumentOutOfRangeException(nameof(angleDegrees));
+            if (!AccelerationActive || RailMotionActive || (AccelerationAirborne && !_accelerationDepartureThisStep)) return false;
+            _accelerationDepartureThisStep = false;
+            double angle = angleDegrees * Math.PI / 180;
+            AirHorizontalSpeed = _accelerationDirection * AccelerationSpeed * (float)Math.Cos(angle);
+            VerticalSpeed = AccelerationSpeed * (float)Math.Sin(angle);
+            GroundSpeed = 0; IsGrounded = false; _jumping = true;
+            AccelerationAirborne = true; ClearApex();
+            return true;
+        }
+
+        /// <summary>退出机关运动并清除待执行动作；空中保留已有速度，交还普通重力。</summary>
+        public void CancelAcceleration()
+        {
+            RailMotionActive = false;
+            if (!AccelerationActive) return;
+            AccelerationActive = AccelerationAirborne = false;
+            _accelerationDepartureThisStep = false;
+            _accelerationConfig = null; AccelerationElapsed = 0; AccelerationSpeed = 0;
+            ClearInput(); ClearApex();
+            if (IsGrounded) { GroundSpeed = 0; AirHorizontalSpeed = 0; VerticalSpeed = 0; _jumping = false; }
+            else { _jumping = true; _lockedDirection = Math.Sign(AirHorizontalSpeed); }
+        }
+
+        private PathMotionRequest BuildAccelerationMotion(float dt)
+        {
+            AccelerationElapsed += dt;
+            float ds, dy;
+            if (AccelerationAirborne)
+            {
+                ds = AirHorizontalSpeed * dt;
+                dy = VerticalSpeed * dt - .5f * _config.Gravity * dt * dt;
+                VerticalSpeed -= _config.Gravity * dt;
+            }
+            else
+            {
+                // 在到达目标速度的时刻分段，避免末速度欧拉积分随帧率改变距离。
+                float target = Math.Max(AccelerationSpeed, _accelerationConfig.TargetSpeed);
+                float accelerating = Math.Min(dt, (target - AccelerationSpeed) / _accelerationConfig.Acceleration);
+                ds = _accelerationDirection * (AccelerationSpeed * accelerating +
+                    .5f * _accelerationConfig.Acceleration * accelerating * accelerating + target * (dt - accelerating));
+                AccelerationSpeed = Math.Min(target, AccelerationSpeed + _accelerationConfig.Acceleration * dt);
+                GroundSpeed = _accelerationDirection * AccelerationSpeed;
+                AirHorizontalSpeed = GroundSpeed; VerticalSpeed = 0;
+                dy = -.002f;
+            }
+            Facing = _accelerationDirection; _accelerationRequestedS = ds;
+            return new PathMotionRequest(ds, dy);
+        }
+
+        private void CompleteAcceleration(in MotorResult result)
+        {
+            if (result.CeilingHit && VerticalSpeed > 0) VerticalSpeed = 0;
+            bool landed = AccelerationAirborne && result.Grounded && VerticalSpeed <= 0;
+            // 上坡会投影请求位移并报告Sides，只要仍向前就不能当作墙阻挡。
+            // 真正墙接触的截断立即退出；无墙时仅在端点等处几乎无法前进才退出。
+            float requested = Math.Abs(_accelerationRequestedS);
+            float forward = result.ActualDeltaS * _accelerationDirection;
+            float blockTolerance = Math.Max(.001f, requested * .00001f);
+            bool shortfall = forward + blockTolerance < requested;
+            bool blocked = shortfall && (result.WallContact || forward <= blockTolerance);
+            if (!AccelerationAirborne && !result.Grounded)
+            {
+                // 未遇出口就离开支撑时自然飞出，不能冻结在空中。
+                AccelerationAirborne = true; _accelerationDepartureThisStep = true;
+                _jumping = true; IsGrounded = false;
+                VerticalSpeed = -_config.Gravity * _stepDt; GroundSpeed = 0;
+            }
+            else IsGrounded = result.Grounded && VerticalSpeed <= 0;
+            if (landed)
+            {
+                LandedThisStep = true; _jumping = false; VerticalSpeed = 0;
+                AirHorizontalSpeed = 0; _airDashAvailable = true; _lastUsedWallSide = 0;
+                _coyoteAvailable = true; _coyoteRemaining = _config.CoyoteTime;
+            }
+            if (blocked) { AirHorizontalSpeed = 0; GroundSpeed = 0; }
+            if (landed || blocked || AccelerationElapsed >= _accelerationConfig.MaxDuration) CancelAcceleration();
+        }
         private float _move;
         private GroundSurfaceMotion _groundSurface;
         public float GroundSpeed { get; private set; }
@@ -56,14 +214,14 @@ namespace TeachersCat.Gameplay
         public float JumpElapsed { get; private set; }
         /// <summary>中性重力的参考往返时长；启用顶点减重/加速下落后不代表真实滞空时间。</summary>
         public float JumpDuration => 2 * ActiveJumpConfig.ApexTime;
-        public bool CanDoubleJump => !DashActive && !DashFall && _bAvailable && _jumping &&
+        public bool CanDoubleJump => !AccelerationActive && !DashActive && !DashFall && _bAvailable && _jumping &&
             _abilities.Contains(SkillIds.Jump) && _abilities.Contains(SkillIds.DoubleJump);
         private bool _wallJumpArmed, _pendingWallEligible;
         private int _wallAwayDirection, _lastWallEpoch;
         // 按路径相对墙侧锁定，不依赖碰撞体编号；仅成功蹬墙跳后记录。
         private int _lastUsedWallSide;
         private long _wallRefreshSequence;
-        public bool WallJumpArmed => !DashActive && !DashFall && _wallJumpArmed && _abilities.Contains(SkillIds.WallReset) && _abilities.Contains(SkillIds.Jump);
+        public bool WallJumpArmed => !AccelerationActive && !DashActive && !DashFall && _wallJumpArmed && _abilities.Contains(SkillIds.WallReset) && _abilities.Contains(SkillIds.Jump);
         public bool WallRefreshedThisStep { get; private set; }
         public bool WallJumpStartedThisStep { get; private set; }
         private float _stepDt;
@@ -100,7 +258,7 @@ namespace TeachersCat.Gameplay
         public void ApplyGroundedConfig(PlayerMotionConfig config, ChapterAbilitySet abilities)
         {
             if (config == null) throw new ArgumentNullException(nameof(config), "[PlayerRules] 运动配置不能为空。");
-            if (!IsGrounded || IsJumping || DashActive) throw new InvalidOperationException("[PlayerRules] 只能在接地且未执行跳跃或短冲时重新应用配置。");
+            if (!IsGrounded || IsJumping || DashActive || AccelerationActive) throw new InvalidOperationException("[PlayerRules] 只能在接地且未执行跳跃或短冲时重新应用配置。");
             _config = config;
             SetAbilities(abilities);
             Reset(true);
@@ -152,7 +310,7 @@ namespace TeachersCat.Gameplay
         {
             if (direction != -1 && direction != 1 || StunActive) return;
             NotifyActivity();
-            _pendingDash = direction;
+            if (!AccelerationActive) _pendingDash = direction;
         }
         public void PressJump(long sequence)
         {
@@ -162,7 +320,7 @@ namespace TeachersCat.Gameplay
             NotifyActivity();
             _jumpHeld = true;
             // 短冲及专用下落期间只更新按住/去重历史，不能形成落地缓冲。
-            if (DashActive || DashFall) return;
+            if (DashActive || DashFall || AccelerationActive) return;
             // B 资格必须在新按下发生时就成立，不能把起跳前同批输入带到 A 段变成 B。
             _pendingWallEligible = WallJumpArmed && sequence > _wallRefreshSequence;
             _pendingBEligible = CanDoubleJump;
@@ -195,6 +353,8 @@ namespace TeachersCat.Gameplay
         public void Reset(bool grounded)
         {
             _stunRemaining = 0; StunEndedThisStep = false;
+            CancelAcceleration();
+            AccelerationElapsed = 0; AccelerationSpeed = 0;
             ClearInput();
             GroundSpeed = 0; AirHorizontalSpeed = 0; _groundSurface = GroundSurfaceMotion.Normal;
             IdleStretchStartedThisStep = false; IdleStretchActionId = 0;
@@ -218,8 +378,10 @@ namespace TeachersCat.Gameplay
         }
         public PathMotionRequest BeginStep(float dt)
         {
+            if (RailMotionActive) throw new InvalidOperationException("[PlayerRules] 轨道驱动期间不能推进普通运动。");
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt), "[PlayerRules] 时间步长必须为大于零的有限数值。");
             _stepDt = dt;
+            _accelerationDepartureThisStep = false;
             IdleStretchStartedThisStep = false;
             StunEndedThisStep = false;
             if (StunActive)
@@ -233,7 +395,7 @@ namespace TeachersCat.Gameplay
             }
             // 即时减速表面在本步起点已经停止，保持旧 Normal 松键即开始 idle 计时。
             // 有限减速（冰面）仍须保留非零速度，不能把刹停步整段算作静止。
-            if (IsGrounded && !DashActive && !DashFall && _move == 0 && _groundSurface.Deceleration == 0)
+            if (IsGrounded && !AccelerationActive && !DashActive && !DashFall && _move == 0 && _groundSurface.Deceleration == 0)
                 GroundSpeed = 0;
             _idleSafeAtStepStart = IsIdleSafe();
             if (!_idleSafeAtStepStart) InterruptIdleStretch();
@@ -244,6 +406,7 @@ namespace TeachersCat.Gameplay
             JumpStartedThisStep = LandedThisStep = false;
             bool canJump = IsGrounded || (_coyoteAvailable && _coyoteRemaining > 0);
             WallRefreshedThisStep = WallJumpStartedThisStep = false;
+            if (AccelerationActive) return BuildAccelerationMotion(dt);
             bool startWall = _pendingWallEligible && WallJumpArmed && _pendingJump > _wallRefreshSequence;
             bool startB = !startWall && _pendingBEligible && CanDoubleJump;
             if (!DashActive && !DashFall && _hasBufferedJump && _bufferRemaining >= 0 && (canJump || startWall || startB) && _abilities.Contains(SkillIds.Jump))
@@ -452,7 +615,9 @@ namespace TeachersCat.Gameplay
         /// <param name="actualDashDeltaS">分段执行时传第一段真实位移，避免反向余时净抵消导致误判。</param>
         public void CompleteStep(in MotorResult result, float? actualDashDeltaS = null)
         {
+            if (RailMotionActive) throw new InvalidOperationException("[PlayerRules] 轨道驱动期间不能回填普通碰撞。");
             bool wasGrounded = IsGrounded;
+            if (AccelerationActive) { CompleteAcceleration(result); return; }
             if (_stepHadDash)
             {
                 // 单合计结果无法还原各段碰撞 TOI；兼容调用只做位移归因近似。
@@ -508,7 +673,7 @@ namespace TeachersCat.Gameplay
         }
 
         private bool IsIdleSafe() => !StunActive && _abilities.Contains(SkillIds.IdleStretch) && IsGrounded &&
-            !_jumping && !DashActive && !DashFall && !_jumpHeld && !_crouchHeld &&
+            !_jumping && !AccelerationActive && !DashActive && !DashFall && !_jumpHeld && !_crouchHeld &&
             _move == 0 && GroundSpeed == 0 && VerticalSpeed == 0 && !_hasBufferedJump && _pendingDash == 0;
 
         private void InterruptIdleStretch()

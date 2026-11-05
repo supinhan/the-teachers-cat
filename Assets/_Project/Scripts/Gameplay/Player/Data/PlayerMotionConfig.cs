@@ -17,11 +17,16 @@ namespace TeachersCat.Gameplay
             bool bufferUnavailableAirJump = true, float airControlAcceleration = 30f, bool instantAirControl = true,
             float fallGravityMultiplier = 1f, float apexGravityMultiplier = 1f,
             float apexSpeedThreshold = .75f, float apexHangTime = 0f, bool edgeLandingTolerance = true,
-            JumpMotionConfig bJump = null)
+            JumpMotionConfig bJump = null, bool groundSnapEnabled = true,
+            float groundSnapDistance = .5f, float groundSnapMaxAngle = 60f)
             : base(jumpHeight, apexTime, horizontalRange, airControlAcceleration, instantAirControl,
                 fallGravityMultiplier, apexGravityMultiplier, apexSpeedThreshold, apexHangTime)
         {
             BJump = bJump ?? this;
+            GroundSnapEnabled = groundSnapEnabled;
+            GroundSnapDistance = Check(groundSnapDistance, nameof(groundSnapDistance), true);
+            GroundSnapMaxAngle = Check(groundSnapMaxAngle, nameof(groundSnapMaxAngle), true);
+            if (GroundSnapMaxAngle >= 90f) throw new ArgumentOutOfRangeException(nameof(groundSnapMaxAngle), "[PlayerMotionConfig] 贴坡角度必须小于90度。");
             BufferUnavailableAirJump = bufferUnavailableAirJump;
             EdgeLandingTolerance = edgeLandingTolerance;
             WalkSpeed = Check(walkSpeed, nameof(walkSpeed), true);
@@ -48,6 +53,11 @@ namespace TeachersCat.Gameplay
         public float JumpBufferTime { get; }
         /// <summary>只补充真实脚部覆盖范围内的顶面支撑，不增加跳高或吸附。</summary>
         public bool EdgeLandingTolerance { get; }
+        public bool GroundSnapEnabled { get; }
+        /// <summary>单次Move有限贴坡的最大额外下降距离，零关闭。</summary>
+        public float GroundSnapDistance { get; }
+        /// <summary>仍受CharacterController坡度限制约束。</summary>
+        public float GroundSnapMaxAngle { get; }
         public float MaxPathStep { get; }
         public float GroundProbeDistance { get; }
         public float DoubleTapWindow { get; }

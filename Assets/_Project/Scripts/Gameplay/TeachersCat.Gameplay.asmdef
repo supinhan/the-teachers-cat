@@ -4,7 +4,9 @@
     "references": [
         "TeachersCat.Core",
         "TeachersCat.Rendering",
-        "Unity.Timeline"
+        "Unity.Timeline",
+        "Unity.Splines",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

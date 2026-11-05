@@ -21,6 +21,10 @@ namespace TeachersCat.Gameplay
         [SerializeField, Min(0f), Tooltip("进入顶点减重区的竖直速度绝对值，米每秒；0关闭。")] private float _apexSpeedThreshold = .75f;
         [SerializeField, Min(0f), Tooltip("每段A跳/墙跳顶点减重的最长时间，秒；0关闭，撞头取消。")] private float _apexHangTime = .08f;
         [SerializeField, Tooltip("允许真实脚部覆盖的微小边缘顶面支撑，含单向平台；不抬升、不吸附、不扩大脚部半径。")] private bool _edgeLandingTolerance = true;
+        [Header("通用有限贴坡：仅延续已有连续坡面支撑")]
+        [SerializeField] private bool _groundSnapEnabled = true;
+        [SerializeField, Min(0f), Tooltip("单次运动可增加的最大下坡贴合距离，米；0关闭。不抬升，不跨间隙吸向下层。")] private float _groundSnapDistance = .5f;
+        [SerializeField, Range(0f, 89f), Tooltip("允许贴坡的最大角度，仍受控制器Slope Limit限制。")] private float _groundSnapMaxAngle = 60f;
         [SerializeField, Min(.001f), Tooltip("路径碰撞细分的最大步长，单位为米。")] private float _maxPathStep = .1f;
         [SerializeField, Min(0f), Tooltip("初始化和重置时的接地探测距离，单位为米。")] private float _groundProbeDistance = .08f;
         [SerializeField, Tooltip("工作策略：空中无二段跳资格时，新的跳跃按下可在缓冲期限内等待落地后触发 A。")] private bool _bufferUnavailableAirJump = true;
@@ -96,6 +100,7 @@ namespace TeachersCat.Gameplay
             bufferUnavailableAirJump: _bufferUnavailableAirJump, airControlAcceleration: _airControlAcceleration, instantAirControl: _instantAirControl,
             fallGravityMultiplier: _fallGravityMultiplier, apexGravityMultiplier: _apexGravityMultiplier,
             apexSpeedThreshold: _apexSpeedThreshold, apexHangTime: _apexHangTime, edgeLandingTolerance: _edgeLandingTolerance,
-            bJump: b);
+            bJump: b, groundSnapEnabled: _groundSnapEnabled,
+            groundSnapDistance: _groundSnapDistance, groundSnapMaxAngle: _groundSnapMaxAngle);
     }
 }

@@ -18,6 +18,9 @@ namespace TeachersCat.Tests
                 Assert.That(c.ApexSpeedThreshold, Is.EqualTo(.75f));
                 Assert.That(c.ApexHangTime, Is.EqualTo(.08f));
                 Assert.That(c.EdgeLandingTolerance, Is.True);
+                Assert.That(c.GroundSnapEnabled, Is.True);
+                Assert.That(c.GroundSnapDistance, Is.EqualTo(.5f));
+                Assert.That(c.GroundSnapMaxAngle, Is.EqualTo(60f));
                 Assert.That(c.CoyoteTime, Is.EqualTo(.1f));
                 Assert.That(c.JumpBufferTime, Is.EqualTo(.12f));
                 var baseline = new PlayerMotionConfig(edgeLandingTolerance: false);
@@ -86,6 +89,19 @@ namespace TeachersCat.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexGravityMultiplier: value));
             Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexHangTime: value));
             Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(apexSpeedThreshold: value));
+        }
+
+        [Test] public void GroundSnapSettingsValidateBoundsAndCanBeDisabled()
+        {
+            foreach (float invalid in new[] { -1f, float.NaN, float.PositiveInfinity })
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(groundSnapDistance: invalid));
+                Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(groundSnapMaxAngle: invalid));
+            }
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerMotionConfig(groundSnapMaxAngle: 90));
+            var off = new PlayerMotionConfig(groundSnapEnabled: false, groundSnapDistance: 0, groundSnapMaxAngle: 0);
+            Assert.That(off.GroundSnapEnabled, Is.False);
+            Assert.That(off.GroundSnapDistance, Is.Zero);
         }
 
         [Test] public void ZeroGravityIsRejectedButZeroWindowsAreValid()
