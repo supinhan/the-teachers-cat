@@ -402,7 +402,8 @@ namespace TeachersCat.Editor
                 pickup.FindProperty("_chapter").objectReferenceValue = _chapter;
                 pickup.ApplyModifiedPropertiesWithoutUndo();
                 _named["Note_T4"] = visual.transform;
-                // 触发点 3、6：传出交谈的窗户（色块，暂不做开关动画）
+                // 触发点 3、6：传出交谈的窗户（暂不做开关动画）。这里只是占位，生成房屋时
+                // HouseFacadeGenerator.PlaceTalkMarkers 把它们和注视点移到真实的窗并隐藏色块；重建流程后要再生成一次房屋
                 _named["Window_T3"] = Block(_actors, "Window_T3", new Vector3(56.5f, 9f, 1.9f), new Vector3(1f, 1.2f, .1f), _materials.Window).transform;
                 _named["Window_T6"] = Block(_actors, "Window_T6", new Vector3(108.5f, 11.5f, 1.9f), new Vector3(1f, 1.2f, .1f), _materials.Window).transform;
                 // 镜头横摇与对话时的注视点（放在路径平面上，避免镜头前后移动）

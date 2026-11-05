@@ -18,19 +18,19 @@ Shader "HD2D/VolumetricFog"
 
         // 每相机（MaterialPropertyBlock）
         float4 _HD2D_FogSlices[HD2D_FOG_MAX_SLICES];      // 窗口起点纹素 x、y，层 z，雾图中的起始行
-        float4 _HD2D_FogSliceBands[HD2D_FOG_MAX_SLICES];  // x 烘焙数据中的层序号，-1 为未烘焙
+        float4 _HD2D_FogSliceBands[HD2D_FOG_MAX_SLICES];  // x 烘焙数据中的层序号（-1 为未烘焙），y 这一层的不透明度，z 下沿离地高度
         float4 _HD2D_FogAtlasSize;                        // 1/宽、1/高、宽、高
         float4 _HD2D_FogLayout;                           // 层数、每层行数、雾像素密度、交界宽度（屏幕像素）
         float4 _HD2D_FogToLight;
 
         // 全局（VolumetricFog / StaticShadowBake）
         float4 _HD2D_FogParams;         // 单层不透明度、分档数、淡出高度、雾像素密度
-        float4 _HD2D_FogNoise;          // 1/雾团大小、起伏强度、前向散射
-        float4 _HD2D_FogWind;           // 风速（纹素/秒）xy、步进帧率
+        float4 _HD2D_FogNoise;          // 1/雾团大小、起伏强度、前向散射、按世界 y 淡出的高度（0 为用烘焙的贴地高度）
+        float4 _HD2D_FogWind;           // 风速（纹素/秒）xy、步进帧率、下沿摆动幅度
         float4 _HD2D_FogLitColor;
         float4 _HD2D_FogShadowColor;
         float4 _HD2D_FogShaftParams;    // 烘焙区域起点（米）xy、烘焙密度、是否有效
-        float4 _HD2D_FogShaftSize;      // 每层宽、高（纹素），高度层序号
+        float4 _HD2D_FogShaftSize;      // 每层宽、高（纹素），高度层序号，下沿渐变高度
         float4 _HD2D_StaticShadowParams;
         TEXTURE2D(_HD2D_FogShaftAtlas);
 
@@ -152,11 +152,22 @@ Shader "HD2D/VolumetricFog"
                 int2 drift = int2(round(_HD2D_FogWind.xy * stepIndex / _HD2D_FogWind.z));
                 float2 noisePosition = (float2(worldTexel - drift) + 0.5) / texelsPerMeter * _HD2D_FogNoise.x;
                 float noise = Fbm(noisePosition * float2(1.0, 2.2) + slice.z * 3.7);
-                float density = (1.0 - smoothstep(0.0, _HD2D_FogParams.z, height)) * saturate(lerp(1.0, noise * 1.6, _HD2D_FogNoise.y));
+                float heightFade = _HD2D_FogNoise.w > 0.0 ? 1.0 - smoothstep(0.0, _HD2D_FogNoise.w, position.y) : 1.0 - smoothstep(0.0, _HD2D_FogParams.z, height);
+                // 离地的雾层：下沿高度随机摆动（随风平移、缓慢起伏），下沿往上渐变到全浓，贴地的层（高度 0）不处理
+                float lift = _HD2D_FogSliceBands[slot].z;
+                if (lift > 0.0)
+                {
+                    float swayX = (float(worldTexel.x - drift.x) + 0.5) / texelsPerMeter * 0.22;
+                    float swayTime = stepIndex / _HD2D_FogWind.z * 0.12;
+                    float sway = (Fbm(float2(swayX, slice.z * 1.7 + swayTime)) - 0.5) * 2.0;
+                    float bottom = lift + sway * min(_HD2D_FogWind.w, lift);
+                    heightFade *= smoothstep(bottom, bottom + _HD2D_FogShaftSize.w, position.y);
+                }
+                float density = heightFade * saturate(lerp(1.0, noise * 1.6, _HD2D_FogNoise.y));
 
                 float levels = _HD2D_FogParams.y;
                 float level = min(floor(saturate(density) * levels + Bayer4(worldTexel)), levels) / levels;
-                float alpha = level * _HD2D_FogParams.x;
+                float alpha = level * _HD2D_FogSliceBands[slot].y;
 
                 // 光束：插值后的受光程度按雾像素抖动成整格
                 float lit = step(Bayer4(worldTexel + int2(2, 1)), visible);

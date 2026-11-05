@@ -35,7 +35,8 @@ Varyings Vert(Attributes input)
 
 Output Layer(Varyings input)
 {
-    float opacity = HD2DOccluderVisibility() * HD2DOccluderVeil(input.positionWS);
+    AlphaClip(input.uv);   // 裁切薄片（见 Shader 的 Alpha Clip）
+    float opacity = HD2DOccluderVisibility() * HD2DOccluderVeil(input.positionWS, input.normalWS);
     clip(opacity - 0.001);   // 完全淡出的房子不挡后面的房子
     float2 uv = TRANSFORM_TEX(input.uv, _BaseMap);
     half3 albedo = HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, uv, _PixelEdgeWidth).rgb * _BaseColor.rgb;

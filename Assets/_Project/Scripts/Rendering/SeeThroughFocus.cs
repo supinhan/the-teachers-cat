@@ -33,8 +33,8 @@ namespace TeachersCat.Rendering
         [SerializeField, Tooltip("渲染画面的镜头")] private Camera _camera;
         [SerializeField, Tooltip("游戏平面前方的房屋，镜头进入时消失")] private Transform[] _occluders = new Transform[0];
         [SerializeField, Min(0f), Tooltip("镜头离房屋外表面多近（米）就算进入")] private float _cameraMargin = .5f;
-        [SerializeField, Range(0f, 1f), Tooltip("挡住目标的前景房屋整面的不透明度")] private float _veilOpacity = .5f;
-        [SerializeField, Min(0f), Tooltip("挡住目标的前景房屋离地多高（米）以下保持不透明")] private float _veilSolidBase = 2f;
+        [SerializeField, Range(0f, 1f), Tooltip("挡住目标的前景房屋整面的不透明度")] private float _veilOpacity = .25f;
+        [SerializeField, Min(0f), Tooltip("挡住目标的前景房屋离地多高（米）以下保持不透明")] private float _veilSolidBase = 1f;
         [SerializeField, Min(.01f), Tooltip("透明度渐变的时长（秒）")] private float _fadeTime = .2f;
 
         private readonly Region _hidden = new();

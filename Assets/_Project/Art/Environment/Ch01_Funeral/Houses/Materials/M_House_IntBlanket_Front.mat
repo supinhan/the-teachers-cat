@@ -27,10 +27,19 @@ Material:
         m_Texture: {fileID: 2800000, guid: 7c1a3e5b9d204f6a8b1c2d3e4f5a6b09, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _SparkleMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AlphaClip: 0
+    - _Cutoff: 0.5
+    - _NoLocalLight: 0
     - _PixelEdgeWidth: 1
     - _SeeThrough: 0
+    - _Sparkle: 0
+    - _SparkleStrength: 2.5
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

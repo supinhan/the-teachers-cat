@@ -30,6 +30,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AlphaClip: 0
+    - _Cutoff: 0.5
     - _PixelEdgeWidth: 1
     - _SeeThrough: 1
     m_Colors:

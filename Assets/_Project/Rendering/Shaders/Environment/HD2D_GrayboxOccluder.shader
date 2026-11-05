@@ -4,6 +4,7 @@
 // - "HD2DOccluderPeel"：第二层，第一层之后、属于另一栋房子的最前面的表面（同一栋的内部不画），前面那栋半透明时透出后面那栋。
 // 图层输出：预乘颜色 + 不透明度（镜头进入该栋时按淡出程度降低，挡住猫时离地 2 米以上整面半透明），
 // 以及线性深度、覆盖、所属房子（物体原点的 x、z；墙体与屋顶共用同一中心）。
+// 勾选 Alpha Clip（关键字 _ALPHATEST_ON）时按贴图透明度在 _Cutoff 处裁切（图层与阴影一致），前景房子立面上的裁切薄片用它，随房子一起淡出。
 Shader "HD2D/GrayboxOccluder"
 {
     Properties
@@ -11,6 +12,8 @@ Shader "HD2D/GrayboxOccluder"
         _BaseMap ("Texture", 2D) = "white" {}
         _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _PixelEdgeWidth ("Pixel Edge Width (screen px)", Range(0, 2)) = 1
+        [Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha Clip", Float) = 0
+        _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
     }
 
     SubShader
@@ -19,6 +22,7 @@ Shader "HD2D/GrayboxOccluder"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "../Includes/HD2D_PixelSampling.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -28,7 +32,16 @@ Shader "HD2D/GrayboxOccluder"
             float4 _BaseMap_TexelSize;
             float4 _BaseColor;
             float _PixelEdgeWidth;
+            float _AlphaClip;
+            float _Cutoff;
         CBUFFER_END
+
+        void AlphaClip(float2 rawUV)
+        {
+            #if defined(_ALPHATEST_ON)
+                clip(HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, TRANSFORM_TEX(rawUV, _BaseMap), _PixelEdgeWidth).a - _Cutoff);
+            #endif
+        }
 
         struct Attributes
         {
@@ -48,6 +61,7 @@ Shader "HD2D/GrayboxOccluder"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fog
+            #pragma shader_feature_local _ALPHATEST_ON
             #include "HD2D_GrayboxOccluder_Layer.hlsl"
 
             Output Frag(Varyings input) { return Layer(input); }
@@ -64,6 +78,7 @@ Shader "HD2D/GrayboxOccluder"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fog
+            #pragma shader_feature_local _ALPHATEST_ON
             #include "HD2D_GrayboxOccluder_Layer.hlsl"
 
             TEXTURE2D(_HD2D_OccluderPeelDepth);   // 第一层的深度、覆盖与所属房子
@@ -92,14 +107,23 @@ Shader "HD2D/GrayboxOccluder"
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #pragma shader_feature_local _ALPHATEST_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             float3 _LightDirection;
             float3 _LightPosition;
 
-            float4 ShadowVert(Attributes input) : SV_POSITION
+            struct ShadowVaryings
             {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            ShadowVaryings ShadowVert(Attributes input)
+            {
+                ShadowVaryings output;
+                output.uv = input.uv;
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -113,11 +137,13 @@ Shader "HD2D/GrayboxOccluder"
                 #else
                     positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
-                return positionCS;
+                output.positionCS = positionCS;
+                return output;
             }
 
-            half4 ShadowFrag() : SV_Target
+            half4 ShadowFrag(ShadowVaryings input) : SV_Target
             {
+                AlphaClip(input.uv);
                 return 0;
             }
             ENDHLSL

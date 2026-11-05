@@ -12,6 +12,7 @@ namespace TeachersCat.Sandbox
     /// 背景白模：竖条（宽不过 1.2 米、落地、高 4 米以上，可由几段叠成）是一棵树——树干通到最高一段，顶上一团树冠，
     /// 树干挪到猫走的那条路正后方；离树干 4.5 米内的平台就是它的树枝（细树枝外观、顶面与碰撞齐平，离开树干的从树干斜伸出一根枝干托住，细枝与枝梢挂叶团）；其余落地的砌成毛石墩，悬空的做成木箱并立柱；
     /// 带子后面：空隙尽头一道矮院墙（有的带门），地面杂物、雨水管、墙上煤气灯，横跨空隙的晾衣绳与衣物（没有进深时挂在平台之上），院墙前的树。
+    /// 建筑补充（另一路随机数）：不高于 8.2 米的树干用树干精灵，树干背后伸出树枝精灵；煤气灯一半挂在木挂架上；横挂招牌旗；院墙前的成品木箱精灵。
     /// </summary>
     public static class AlleyPlanner
     {
@@ -46,6 +47,7 @@ namespace TeachersCat.Sandbox
         {
             private readonly Input _in;
             private readonly System.Random _random;
+            private readonly System.Random _extra;              // 建筑补充（树干与树枝精灵、木挂架、招牌旗、木箱精灵）另用一路随机数
             private readonly List<FacadePlanner.Part> _parts = new();
             private readonly List<Bounds> _collision = new();  // 碰撞（各向外扩 5 厘米，杂物与绳用）
             private readonly List<Bounds> _hard = new();       // 碰撞原尺寸：贴着碰撞的支撑用
@@ -62,6 +64,7 @@ namespace TeachersCat.Sandbox
             {
                 _in = input;
                 _random = new System.Random(FacadePlanner.StableHash(input.Name + "/alley"));
+                _extra = new System.Random(FacadePlanner.StableHash(input.Name + "/extras"));
                 _w = input.X1 - input.X0;
                 _cx = (input.X0 + input.X1) / 2;
                 _yard = Mathf.Max(Mathf.Min(input.BackLeft, input.BackRight), input.BandBack + 1.5f);
@@ -104,6 +107,19 @@ namespace TeachersCat.Sandbox
             private bool Chance(double p) => _random.NextDouble() < p;
             private float Range(float a, float b) => a + (float)_random.NextDouble() * (b - a);
 
+            // 树干精灵高 8.09 米，顶端约 7.75 米：竖条最高不过这个高度才用精灵，再高的仍包树皮
+            private const float TrunkHeight = 8.2f;
+
+            // 树枝图里的三根枝：键、宽、高、粗端是否在左
+            private static readonly (string Key, float W, float H, bool ThickLeft)[] Branches =
+                { ("TreeBranchA", 55 / 32f, 24 / 32f, false), ("TreeBranchB", 67 / 32f, 46 / 32f, true), ("TreeBranchC", 55 / 32f, 26 / 32f, false) };
+
+            // 成品木箱精灵：键、宽、高、下沿透明的像素
+            private static readonly (string Key, float W, float H, int Margin)[] Crates =
+                { ("SpriteCrate1", 40 / 32f, 32 / 32f, 2), ("SpriteCrate2", 35 / 32f, 34 / 32f, 2), ("SpriteCrate3", 38 / 32f, 35 / 32f, 2), ("SpriteCrate4", 39 / 32f, 39 / 32f, 3) };
+
+            private float Extra(float a, float b) => a + (float)_extra.NextDouble() * Mathf.Max(0, b - a);
+
             public List<FacadePlanner.Part> Build()
             {
                 if (_trunk.HasValue) Trunk(_trunk.Value);
@@ -121,6 +137,9 @@ namespace TeachersCat.Sandbox
                 Laundry();
                 Clutter();
                 Tree();
+                BracketLamp();
+                AlleyBanner();
+                CrateSprites();
                 return _parts;
             }
 
@@ -265,10 +284,20 @@ namespace TeachersCat.Sandbox
             private void Trunk(Bounds t)
             {
                 float d = t.size.z, cz = t.center.z, top = t.max.y;
-                Box(new Vector3(t.size.x, top, d), new Vector3(t.center.x, top / 2, cz), "Bark");
-                Add(TexelBlock.Shape.Wedge, new Vector3(.45f, .7f, d), new Vector3(t.min.x - .225f, .35f, cz), "Bark", TexelBlock.Corner.BottomRight, Vector3.zero);
-                Add(TexelBlock.Shape.Wedge, new Vector3(.45f, .7f, d), new Vector3(t.max.x + .225f, .35f, cz), "Bark", TexelBlock.Corner.BottomLeft, Vector3.zero);
+                if (top >= 5.5f && top <= TrunkHeight)
+                {
+                    // 树干精灵（底部外撇的根，顶端收尖），下沿 8 像素透明，埋进地面
+                    const float w = 74 / 32f, h = 259 / 32f;
+                    Add(TexelBlock.Shape.Box, new Vector3(w, h, .02f), new Vector3(t.center.x, h / 2 - 8 / 32f, cz), "TreeTrunk", TexelBlock.Corner.BottomRight, Vector3.zero);
+                }
+                else
+                {
+                    Box(new Vector3(t.size.x, top, d), new Vector3(t.center.x, top / 2, cz), "Bark");
+                    Add(TexelBlock.Shape.Wedge, new Vector3(.45f, .7f, d), new Vector3(t.min.x - .225f, .35f, cz), "Bark", TexelBlock.Corner.BottomRight, Vector3.zero);
+                    Add(TexelBlock.Shape.Wedge, new Vector3(.45f, .7f, d), new Vector3(t.max.x + .225f, .35f, cz), "Bark", TexelBlock.Corner.BottomLeft, Vector3.zero);
+                }
                 _solid.Add(new Bounds(t.center, t.size + new Vector3(.9f, 0, 0)));
+                Twigs(t);
 
                 float z = t.max.z + .08f;
                 Leaf(0, t.center.x + Range(-.3f, .3f), top + .55f, z + .5f);
@@ -278,6 +307,43 @@ namespace TeachersCat.Sandbox
                 Leaf(2, t.center.x + Range(-.5f, .5f), top + 1.45f, z + .1f);
                 for (float y = 3f; y < top - 2f; y += Range(2.2f, 3.4f))
                     Leaf(Chance(.5) ? 1 : 2, t.center.x + (Chance(.5) ? -1 : 1) * Range(.6f, 1.1f), y, z + Range(.05f, .3f));
+            }
+
+            // 院墙前一棵树干精灵的树（树干 8.09 米高，顶端约 7.75 米；碰撞的树干都更高，用不上）：两侧各一根树枝精灵，树梢与枝梢挂叶团
+            private void SpriteTree(float z)
+            {
+                const float w = 74 / 32f, h = 259 / 32f;
+                float x = Extra(_in.X0 + .9f, _in.X1 - .9f);
+                Add(TexelBlock.Shape.Box, new Vector3(w, h, .02f), new Vector3(x, h / 2 - 8 / 32f, z), "TreeTrunk", TexelBlock.Corner.BottomRight, Vector3.zero);
+                var trunk = new Bounds(new Vector3(x, 3.9f, z), new Vector3(.8f, 7.8f, .1f));
+                _solid.Add(trunk);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var (key, bw, bh, thickLeft) = Branches[_extra.Next(Branches.Length)];
+                    float y = Extra(4.2f, 6.2f), cx = x + side * (bw / 2 - .2f);
+                    if (cx - bw / 2 < _in.X0 - .2f || cx + bw / 2 > _in.X1 + .2f) continue;
+                    Box(new Vector3(bw, bh, .02f), new Vector3(cx, y, z + .04f), key + ((side > 0 ? !thickLeft : thickLeft) ? "M" : ""));
+                    Leaf(Extra(0, 1) < .5 ? 1 : 2, cx + side * bw * .35f, y + bh * .4f, z - .03f);
+                }
+                Leaf(0, x + Extra(-.3f, .3f), 7.6f, z + .1f);
+                Leaf(1, x + Extra(-.6f, .6f), 7.1f, z - .04f);
+            }
+
+            // 树干上没有树枝平台的高度，从树干背后伸出几根树枝精灵（粗端藏在树干后面），在路的后面；与平台在画面上不重叠
+            private void Twigs(Bounds t)
+            {
+                for (float y = 2.6f; y < t.max.y - .8f; y += Extra(1.6f, 2.6f))
+                {
+                    float side = _extra.NextDouble() < .5 ? -1 : 1;
+                    int k = _extra.Next(Branches.Length);
+                    var (key, w, h, thickLeft) = Branches[k];
+                    bool mirror = side > 0 ? !thickLeft : thickLeft;   // 往右伸要粗端在左
+                    float cx = t.center.x + side * (w / 2 - .15f);
+                    if (cx - w / 2 < _in.X0 - .2f || cx + w / 2 > _in.X1 + .2f) continue;
+                    if (_in.Blocks.Any(b => b.Visible && Mathf.Abs(b.Center.x - cx) < (b.Size.x + w) / 2 + .3f && Mathf.Abs(b.Center.y - y) < (b.Size.y + h) / 2 + .3f))
+                        continue;
+                    Box(new Vector3(w, h, .02f), new Vector3(cx, y, t.max.z + .04f), key + (mirror ? "M" : ""));
+                }
             }
 
             // 树枝：离树干 4.5 米内的平台。看得见的是一根细树枝：顶面与碰撞齐平、前后 0.75 米深（猫只在中间那条路上），
@@ -465,8 +531,8 @@ namespace TeachersCat.Sandbox
                             Box(size, bounds.center, "WoodDark");
                             break;
                         case 1:
-                            Box(size, bounds.center, "Timber");
-                            if (Chance(.5)) Box(size * .9f, bounds.center + new Vector3(Range(-.05f, .05f), size.y * .95f, 0), "Timber");
+                            Box(size, bounds.center, "Crate");
+                            if (Chance(.5)) Box(size * .9f, bounds.center + new Vector3(Range(-.05f, .05f), size.y * .95f, 0), "Crate");
                             break;
                         case 2:
                             Box(size, bounds.center, "WoodBlack");
@@ -491,7 +557,9 @@ namespace TeachersCat.Sandbox
                 if (fits.Count == 0) return;
                 var (key, w, h) = fits[_random.Next(fits.Count)];
                 float x = Range(_in.X0 + w / 2 + .1f, _in.X1 - w / 2 - .1f);
-                if (!_trunk.HasValue) Box(new Vector3(w, h, .02f), new Vector3(x, h / 2, _yard - .3f), key);   // 已有大树的空隙院墙前不再种
+                // 已有大树的空隙院墙前不再种；够宽的空隙约一半改种一棵树干精灵的树：两根树枝精灵，顶上一团叶
+                if (!_trunk.HasValue && _w >= 2.6f && _extra.NextDouble() < .5) SpriteTree(_yard - .3f);
+                else if (!_trunk.HasValue) Box(new Vector3(w, h, .02f), new Vector3(x, h / 2, _yard - .3f), key);
                 if (_w >= 4f && Chance(.6))
                 {
                     var tall = Trees.Where(t => t.H >= 3.8f && t.W <= _w - .3f).ToList();
@@ -499,6 +567,69 @@ namespace TeachersCat.Sandbox
                     var (k2, w2, h2) = tall[_random.Next(tall.Count)];
                     float x2 = Range(_in.X0 + w2 / 2 + .1f, _in.X1 - w2 / 2 - .1f);
                     Box(new Vector3(w2, h2, .02f), new Vector3(x2, h2 / 2, _yard + 1.2f), k2);
+                }
+            }
+
+            // 木挂架（侧面看的竖杆、横臂与斜撑）贴在一侧墙上、带子后面，横臂端头吊一盏煤气灯；试几个高度与进深，墙在、不碰东西才挂
+            private void BracketLamp()
+            {
+                if (_w < 2.2f || _extra.NextDouble() > .6) return;
+                for (int tries = 0; tries < 12; tries++)
+                {
+                    bool left = _extra.NextDouble() < .5;
+                    float za = _in.BandBack + .3f, zb = Mathf.Min(left ? _in.BackLeft : _in.BackRight, _yard) - .3f;
+                    if (zb < za) continue;
+                    float z = Extra(za, zb), y = Extra(2.8f, Mathf.Max(2.8f, WallTop(left, z) - 2.2f));
+                    float dir = left ? 1 : -1, x = left ? _in.X0 : _in.X1;
+                    var bracket = new Bounds(new Vector3(x + dir * .7f, y + .32f, z), new Vector3(1.28f, 1.84f, .3f));   // 离开墙面 5 厘米再查
+                    if (!WallAt(left, y, z) || !WallAt(left, y + 1.1f, z) || _solid.Any(o => o.Intersects(bracket))) continue;
+                    Box(new Vector3(1.34f, 1.84f, .02f), new Vector3(x + dir * .67f, bracket.center.y, z + .05f), left ? "SpriteBracket" : "SpriteBracketM");
+                    float lx = x + dir * 1.2f;
+                    Box(new Vector3(.03f, .25f, .03f), new Vector3(lx, y + .27f, z), "Pipe");
+                    Box(new Vector3(.2f, .3f, .2f), new Vector3(lx, y, z), "Lamp");
+                    _solid.Add(bracket);
+                    return;
+                }
+            }
+
+            // 横挂的招牌旗：一根铁丝横跨空隙（两侧墙都在），旗自带挂杆，挂在带子后面（旗底离地 3 米以上）
+            private void AlleyBanner()
+            {
+                if (_w < 2f || _w > 7f || _extra.NextDouble() > .5) return;
+                float za = _in.BandBack + .4f, zb = Mathf.Min(Mathf.Min(_in.BackLeft, _in.BackRight), _yard) - .3f;
+                if (zb < za) return;
+                float floor = 3f + 1.9f;
+                float ceiling = Mathf.Min(WallTop(true, (za + zb) / 2), WallTop(false, (za + zb) / 2)) - .5f;
+                bool second = _extra.NextDouble() < .5;
+                float bw = 1.69f, bh = second ? 1.78f : 1.84f;
+                for (int tries = 0; tries < 8; tries++)
+                {
+                    if (ceiling < floor) return;
+                    float y = Extra(floor, ceiling), z = Extra(za, zb), x = Extra(_in.X0 + bw / 2 + .2f, _in.X1 - bw / 2 - .2f);
+                    var bounds = new Bounds(new Vector3(_cx, y - bh / 2, z), new Vector3(_w - .1f, bh + .2f, .2f));
+                    if (!WallAt(true, y, z) || !WallAt(false, y, z) || _solid.Any(o => o.Intersects(bounds))) continue;
+                    Box(new Vector3(_w, .02f, .02f), new Vector3(_cx, y, z), "Pipe");
+                    Box(new Vector3(bw, bh, .02f), new Vector3(x, y - bh / 2 + .05f, z + .02f), second ? "SpriteBanner2" : "SpriteBanner1");
+                    _solid.Add(bounds);
+                    return;
+                }
+            }
+
+            // 院墙前一两只成品木箱精灵（下沿的透明像素埋进地面）
+            private void CrateSprites()
+            {
+                float za = _in.BandBack + .25f;
+                if (_yard - za < .4f || _w < 1.5f) return;
+                for (int n = 1 + _extra.Next(2), tries = 0; n > 0 && tries < 8; tries++)
+                {
+                    var (key, w, h, margin) = Crates[_extra.Next(Crates.Length)];
+                    if (w > _w - .2f) continue;
+                    float x = Extra(_in.X0 + w / 2 + .1f, _in.X1 - w / 2 - .1f), z = Mathf.Max(za + .1f, _yard - .12f - n * .2f);
+                    var bounds = new Bounds(new Vector3(x, h / 2, z), new Vector3(w * .85f, h, .3f));
+                    if (_solid.Any(o => o.Intersects(bounds))) continue;
+                    Add(TexelBlock.Shape.Box, new Vector3(w, h, .02f), new Vector3(x, h / 2 - margin / 32f, z), key, TexelBlock.Corner.BottomRight, Vector3.zero);
+                    _solid.Add(bounds);
+                    n--;
                 }
             }
 

@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 178fadf699f7428298e11e6c26c54189, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _SPARKLE_ON
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -27,10 +28,18 @@ Material:
         m_Texture: {fileID: 2800000, guid: 26c45595413a7164da1ef46ea2f509b7, type: 3}
         m_Scale: {x: 0.0034482758, y: 0.01}
         m_Offset: {x: 0, y: 0}
+    - _SparkleMap:
+        m_Texture: {fileID: 2800000, guid: 5c8e3f0d2b4a4f9e8d1c2b3a4f5e6d72, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AlphaClip: 0
+    - _Cutoff: 0.5
     - _PixelEdgeWidth: 1
     - _SeeThrough: 0
+    - _Sparkle: 1
+    - _SparkleStrength: 6
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

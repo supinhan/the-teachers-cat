@@ -11,7 +11,7 @@ namespace TeachersCat.Editor
 {
     /// <summary>
     /// 让开着的编辑器执行外部写入的请求，免去手动点菜单：写 Temp/BuildRequests/request.txt，一行一条，结果写到 response.txt。
-    /// 只接受固定的几种请求：ping、refresh、menu Tools/TeachersCat/...、test EditMode|PlayMode、capture x y z pitch yaw distance（从当前场景拍一张图到 capture.png）。
+    /// 只接受固定的几种请求：ping、refresh、menu Tools/TeachersCat/...、test EditMode|PlayMode、save（保存打开的场景）、capture x y z pitch yaw distance（从当前场景拍一张图到 capture.png）。
     /// 有未保存的场景时拒绝执行 menu 和 test，避免生成器或测试覆盖手动改动。Temp 不进版本控制，运行中的编辑器才会响应。
     /// </summary>
     [InitializeOnLoad]
@@ -72,6 +72,9 @@ namespace TeachersCat.Editor
                     break;
                 case "test":
                     RunTests(request, argument);
+                    break;
+                case "save":
+                    Respond(UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes() ? "ok" : "failed", request, "已保存打开的场景");
                     break;
                 case "capture":
                     Capture(request, argument);

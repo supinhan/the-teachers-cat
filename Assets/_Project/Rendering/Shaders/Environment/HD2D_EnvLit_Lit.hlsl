@@ -88,6 +88,37 @@ float DynamicVisibility(float3 positionWS, float2 uv)
     #endif
 }
 
+// 局部光源（街灯、室内灯等点光源；Forward+ 按分簇遍历）：不投影，按法线朝向衰减
+half3 AdditionalLighting(Varyings input, float3 normalWS)
+{
+    half3 sum = 0;
+    #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
+        InputData inputData = (InputData)0;
+        inputData.positionWS = input.positionWS;
+        inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+        uint count = GetAdditionalLightsCount();
+        LIGHT_LOOP_BEGIN(count)
+            Light l = GetAdditionalLight(lightIndex, input.positionWS);
+            sum += l.color * (l.distanceAttenuation * saturate(dot(normalWS, l.direction)));
+        LIGHT_LOOP_END
+    #endif
+    return sum;
+}
+
+// 湿润闪点（勾选 Wet Sparkle）：遮罩里的像素只在局部光源照到时闪，每个像素各自的节奏，整格亮灭
+half3 Sparkle(float2 uv, half3 local)
+{
+    #if defined(_SPARKLE_ON)
+        int2 texel = int2(uv * _SparkleMap_TexelSize.zw);
+        float mask = LOAD_TEXTURE2D(_SparkleMap, texel).r;
+        float phase = TexelNoise(texel + 17);
+        float twinkle = pow(saturate(sin(_Time.y * (1.2 + phase * 2.3) + phase * 6.2831)), 6.0);
+        return local * (mask * twinkle * _SparkleStrength);
+    #else
+        return 0;
+    #endif
+}
+
 half3 EnvLitShade(Varyings input)
 {
     float2 uv = TRANSFORM_TEX(input.uv, _BaseMap);
@@ -100,6 +131,8 @@ half3 EnvLitShade(Varyings input)
 
     half3 lit = albedo * (SampleSH(normalWS) + light.color * saturate(facing));
     half3 color = lit * lerp(_HD2D_ShadowColor.rgb, 1.0, visible);
+    half3 local = AdditionalLighting(input, normalWS) * (1.0 - _NoLocalLight);
+    color += albedo * local + Sparkle(input.uv, local);
     return MixFog(color, input.fogFactor);
 }
 

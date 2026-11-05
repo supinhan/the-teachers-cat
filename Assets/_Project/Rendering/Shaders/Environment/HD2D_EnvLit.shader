@@ -5,6 +5,9 @@
 // 勾选 See Through 时与 HD2D/Graybox 的正面墙相同（见 HD2D_SeeThrough.hlsl）：目标所在房屋 x 范围内、最下面一排以上朝前后的面
 // 在主场景与深度图里剔除，由 "SeeThroughFront" 通道（OccluderLayerFeature 绘制）半透明画回，并在模板第 0 位写 1。
 // 只给可穿过房屋立面正面的部件用（生成器的 *_ST 材质）。
+// 勾选 Alpha Clip（关键字 _ALPHATEST_ON）时按贴图透明度在 _Cutoff 处裁切，所有通道（受光、透视、阴影、深度）一致：
+// 环境里的裁切薄片（衣物、叶团、树、百叶窗、阳台等）用它，受光、透视与静态阴影与墙面相同，不写游玩平面模板。
+// 受局部光源（点光源，Forward+ 分簇）照亮；勾选 Wet Sparkle 时 _SparkleMap 标出的像素在局部光源照到处闪烁（湿润砖路的闪点）。
 Shader "HD2D/EnvLit"
 {
     Properties
@@ -13,6 +16,12 @@ Shader "HD2D/EnvLit"
         _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _PixelEdgeWidth ("Pixel Edge Width (screen px)", Range(0, 2)) = 1
         [Toggle] _SeeThrough ("See Through", Float) = 0
+        [Toggle] _NoLocalLight ("Ignore Local Lights", Float) = 0
+        [Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha Clip", Float) = 0
+        _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
+        [Toggle(_SPARKLE_ON)] _Sparkle ("Wet Sparkle", Float) = 0
+        _SparkleMap ("Sparkle Mask (R, same UV as Texture)", 2D) = "black" {}
+        _SparkleStrength ("Sparkle Strength", Float) = 2.5
     }
 
     SubShader
@@ -22,9 +31,11 @@ Shader "HD2D/EnvLit"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "../Includes/HD2D_SeeThrough.hlsl"
+        #include "../Includes/HD2D_PixelSampling.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_SparkleMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -32,7 +43,21 @@ Shader "HD2D/EnvLit"
             float4 _BaseColor;
             float _PixelEdgeWidth;
             float _SeeThrough;
+            float _NoLocalLight;
+            float _AlphaClip;
+            float _Cutoff;
+            float _Sparkle;
+            float4 _SparkleMap_TexelSize;
+            float _SparkleStrength;
         CBUFFER_END
+
+        // 裁切：与受光同样的平滑像素采样取透明度，轮廓落在美术像素交界上
+        void AlphaClip(float2 rawUV)
+        {
+            #if defined(_ALPHATEST_ON)
+                clip(HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, TRANSFORM_TEX(rawUV, _BaseMap), _PixelEdgeWidth).a - _Cutoff);
+            #endif
+        }
 
         struct Attributes
         {
@@ -65,11 +90,16 @@ Shader "HD2D/EnvLit"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fog
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma shader_feature_local_fragment _SPARKLE_ON
 
             #include "HD2D_EnvLit_Lit.hlsl"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                AlphaClip(input.uv);
                 clip(InSeeThroughFront(input.positionWS, input.normalWS) ? -1 : 1);
                 return half4(EnvLitShade(input), 1.0);
             }
@@ -90,11 +120,16 @@ Shader "HD2D/EnvLit"
             #pragma fragment FrontFrag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fog
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma shader_feature_local_fragment _SPARKLE_ON
 
             #include "HD2D_EnvLit_Lit.hlsl"
 
             half4 FrontFrag(Varyings input) : SV_Target
             {
+                AlphaClip(input.uv);
                 clip(InSeeThroughHouse(input.positionWS, input.normalWS) ? 1 : -1);
                 float alpha = InSeeThroughFront(input.positionWS, input.normalWS) ? 1.0 - HD2DSeeThroughAmount(input.positionWS, true) : 1.0;
                 return half4(EnvLitShade(input), alpha);
@@ -114,14 +149,23 @@ Shader "HD2D/EnvLit"
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #pragma shader_feature_local _ALPHATEST_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             float3 _LightDirection;
             float3 _LightPosition;
 
-            float4 ShadowVert(Attributes input) : SV_POSITION
+            struct ShadowVaryings
             {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            ShadowVaryings ShadowVert(Attributes input)
+            {
+                ShadowVaryings output;
+                output.uv = input.uv;
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -135,11 +179,13 @@ Shader "HD2D/EnvLit"
                 #else
                     positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
-                return positionCS;
+                output.positionCS = positionCS;
+                return output;
             }
 
-            half4 ShadowFrag() : SV_Target
+            half4 ShadowFrag(ShadowVaryings input) : SV_Target
             {
+                AlphaClip(input.uv);
                 return 0;
             }
             ENDHLSL
@@ -155,12 +201,14 @@ Shader "HD2D/EnvLit"
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
+            #pragma shader_feature_local _ALPHATEST_ON
 
             struct DepthVaryings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
+                float2 uv : TEXCOORD2;
             };
 
             DepthVaryings DepthVert(Attributes input)
@@ -169,11 +217,13 @@ Shader "HD2D/EnvLit"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.uv = input.uv;
                 return output;
             }
 
             half DepthFrag(DepthVaryings input) : SV_Target
             {
+                AlphaClip(input.uv);
                 clip(InSeeThroughFront(input.positionWS, input.normalWS) ? -1 : 1);
                 return 0;
             }
@@ -189,12 +239,14 @@ Shader "HD2D/EnvLit"
             HLSLPROGRAM
             #pragma vertex NormalsVert
             #pragma fragment NormalsFrag
+            #pragma shader_feature_local _ALPHATEST_ON
 
             struct NormalsVaryings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
+                float2 uv : TEXCOORD2;
             };
 
             NormalsVaryings NormalsVert(Attributes input)
@@ -203,11 +255,13 @@ Shader "HD2D/EnvLit"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.uv = input.uv;
                 return output;
             }
 
             half4 NormalsFrag(NormalsVaryings input) : SV_Target
             {
+                AlphaClip(input.uv);
                 clip(InSeeThroughFront(input.positionWS, input.normalWS) ? -1 : 1);
                 return half4(NormalizeNormalPerPixel(input.normalWS), 0.0);
             }

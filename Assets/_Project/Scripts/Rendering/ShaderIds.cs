@@ -44,6 +44,7 @@ namespace TeachersCat.Rendering
         public static readonly int OccluderDepth = Shader.PropertyToID("_HD2D_OccluderDepth");
         public static readonly int OccluderPeelDepth = Shader.PropertyToID("_HD2D_OccluderPeelDepth");
         public static readonly int OccluderOverPlayPlane = Shader.PropertyToID("_HD2D_OccluderOverPlayPlane");
+        public static readonly int OccluderLayerScale = Shader.PropertyToID("_HD2D_OccluderLayerScale");
 
         // 分层像素体积雾（VolumetricFog）
         public static readonly int FogParams = Shader.PropertyToID("_HD2D_FogParams");

@@ -20,7 +20,8 @@ namespace TeachersCat.Rendering
         [SerializeField] private Shader _compositeShader;
         [SerializeField] private RenderPassEvent _event = RenderPassEvent.AfterRenderingSkybox;
         [Tooltip("盖在透视标记（猫、猫所在房屋的半透明正面）上时的不透明度")]
-        [SerializeField, Range(0, 1)] private float _overPlayPlane = .5f;
+        [SerializeField, Range(0, 1)] private float _overPlayPlane = .3f;
+        [SerializeField, Range(0, 1), Tooltip("第二层（前面那栋之后的另一栋）叠回时的不透明度倍率：多栋前景房子叠在一起时不至于把画面盖死")] private float _backLayerScale = .5f;
 
         private Material _material;
         private LayerPass _pass;
@@ -37,6 +38,7 @@ namespace TeachersCat.Rendering
             if (!_material) _material = CoreUtils.CreateEngineMaterial(_compositeShader);
             _pass.Material = _material;
             _pass.OverPlayPlane = _overPlayPlane;
+            _pass.BackLayerScale = _backLayerScale;
             _pass.renderPassEvent = _event;
             renderer.EnqueuePass(_pass);
         }
@@ -53,6 +55,7 @@ namespace TeachersCat.Rendering
 
             public Material Material;
             public float OverPlayPlane;
+            public float BackLayerScale;
 
             private readonly MaterialPropertyBlock _block = new();
 
@@ -66,7 +69,7 @@ namespace TeachersCat.Rendering
                 public Material Material;
                 public MaterialPropertyBlock Block;
                 public TextureHandle Color, Depth, BackColor, BackDepth;
-                public float OverPlayPlane;
+                public float OverPlayPlane, BackLayerScale;
             }
 
             private static void Composite(RasterCommandBuffer cmd, CompositeData d, TextureHandle color, TextureHandle depth)
@@ -172,6 +175,7 @@ namespace TeachersCat.Rendering
                     data.BackColor = backColor;
                     data.BackDepth = backDepth;
                     data.OverPlayPlane = OverPlayPlane;
+                    data.BackLayerScale = BackLayerScale;
                     builder.UseTexture(color);
                     builder.UseTexture(depth);
                     builder.UseTexture(backColor);
@@ -183,7 +187,9 @@ namespace TeachersCat.Rendering
                     {
                         // 由远到近：先叠第二层，再叠第一层
                         d.Block.SetFloat(ShaderIds.OccluderOverPlayPlane, d.OverPlayPlane);
+                        d.Block.SetFloat(ShaderIds.OccluderLayerScale, d.BackLayerScale);
                         Composite(context.cmd, d, d.BackColor, d.BackDepth);
+                        d.Block.SetFloat(ShaderIds.OccluderLayerScale, 1);
                         Composite(context.cmd, d, d.Color, d.Depth);
                     });
                 }
