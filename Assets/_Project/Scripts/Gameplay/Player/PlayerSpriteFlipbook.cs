@@ -17,6 +17,7 @@ namespace TeachersCat.Gameplay
         [SerializeField] private Renderer _renderer;
         [SerializeField] private Texture2D[] _idle = System.Array.Empty<Texture2D>();
         [SerializeField] private Texture2D[] _run = System.Array.Empty<Texture2D>();
+        [SerializeField, Tooltip("眩晕（被雷劈中）循环的帧；为空时不切换")] private Texture2D[] _shock = System.Array.Empty<Texture2D>();
 
         [Header("播放")]
         [SerializeField, Min(.1f)] private float _idleFps = 6f;
@@ -32,7 +33,7 @@ namespace TeachersCat.Gameplay
         [Tooltip("画布底边到脚底的距离（米）。当前贴图底部空 16 个美术像素，即 0.5 米")]
         [SerializeField, Min(0)] private float _feetInset = .5f;
 
-        private enum Clip { Idle, Run, Air }
+        private enum Clip { Idle, Run, Air, Shock }
 
         private PlayerVisual _visual;
         private Material _material;
@@ -59,7 +60,8 @@ namespace TeachersCat.Gameplay
             {
                 PlayerRenderSnapshot snapshot = _visual.CurrentSnapshot;
                 speed = Mathf.Abs(snapshot.GroundSpeed);
-                if (!snapshot.Grounded) clip = Clip.Air;
+                if (snapshot.Stunned && _shock.Length > 0) clip = Clip.Shock;
+                else if (!snapshot.Grounded) clip = Clip.Air;
                 else if (speed > _runThreshold) clip = Clip.Run;
             }
             if (clip != _clip)
@@ -70,6 +72,10 @@ namespace TeachersCat.Gameplay
 
             switch (_clip)
             {
+                case Clip.Shock:
+                    _time += Time.deltaTime * _runFps;
+                    Show(Pick(_shock, (int)_time));
+                    break;
                 case Clip.Air:
                     Show(Pick(_run, _airFrame));
                     break;
