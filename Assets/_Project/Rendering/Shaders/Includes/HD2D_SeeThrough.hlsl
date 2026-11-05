@@ -1,7 +1,7 @@
 // 遮挡透视，全局参数由 SeeThroughFocus（挂在猫上）设置；未设置（全为 0）时不生效。
 // - 猫可穿过的房屋：猫（或老师、NPC）进入某栋后（最多同时 4 栋），该栋正面墙（HD2D/Graybox 勾选 See Through）最下面一排以上的部分在主场景与深度图里整片剔除，
 //   改由 OccluderLayerFeature 以 "HD2DSeeThrough" 通道按不透明度半透明画回画面；该通道连同不透的最下面一排把整面正面墙在模板写入标记 1。
-//   侧墙、屋顶与最下面一排不透。
+//   侧墙与屋顶不透；生成场景时最下面一排的高度设为 0，整面正面墙都透。
 // - 游戏平面前方的房屋（遮挡物）：镜头进入某栋时，原点落在该栋范围内的物体（墙体、屋顶）一起淡出；
 //   镜头到猫的视线穿过的房屋（最多 4 栋），离地若干米以上整面半透明。阴影投射不调用。
 #ifndef HD2D_SEE_THROUGH_INCLUDED
@@ -47,16 +47,17 @@ float HD2DOccluderVisibility()
     return inside ? 1.0 - _HD2D_SeeThroughHiddenMin.w : 1.0;
 }
 
-// 遮挡物整面半透明：物体原点落在视线穿过的房屋范围内、片元离该房屋底面不低于给定高度时，按半透明程度降到给定不透明度
-float HD2DOccluderVeil(float3 positionWS)
+// 遮挡物整面半透明：物体原点落在视线穿过的房屋范围内时，按半透明程度降到给定不透明度；只有朝左右的侧面，离该房屋底面不到给定高度的部分保持不透明
+float HD2DOccluderVeil(float3 positionWS, float3 normalWS)
 {
     float3 origin = UNITY_MATRIX_M._m03_m13_m23;
+    float solidBase = abs(normalWS.x) >= 0.5 ? _HD2D_SeeThroughVeilParams.y : 0.0;
     float veil = 1.0;
     for (int i = 0; i < 4; i++)
     {
         float4 lo = _HD2D_SeeThroughVeilMin[i];
         bool inside = lo.w > 0.0 && all(origin >= lo.xyz) && all(origin <= _HD2D_SeeThroughVeilMax[i].xyz)
-            && positionWS.y >= lo.y + _HD2D_SeeThroughVeilParams.y;
+            && positionWS.y >= lo.y + solidBase;
         if (inside) veil = min(veil, lerp(1.0, _HD2D_SeeThroughVeilParams.x, lo.w));
     }
     return veil;

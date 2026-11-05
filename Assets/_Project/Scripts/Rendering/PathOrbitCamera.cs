@@ -28,7 +28,7 @@ namespace TeachersCat.Rendering
         [Header("构图")]
         [Tooltip("角色贴图的 PPU，用于换算放大倍率")]
         [SerializeField, Min(1)] private int _referencePpu = 32;
-        [SerializeField, Range(.5f, 12f)] private float _magnification = 1.4f;
+        [SerializeField, Range(.5f, 12f)] private float _magnification = 2f;
         [SerializeField, Range(-10f, 89f)] private float _pitch = 10f;
         [SerializeField, Range(-180f, 180f)] private float _yaw = 5f;
 
@@ -36,7 +36,7 @@ namespace TeachersCat.Rendering
         [Tooltip("勾选后玩家不能改变俯角与水平角，只能缩放")]
         [SerializeField] private bool _lockAngle = true;
         [Tooltip("玩家可调的放大倍率范围（最小、最大）")]
-        [SerializeField] private Vector2 _zoomRange = new(1.4f, 4f);
+        [SerializeField] private Vector2 _zoomRange = new(2f, 4f);
         [SerializeField, Min(0)] private float _orbitSensitivity = .2f;
         [SerializeField, Min(1.01f)] private float _zoomStep = 1.1f;
         [SerializeField] private bool _showOverlay = true;

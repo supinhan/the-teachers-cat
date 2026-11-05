@@ -16,6 +16,7 @@ Shader "HD2D/EnvLit"
         _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _PixelEdgeWidth ("Pixel Edge Width (screen px)", Range(0, 2)) = 1
         [Toggle] _SeeThrough ("See Through", Float) = 0
+        [Toggle] _NoLocalLight ("Ignore Local Lights", Float) = 0
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha Clip", Float) = 0
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
         [Toggle(_SPARKLE_ON)] _Sparkle ("Wet Sparkle", Float) = 0
@@ -42,6 +43,7 @@ Shader "HD2D/EnvLit"
             float4 _BaseColor;
             float _PixelEdgeWidth;
             float _SeeThrough;
+            float _NoLocalLight;
             float _AlphaClip;
             float _Cutoff;
             float _Sparkle;

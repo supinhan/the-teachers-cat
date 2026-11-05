@@ -31,8 +31,10 @@ namespace TeachersCat.Sandbox
             public GableSpec? Gable;                             // 朝街山墙屋顶，坡面与可踩的碰撞三角形重合
             public Vector2 Band;                                 // 游戏平面前后的碰撞带（本地 z），烟囱不放进去
 
-            // 不进入的房屋：立面前方的平台占的墙面（窗不开）与平台后面的阳台门（本地 x、y），见 FacadeLedgePlanner
-            public List<Rect> Reserved, Doors;
+            // 不进入的房屋：立面前方的平台占的墙面（窗不开）与窗台花槽要求开的窗（本地 x、y），见 FacadeLedgePlanner
+            public List<Rect> Reserved, Windows;
+            public bool Canopied;     // 一楼已有平台做的雨棚：店面不再加自己的雨棚
+            public List<Vector3> Entrances;   // 沿街房屋：立面把一楼入口的灯位写到这里（本地坐标），门边同时放一盏小壁灯
             // 不进入的房屋：楼层地面尽量对齐立面前方平台的顶面（FloorTargets：顶面高度 x、权重 y，见 PassableLevels，结果存在 FloorHeights）；
             // Courses 为阳台所在的楼板高度，立面在阳台石板下沿加一道横贯整面的石带
             public List<Vector2> FloorTargets;
@@ -443,7 +445,6 @@ namespace TeachersCat.Sandbox
                 // 阳台的楼板：石板下沿一道横贯整面的石带，阳台像是从楼板伸出来的
                 if (_h.Courses != null)
                     foreach (float c in _h.Courses) Course(c - .26f, .16f);
-                Balcony();
                 Cornice(y);
                 Roof(y + (_type == HouseType.Shack ? 0 : .3f));
                 Quoins(y);
@@ -511,7 +512,9 @@ namespace TeachersCat.Sandbox
                 if (close) Opening(holes, doorX, doorW, 0, 2.7f, Head.Arch, "Close", false, wallKey, Wall - .02f);
                 else if (arched) Opening(holes, doorX, doorW, 0, 2.6f, Head.Arch, "DoorArch", false, wallKey);
                 else Opening(holes, doorX, doorW, 0, 2.3f, Pick(Head.Plain, Head.Flat), "Door", false, wallKey);
-                if (!close) Step(doorX, doorW);
+                if (!close && !holes.Any(r => r.yMin < .05f)) { }
+                else if (!close) Step(doorX, doorW);
+                EnsureDoor(holes, wallKey);
                 GroundWindows(holes, wallKey, _random.Next(1, Mathf.Max(2, Mathf.RoundToInt(_w / 3f))));
                 Band(0, height, holes, wallKey);
                 Plinth(wallKey == "Rubble" ? .9f : .6f);
@@ -533,8 +536,25 @@ namespace TeachersCat.Sandbox
                     }
                     else Opening(holes, x, WindowWidth, 1f, 1.4f, Pick(Head.Plain, Head.Flat), FillFor(), true, _main);
                 }
+                EnsureDoor(holes, _main);
                 Band(0, height, holes, _main);
                 Plinth(.6f);
+            }
+
+            // 沿街房屋的门可能被立面前的平台挤掉：从中间往两边找一处空的墙开门，保证每栋楼一楼都有入口
+            private void EnsureDoor(List<Rect> holes, string wallKey)
+            {
+                if (_h.Entrances == null || holes.Any(r => r.yMin < .05f)) return;
+                const float w = 1f, h = 2.3f;
+                for (float d = 0; d <= _w / 2 - w / 2 - .4f; d += .25f)
+                    foreach (float x in new[] { d, -d })
+                    {
+                        var rect = new Rect(x - w / 2 - .1f, -.1f, w + .2f, h + .2f);
+                        if (ReservedHit(rect) || holes.Any(r => r.Overlaps(rect))) continue;
+                        Opening(holes, x, w, 0, h, Head.Flat, "Door", false, wallKey);
+                        Step(x, w);
+                        return;
+                    }
             }
 
             // 底层小窗：按自己的位置均分再抖动，避开已有洞口
@@ -552,6 +572,34 @@ namespace TeachersCat.Sandbox
             }
 
             // 店面：两端木壁柱、通长招牌带、大橱窗与一扇店门；酒馆为两扇橱窗夹中门，加挂灯与吊牌；一半店面有雨棚
+            // 一楼入口：门边一盏小壁灯，灯位在门前上方，照亮门和门前的路
+            private void Entrance(float cx, float w, float h)
+            {
+                if (_h.Entrances == null) return;
+                float x = cx + w / 2 + .3f;
+                if (x > _w / 2 - .2f) x = cx - w / 2 - .3f;
+                float y = Mathf.Min(h + .1f, 2.8f);
+                if (x > -_w / 2 + .2f && !ReservedHit(new Rect(x - .2f, y - .2f, .4f, .5f)))
+                {
+                    Box(new Vector3(.04f, .04f, .3f), new Vector3(x, y + .18f, _face - .15f), "Pipe");
+                    Box(new Vector3(.2f, .3f, .2f), new Vector3(x, y, _face - .3f), "Lamp");
+                }
+                _h.Entrances.Add(new Vector3(cx + _offset, y + .2f, _face - 1.2f));
+            }
+
+            private bool ReservedHit(Rect rect) => _h.Reserved != null && _h.Reserved.Any(r => r.Overlaps(rect));
+
+            // 从 preferred 开始往两边找门的位置：门和两侧留出的距离都不碰立面前的构件（挡路的墙深 3 米，紧贴它的门会被挡住）；都不行就用 preferred
+            private float FreeDoorX(float preferred, float min, float max, float width, float height)
+            {
+                const float clearance = .6f;
+                for (float d = 0; d <= max - min + 1e-3f; d += .25f)
+                    foreach (float x in new[] { preferred + d, preferred - d })
+                        if (x >= min - 1e-3f && x <= max + 1e-3f && !ReservedHit(new Rect(x - clearance, 0, width + 2 * clearance, height)))
+                            return x;
+                return preferred;
+            }
+
             private void ShopFront(float height, string wood, bool pub)
             {
                 const float fasciaBottom = 3f, pier = .35f;
@@ -561,31 +609,48 @@ namespace TeachersCat.Sandbox
                 Band(0, height, holes, _main);
 
                 float glassZ = _face + Recess + .02f;
+                float doorStart = float.NaN, doorEnd = float.NaN;
                 if (pub)
                 {
                     float door = 1.3f, mid = 0;
-                    Fill(x0, mid - door / 2 - .2f, .6f, fasciaBottom - .1f, "ShopGlass", glassZ);
-                    Fill(mid + door / 2 + .2f, x1, .6f, fasciaBottom - .1f, "ShopGlass", glassZ);
+                    Fill(x0, mid - door / 2 - .2f, .6f, fasciaBottom - .1f, _h.Canopied ? "ShopGlassGlow" : "ShopGlass", glassZ);
+                    Fill(mid + door / 2 + .2f, x1, .6f, fasciaBottom - .1f, _h.Canopied ? "ShopGlassGlow" : "ShopGlass", glassZ);
                     Fill(mid - door / 2, mid + door / 2, 0, 2.5f, "Door", glassZ + .1f);
+                    Entrance(mid, door, 2.5f);
                     foreach (float s in new[] { mid - door / 2 - .1f, mid + door / 2 + .1f })
                         Box(new Vector3(.2f, fasciaBottom, .3f), new Vector3(s, fasciaBottom / 2, _face + .1f), wood);
                     foreach (float s in new[] { -_w / 2 + pier / 2, _w / 2 - pier / 2 })
                         Box(new Vector3(.3f, .45f, .3f), new Vector3(s, 2.6f, _face - .4f), "Lamp");
-                    Box(new Vector3(.06f, .7f, .9f), new Vector3(_w / 2 - .6f, 4.4f, _face - .55f), "SignHang");
-                    Box(new Vector3(.1f, .1f, 1.1f), new Vector3(_w / 2 - .6f, 4.85f, _face - .55f), "Pipe");
+                    if (!ReservedHit(new Rect(_w / 2 - 1f, 3.9f, .8f, 1.1f)))
+                    {
+                        Box(new Vector3(.06f, .7f, .9f), new Vector3(_w / 2 - .6f, 4.4f, _face - .55f), "SignHang");
+                        Box(new Vector3(.1f, .1f, 1.1f), new Vector3(_w / 2 - .6f, 4.85f, _face - .55f), "Pipe");
+                    }
                 }
                 else
                 {
                     bool doorLeft = Chance(.5);
                     float doorW = 1.1f;
-                    float dx0 = doorLeft ? x0 : x1 - doorW, dx1 = dx0 + doorW;
+                    // 门优先在随机选的一侧；那里被挡路的墙或平台占了，就往店面中间挪到空处。门两边是橱窗
+                    float dx0 = FreeDoorX(doorLeft ? x0 : x1 - doorW, x0, x1 - doorW, doorW, 2.5f), dx1 = dx0 + doorW;
+                    doorStart = dx0;
+                    doorEnd = dx1;
                     Fill(dx0, dx1, 0, 2.5f, "Door", glassZ + .1f);
-                    float g0 = doorLeft ? dx1 + .15f : x0, g1 = doorLeft ? x1 : dx0 - .15f;
-                    Fill(g0, g1, .7f, fasciaBottom - .1f, "ShopGlass", glassZ);
-                    Box(new Vector3(.15f, fasciaBottom, .3f), new Vector3(doorLeft ? dx1 + .075f : dx0 - .075f, fasciaBottom / 2, _face + .1f), wood);
+                    Entrance((dx0 + dx1) / 2, doorW, 2.5f);
+                    string glass = _h.Canopied ? "ShopGlassGlow" : "ShopGlass";
+                    if (dx0 - x0 > .4f)
+                    {
+                        Fill(x0, dx0 - .15f, .7f, fasciaBottom - .1f, glass, glassZ);
+                        Box(new Vector3(.15f, fasciaBottom, .3f), new Vector3(dx0 - .075f, fasciaBottom / 2, _face + .1f), wood);
+                    }
+                    if (x1 - dx1 > .4f)
+                    {
+                        Fill(dx1 + .15f, x1, .7f, fasciaBottom - .1f, glass, glassZ);
+                        Box(new Vector3(.15f, fasciaBottom, .3f), new Vector3(dx1 + .075f, fasciaBottom / 2, _face + .1f), wood);
+                    }
                     if (_type == HouseType.Undertaker)
-                        Box(new Vector3(.65f, 1.9f, .3f), new Vector3(doorLeft ? x1 - .6f : x0 + .6f, .95f, _face - .3f), "WoodBlack");
-                    if (_type == HouseType.ShopDwelling && Chance(.5))
+                        Box(new Vector3(.65f, 1.9f, .3f), new Vector3(dx0 < 0 ? x1 - .6f : x0 + .6f, .95f, _face - .3f), "WoodBlack");
+                    if (_type == HouseType.ShopDwelling && Chance(.5) && !_h.Canopied)
                     {
                         Add(TexelBlock.Shape.Wedge, new Vector3(1.3f, .55f, _w - .4f), new Vector3(0, 2.45f + .275f, _face - .65f), "Awning", TexelBlock.Corner.BottomLeft, true);
                         // 雨棚前沿一排条纹垂边
@@ -596,11 +661,15 @@ namespace TeachersCat.Sandbox
                             Box(new Vector3(sw, sh, .02f), new Vector3(-sw * count / 2 + sw * (i + .5f), 2.45f - sh / 2 + .06f, _face - 1.31f), second ? "SpriteStripe2" : "SpriteStripe1");
                     }
                 }
-                Box(new Vector3(x1 - x0, .7f, .1f), new Vector3(0, .35f, glassZ), wood);
+                // 橱窗下的木板：在门洞处断开，门不能被挡住
+                float riserEnd = float.IsNaN(doorStart) ? x1 : doorStart;
+                Box(new Vector3(riserEnd - x0, .7f, .1f), new Vector3((x0 + riserEnd) / 2, .35f, glassZ), wood);
+                if (!float.IsNaN(doorEnd)) Box(new Vector3(x1 - doorEnd, .7f, .1f), new Vector3((doorEnd + x1) / 2, .35f, glassZ), wood);
                 foreach (float s in new[] { -_w / 2 + pier / 2, _w / 2 - pier / 2 })
                     Box(new Vector3(pier + .1f, fasciaBottom, .25f), new Vector3(s, fasciaBottom / 2, _face - .1f), wood);
                 Box(new Vector3(_w + .1f, height - fasciaBottom, .3f), new Vector3(0, (fasciaBottom + height) / 2, _face - .15f), wood);
-                Box(new Vector3(Mathf.Min(_w * .6f, 6f), .45f, .05f), new Vector3(0, (fasciaBottom + height) / 2, _face - .32f), "Sign");
+                if (!ReservedHit(new Rect(-Mathf.Min(_w * .6f, 6f) / 2, (fasciaBottom + height) / 2 - .25f, Mathf.Min(_w * .6f, 6f), .5f)))
+                    Box(new Vector3(Mathf.Min(_w * .6f, 6f), .45f, .05f), new Vector3(0, (fasciaBottom + height) / 2, _face - .32f), "Sign");
                 Box(new Vector3(_w + .3f, .12f, .45f), new Vector3(0, height + .06f, _face - .2f), wood);
             }
 
@@ -645,11 +714,16 @@ namespace TeachersCat.Sandbox
                 float sillShift = Jitter(.2f);
                 float density = .55f + .35f * _regularity;
 
+                // 窗台花槽要求的窗先开，其它窗避开它们
+                if (_h.Windows != null)
+                    foreach (var d in _h.Windows.Where(d => d.yMin >= y0 && d.yMin < y0 + height && d.yMax <= y0 + height - .15f))
+                        Opening(holes, d.center.x - _offset, d.width, d.yMin, d.height, Head.Plain, "WindowGlow", false, wallKey, Recess, true);   // 亮着的窗：平台的提示光由它解释
+
                 for (int i = 0; i < _bays.Length; i++)
                 {
                     if (_type == HouseType.Warehouse)
                     {
-                        if (i == _bays.Length / 2) Opening(holes, _bays[i], 1.4f, y0 + .1f, 2.3f, Head.Flat, "WoodDark", false, wallKey);
+                        if (i == _bays.Length / 2) Opening(holes, _bays[i], 1.2f, y0 + .8f, 1.3f, Head.Flat, "WoodDark", false, wallKey);   // 货窗：门只开在一楼
                         else if (Chance(.5)) Opening(holes, _bays[i], .7f, y0 + 1.1f, 1f, Head.Plain, FillFor(), true, wallKey);
                         continue;
                     }
@@ -671,11 +745,6 @@ namespace TeachersCat.Sandbox
                 }
                 if (holes.Count == 0)
                     Opening(holes, _bays[_bays.Length / 2], WindowWidth, y0 + baseSill, baseH, head, FillFor(), true, wallKey);
-                // 平台后面的阳台门：整扇落在这一层里的才开
-                if (_h.Doors != null)
-                    foreach (var d in _h.Doors.Where(d => d.yMin >= y0 - .4f && d.yMin < y0 + .4f && d.yMax <= y0 + height - .15f && !holes.Any(r => r.Overlaps(d))))
-                        Opening(holes, d.center.x - _offset, d.width, d.yMin, d.height, Head.Flat, "Door", false, wallKey, Recess, true);
-
                 Band(y0, y0 + height, holes, wallKey);
                 return head;
             }
@@ -692,8 +761,17 @@ namespace TeachersCat.Sandbox
             private void Course(float y, float height) =>
                 Box(new Vector3(_w + .1f, height, .12f), new Vector3(0, y, _face - .06f), "Trim");
 
-            private void Plinth(float height) =>
-                Box(new Vector3(_w, height, .08f), new Vector3(0, height / 2, _face - .04f), "Rubble");
+            // 勒脚：在落地的门洞处断开，门不能被挡住
+            private void Plinth(float height)
+            {
+                float x = -_w / 2;
+                foreach (var door in _allHoles.Where(r => r.yMin < .05f).OrderBy(r => r.xMin))
+                {
+                    if (door.xMin > x) Box(new Vector3(door.xMin - x, height, .08f), new Vector3((x + door.xMin) / 2, height / 2, _face - .04f), "Rubble");
+                    x = Mathf.Max(x, door.xMax);
+                }
+                if (x < _w / 2) Box(new Vector3(_w / 2 - x, height, .08f), new Vector3((x + _w / 2) / 2, height / 2, _face - .04f), "Rubble");
+            }
 
             private void Cornice(float y)
             {
@@ -890,31 +968,6 @@ namespace TeachersCat.Sandbox
             }
 
             // 阳台：住宅上层（不含顶层）约三成的房子挑一个空着的开间（或封死的窗）贴一整件阳台门，下面一块挑出的石板与两只石托
-            private void Balcony()
-            {
-                if (!Residential || _bayWidth < 2.1f || Levels.Count < 4 || _extra.NextDouble() > .35) return;
-                const float pw = 1.84f, ph = 2.19f;
-                var floors = Enumerable.Range(1, Levels.Count - 3).OrderBy(_ => _extra.Next()).ToList();
-                foreach (int f in floors)
-                {
-                    float y0 = Levels[f], y1 = Levels[f + 1];
-                    if (y1 - y0 < ph + .1f) continue;
-                    foreach (float x in _bays.OrderBy(_ => _extra.Next()))
-                    {
-                        var rect = new Rect(x - pw / 2, y0 - .15f, pw, ph);
-                        var probe = new Rect(rect.x - .15f, rect.y, rect.width + .3f, rect.height + .1f);
-                        if (rect.xMin < -_w / 2 + .3f || rect.xMax > _w / 2 - .3f) continue;
-                        if (_allHoles.Where(r => !_blocked.Contains(r)).Concat(_panels).Concat(_h.Reserved ?? new List<Rect>()).Any(r => r.Overlaps(probe))) continue;
-                        Box(new Vector3(pw, ph, .02f), new Vector3(x, y0 - .15f + ph / 2, _face - .04f), "SpriteBalcony");
-                        Box(new Vector3(pw + .16f, .14f, .32f), new Vector3(x, y0 - .22f, _face - .16f), "Trim");
-                        foreach (float s in new[] { -1f, 1f })
-                            Box(new Vector3(.18f, .26f, .22f), new Vector3(x + s * (pw / 2 - .1f), y0 - .42f, _face - .11f), "Trim");
-                        _panels.Add(rect);
-                        return;
-                    }
-                }
-            }
-
             // 招牌旗：店面、酒馆、殡葬店二层，约六成在空墙上平挂一面（自带挂杆），两只铁钩挂在墙上
             private void Banner()
             {
@@ -957,7 +1010,7 @@ namespace TeachersCat.Sandbox
                 }
 
                 // 晾衣杆：从楼上窗台伸出，挂两件衣物
-                if (Residential && Chance(.45))
+                if (Residential && Chance(.45) && _h.Reserved == null)
                 {
                     var windows = _allHoles.Where(r => r.yMin > GroundHeight && r.width < 1.3f).ToList();
                     int poles = Mathf.Min(windows.Count, _random.Next(1, 4));
@@ -1005,8 +1058,10 @@ namespace TeachersCat.Sandbox
             // 一个凹进的洞口：登记到层带（墙体碎块据此留空），洞内放玻璃、门或封死的石块，洞口上下加过梁与窗台
             private void Opening(List<Rect> holes, float cx, float w, float yb, float h, Head head, string fill, bool sill, string wallKey, float recess = Recess, bool forced = false)
             {
-                // 立面前方平台占的墙面不开窗（门窗都让位；阳台门本身 forced）
-                if (!forced && _h.Reserved != null && _h.Reserved.Any(r => r.Overlaps(new Rect(cx - w / 2 - .1f, yb - .1f, w + .2f, h + .2f)))) return;
+                // 立面前方平台占的墙面不开窗（门窗都让位；窗台花槽要求的窗 forced）
+                var wanted = new Rect(cx - w / 2 - .1f, yb - .1f, w + .2f, h + .2f);
+                if (!forced && _h.Reserved != null && _h.Reserved.Any(r => r.Overlaps(wanted))) return;
+                if (!forced && holes.Any(r => r.Overlaps(wanted))) return;
                 // 约三成的窗换成百叶窗（整件贴图自带窗楣与窗台，洞口按贴图里的玻璃缩到 0.84 × 1 米）
                 bool shutter = false;
                 if (fill == "Window" && sill && yb > .5f && _type is not (HouseType.Warehouse or HouseType.Shack) && _extra.NextDouble() < .3)
@@ -1025,6 +1080,7 @@ namespace TeachersCat.Sandbox
                 float yt = yb + h;
                 var hole = new Rect(cx - w / 2, yb, w, h);
                 holes.Add(hole);
+                if (yb < .05f && !sill) Entrance(cx, w, h);
                 _allHoles.Add(hole);
                 if (fill == "Blocked") _blocked.Add(hole);
                 if (fill == "Blocked") Fill(cx - w / 2, cx + w / 2, yb, yt, "Patch", _face + .06f);
@@ -1032,7 +1088,8 @@ namespace TeachersCat.Sandbox
                 if (shutter) Box(new Vector3(1.28f, 1.31f, .02f), new Vector3(cx, yb + .44f, _face - .03f), "SpriteShutter");
 
                 // 底层的窗约三成加一个条纹小雨棚：斜面贴墙，前沿挂一片条纹垂边
-                if (fill == "Window" && yb > .5f && yb < GroundHeight * _scale - 1.2f && (IsShop || Residential) && _extra.NextDouble() < .3)
+                if (fill == "Window" && yb > .5f && yb < GroundHeight * _scale - 1.2f && (IsShop || Residential) && _extra.NextDouble() < .3 && !_h.Canopied &&
+                    (_h.Reserved == null || !_h.Reserved.Any(r => r.Overlaps(new Rect(cx - .7f, yt - .7f, 1.4f, 1.4f)))))
                 {
                     bool second = _extra.NextDouble() < .5;
                     float aw = second ? 1.25f : 1.16f, ah = second ? .84f : .78f, ay = shutter ? yb + 1.1f : yt + .25f;

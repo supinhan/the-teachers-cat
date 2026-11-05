@@ -35,6 +35,7 @@ Material:
     m_Floats:
     - _AlphaClip: 0
     - _Cutoff: 0.5
+    - _NoLocalLight: 0
     - _PixelEdgeWidth: 1
     - _SeeThrough: 0
     - _Sparkle: 0

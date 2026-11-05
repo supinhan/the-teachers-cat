@@ -33,6 +33,8 @@ namespace TeachersCat.Sandbox
             public List<float> Levels;      // 各层地面（含 0），最后一项为墙顶
             public List<Block> Blocks;
             public List<(Vector3 Center, Vector3 Size)> SideWalls;
+            public Vector2? TalkWindow;     // 对话用的窗：在内墙上离这个位置（x、y）最近的空处开一扇亮着的窗
+            public List<Vector3> TalkWindows;   // 输出：开出来的窗的中心
         }
 
         private const float PlatformThickness = .4f, PartitionThickness = .2f, MinRoomDepth = 1.2f;
@@ -58,6 +60,7 @@ namespace TeachersCat.Sandbox
             private readonly List<Rect> _reserved = new();    // 墙面上走廊的门（x、y）：隔墙门窗洞与楼板线避开
             private readonly List<Rect> _openings = new();    // 向内开、看得到房间的门：隔墙在这里打通
             public readonly List<Vector3> Lights = new();     // 室内灯光（本地坐标）
+            private readonly List<Rect> _partitionHoles = new();   // 隔墙上的门窗洞：对话窗不能开在洞上
             private readonly float _w, _cx, _wall;            // _wall：楼梯井的后墙面（隔墙正面，或没有房间时的后墙）
             private readonly bool _bare, _rooms;
             private readonly string _shaft;
@@ -98,6 +101,7 @@ namespace TeachersCat.Sandbox
                 ShaftWalls();
                 if (_rooms) Rooms();
                 else BackWallStoreys();
+                TalkWindow();
                 ShaftGround();
                 ShaftLamps();
                 CeilingBeams();
@@ -105,6 +109,33 @@ namespace TeachersCat.Sandbox
             }
 
             // ---------- 楼梯井 ----------
+
+            // 对话用的窗：内墙上离目标最近、不压平台、门和洞口的地方，透光的窗加窗台和窗楣
+            private void TalkWindow()
+            {
+                if (_in.TalkWindow is not { } target || _in.TalkWindows == null) return;
+                const float w = 1f, h = 1.2f;
+                Vector2? best = null;
+                float bestDistance = float.MaxValue;
+                for (float x = _in.X0 + w / 2 + .3f; x <= _in.X1 - w / 2 - .3f; x += .25f)
+                for (float y = Mathf.Max(.9f, target.y - 3); y <= Mathf.Min(_in.Top - 1f, target.y + 3); y += .25f)
+                {
+                    var rect = new Rect(x - w / 2 - .15f, y - h / 2 - .15f, w + .3f, h + .3f);
+                    if (_reserved.Concat(_openings).Concat(_partitionHoles).Any(r => r.Overlaps(rect))) continue;
+                    if (_solid.Any(o => o.Intersects(new Bounds(new Vector3(x, y, _wall - .12f), new Vector3(rect.width, rect.height, .2f))))) continue;
+                    float distance = Vector2.Distance(new Vector2(x, y), target);
+                    if (distance >= bestDistance) continue;
+                    bestDistance = distance;
+                    best = new Vector2(x, y);
+                }
+                if (best is not { } at) return;
+                Box(new Vector3(w, h, .04f), new Vector3(at.x, at.y, _wall - .09f), "WindowGlow");
+                Box(new Vector3(w + .2f, .08f, .14f), new Vector3(at.x, at.y - h / 2 - .04f, _wall - .07f), "WoodDark");
+                Box(new Vector3(w + .2f, .1f, .14f), new Vector3(at.x, at.y + h / 2 + .05f, _wall - .07f), "WoodDark");
+                _reserved.Add(new Rect(at.x - w / 2 - .1f, at.y - h / 2 - .1f, w + .2f, h + .2f));
+                _solid.Add(new Bounds(new Vector3(at.x, at.y, _wall - .08f), new Vector3(w + .2f, h + .2f, .16f)));
+                _in.TalkWindows.Add(new Vector3(at.x, at.y, _wall - .15f));
+            }
 
             // 侧墙在楼梯井段与隔墙正面通高一种墙面，不按楼层换色；地面一圈踢脚
             private void ShaftWalls()
@@ -588,6 +619,7 @@ namespace TeachersCat.Sandbox
                     if (b - a > .01f) holes.Add(new Rect(o.xMin, a, o.width, b - a));
                 }
 
+                _partitionHoles.AddRange(holes);
                 float x = _in.X0;
                 foreach (var hole in holes.OrderBy(r => r.xMin))
                 {
