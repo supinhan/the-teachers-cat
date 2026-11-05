@@ -25,7 +25,7 @@ namespace TeachersCat.Rendering
             float horizonFade = SmoothStep(0f, .05f, tilted.y);
             if (horizonFade <= 0f) return 0f;
 
-            float h = Mathf.Max(tilted.y, 1e-3f);
+            float h = Mathf.Max(tilted.y, 0f) + .1f;   // 与 HD2D/Sky 的 kCloudHorizonLift 一致
             var plane = new Vector2(tilted.x, tilted.z) / h;
             float footprint = blockAngle / Mathf.Max(h * h, 1e-5f) * scale;
             float cirrusFootprint = footprint * 1.32f;

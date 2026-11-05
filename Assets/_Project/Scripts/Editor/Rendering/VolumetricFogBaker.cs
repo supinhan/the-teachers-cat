@@ -49,6 +49,7 @@ namespace TeachersCat.Editor
             _bakeAt = -1;
             foreach (var fog in Object.FindObjectsByType<VolumetricFog>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
+                if (!fog.UsesBake) continue;
                 var scene = fog.gameObject.scene;
                 if (string.IsNullOrEmpty(scene.path)) continue;
                 if (!TryRegion(StaticShadowBaker.CollectBlocks(scene), fog.ShaftTexelsPerMeter, out Vector2 origin, out Vector2Int size)) continue;

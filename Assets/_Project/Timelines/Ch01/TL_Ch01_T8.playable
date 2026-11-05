@@ -101,6 +101,7 @@ MonoBehaviour:
     exposedName: a6164ba2d6bcaf943aa079053002d642
     defaultValue: {fileID: 0}
   Blend: 1.5
+  Zoom: 1.25
 --- !u!114 &-4250309041961157763
 MonoBehaviour:
   m_ObjectHideFlags: 1

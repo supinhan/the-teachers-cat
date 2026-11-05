@@ -58,6 +58,15 @@ namespace TeachersCat.Gameplay
             _director.Play();
         }
 
+        /// <summary>停止演出并记为已触发，演出锁定与画面淡出随之解除；角色留在区域内也不再播放。</summary>
+        public void Skip()
+        {
+            if (_director) _director.Stop();
+            _fired = true;
+            _pending = false;
+            _inside = _player && _zone && _zone.bounds.Contains(_player.position);
+        }
+
         /// <summary>停止演出并重新待命；角色此刻若在区域内，下一帧即重新触发。</summary>
         public void Rearm()
         {

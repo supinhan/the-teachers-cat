@@ -16,6 +16,8 @@ namespace TeachersCat.Gameplay
         [SerializeField, Range(1, 5)] private int _chapterId = 1;
         [SerializeField] private GameplayPath _path;
         [SerializeField] private Transform _spawnTransform;
+        [Tooltip("开场演出的触发区；跳到开始游玩（M）时重开本章并跳过它")]
+        [SerializeField] private ChapterTrigger _opening;
 
         private bool _entryAttempted;
         private bool _hasChapter;
@@ -50,10 +52,20 @@ namespace TeachersCat.Gameplay
             if (!_entryAttempted) EnterChapter();
         }
 
-        // 重开键：按上次进入时的出生点重开本章，不读写存档。
+        // 重开键：按上次进入时的出生点重开本章，不读写存档；M 重开后跳过开场演出。
         private void Update()
         {
-            if (_hasChapter && GameServices.Input.RestartPressed) RestartChapter();
+            if (!_hasChapter) return;
+            if (GameServices.Input.SkipToPlayPressed) SkipToPlay();
+            else if (GameServices.Input.RestartPressed) RestartChapter();
+        }
+
+        /// <summary>重开本章并跳过开场演出，回到开始游玩时：猫在出生点，可以操作。</summary>
+        public bool SkipToPlay()
+        {
+            if (!RestartChapter()) return false;
+            if (_opening) _opening.Skip();
+            return true;
         }
 
         public bool EnterChapter() => EnterChapter(_gameConfig, _chapterDatabase, _chapterId, _path, _spawnTransform);

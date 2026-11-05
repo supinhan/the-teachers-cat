@@ -31,6 +31,8 @@ namespace TeachersCat.Rendering
         [SerializeField] private VolumetricFog _fog;
         [Tooltip("受光雾色中方向光颜色所占的比例")]
         [SerializeField, Range(0, 1)] private float _fogLightTint = .35f;
+        [Tooltip("按到相机的距离加雾。关掉后镜头拉远时猫前面不会变灰，远景的雾由体积雾负责")]
+        [SerializeField] private bool _distanceFog = true;
 
         [Header("地平线")]
         [Tooltip("指定后，天空地平线每帧取相机看到的地面轮廓，镜头升降时两者始终重合；为空时使用下面的固定仰角")]
@@ -168,7 +170,7 @@ namespace TeachersCat.Rendering
             RenderSettings.ambientSkyColor = Desaturate(Color.Lerp(_dusk.AmbientSky, _night.AmbientSky, t));
             RenderSettings.ambientEquatorColor = Desaturate(Color.Lerp(_dusk.AmbientEquator, _night.AmbientEquator, t));
             RenderSettings.ambientGroundColor = Desaturate(Color.Lerp(_dusk.AmbientGround, _night.AmbientGround, t));
-            RenderSettings.fog = true;
+            RenderSettings.fog = _distanceFog;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = fogColor;
             RenderSettings.fogDensity = Mathf.Lerp(_dusk.FogDensity, _night.FogDensity, t);

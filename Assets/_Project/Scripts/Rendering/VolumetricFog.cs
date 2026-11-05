@@ -14,7 +14,7 @@ namespace TeachersCat.Rendering
     {
         public const int MaxSlices = 8;
         private const int MaxWindow = 2048;     // 单层雾图的最大边长（纹素）
-        private const int MaxAtlasRows = 8192;
+        private const int MaxAtlasRows = 9000;
         private const int WindowMargin = 2;
 
         [Tooltip("提供光源方向与扫动进度的静态阴影；为空时雾中没有光束")]
@@ -29,6 +29,8 @@ namespace TeachersCat.Rendering
         [Header("浓度")]
         [Tooltip("单层雾的最大不透明度")]
         [SerializeField, Range(0, 1)] private float _opacity = .2f;
+        [Tooltip("最远一层的不透明度，中间各层按顺序过渡，越往后越浓；小于 0 时各层相同")]
+        [SerializeField, Range(-1, 1)] private float _farOpacity = -1;
         [Tooltip("浓度分档数")]
         [SerializeField, Range(2, 8)] private int _levels = 4;
         [Tooltip("离地面多高时雾完全消失（米）")]
@@ -50,6 +52,16 @@ namespace TeachersCat.Rendering
         [Tooltip("朝光源看时雾的增亮程度")]
         [SerializeField, Range(0, .9f)] private float _forwardScatter = .25f;
 
+        [Header("不烘焙")]
+        [Tooltip("大于 0 时不烘焙光束，雾的高度按世界 y 淡出，到这个高度（米）完全消失：用于远处整片街区的雾")]
+        [SerializeField, Min(0)] private float _worldHeightFalloff;
+        [Tooltip("最近一层下沿离地的高度（米），往后逐层降低，最远一层贴地；只在不烘焙时生效")]
+        [SerializeField, Min(0)] private float _nearLift;
+        [Tooltip("离地雾层下沿上下摆动的幅度（米）")]
+        [SerializeField, Min(0)] private float _bottomSway = .5f;
+        [Tooltip("下沿往上渐变到全浓的高度（米）")]
+        [SerializeField, Min(.01f)] private float _bottomFade = 1.5f;
+
         [Header("烘焙结果（由编辑器写入）")]
         [SerializeField] private Texture2D _shaftAtlas;
         [SerializeField] private Vector2 _bakedOrigin;
@@ -67,6 +79,7 @@ namespace TeachersCat.Rendering
         public int ShaftTexelsPerMeter => _shaftTexelsPerMeter;
         public Texture2D ShaftAtlas => _shaftAtlas;
         public string BakedHash => _bakedHash;
+        public bool UsesBake => _worldHeightFalloff <= 0;
         /// <summary>按 z 升序、去掉多余项后的雾层位置（缓存，参数改变时更新）。</summary>
         public float[] Slices => _sorted ??= SortSlices();
 
@@ -126,7 +139,7 @@ namespace TeachersCat.Rendering
 
         private bool BakeMatches(float[] slices)
         {
-            if (!_shaftAtlas || _bakedSlices == null || _bakedSlices.Length != slices.Length || _bakedSize.x <= 0) return false;
+            if (!UsesBake || !_shaftAtlas || _bakedSlices == null || _bakedSlices.Length != slices.Length || _bakedSize.x <= 0) return false;
             for (int i = 0; i < slices.Length; i++)
                 if (Mathf.Abs(_bakedSlices[i] - slices[i]) > 1e-4f) return false;
             return true;
@@ -138,13 +151,13 @@ namespace TeachersCat.Rendering
             float[] slices = _sorted;
             bool baked = BakeMatches(slices);
             Shader.SetGlobalVector(ShaderIds.FogParams, new Vector4(_opacity, _levels, _heightFalloff, _texelsPerMeter));
-            Shader.SetGlobalVector(ShaderIds.FogNoise, new Vector4(1f / _noiseScale, _noiseStrength, _forwardScatter, 0));
-            Shader.SetGlobalVector(ShaderIds.FogWind, new Vector4(_wind.x * _texelsPerMeter, _wind.y * _texelsPerMeter, _frameRate, 0));
+            Shader.SetGlobalVector(ShaderIds.FogNoise, new Vector4(1f / _noiseScale, _noiseStrength, _forwardScatter, _worldHeightFalloff));
+            Shader.SetGlobalVector(ShaderIds.FogWind, new Vector4(_wind.x * _texelsPerMeter, _wind.y * _texelsPerMeter, _frameRate, _bottomSway));
             Shader.SetGlobalColor(ShaderIds.FogLitColor, _litColor);
             Shader.SetGlobalColor(ShaderIds.FogShadowColor, _shadowColor);
             Shader.SetGlobalTexture(ShaderIds.FogShaftAtlas, baked ? _shaftAtlas : Texture2D.blackTexture);
             Shader.SetGlobalVector(ShaderIds.FogShaftParams, new Vector4(_bakedOrigin.x, _bakedOrigin.y, _bakedTexelsPerMeter, baked ? 1 : 0));
-            Shader.SetGlobalVector(ShaderIds.FogShaftSize, new Vector4(_bakedSize.x, _bakedSize.y, slices.Length, 0));
+            Shader.SetGlobalVector(ShaderIds.FogShaftSize, new Vector4(_bakedSize.x, _bakedSize.y, slices.Length, _bottomFade));
         }
 
         /// <summary>
@@ -182,7 +195,8 @@ namespace TeachersCat.Rendering
                 if (k < count)
                 {
                     slices[k] = new Vector4(_windows[k].x, _windows[k].y, sorted[_order[k]], k * rows);
-                    bands[k] = new Vector4(baked ? _order[k] : -1, 0, 0, 0);
+                    float depth = total > 1 ? _order[k] / (total - 1f) : 0;
+                    bands[k] = new Vector4(baked ? _order[k] : -1, _farOpacity < 0 ? _opacity : Mathf.Lerp(_opacity, _farOpacity, depth), UsesBake ? 0 : _nearLift * (1 - depth), 0);
                 }
                 else
                 {

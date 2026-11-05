@@ -15,6 +15,7 @@ namespace TeachersCat.Core
         private readonly InputCommandQueue _queue = new();
         private readonly InputAction _negativeDirection = new("NegativeDirection", InputActionType.Button);
         private readonly InputAction _positiveDirection = new("PositiveDirection", InputActionType.Button);
+        private readonly InputAction _skipToPlay = new("SkipToPlay", InputActionType.Button);
         private bool _hasFocus = true;
         private bool _synchronizeAfterUpdate;
         private bool _disposed;
@@ -42,6 +43,9 @@ namespace TeachersCat.Core
             _positiveDirection.canceled += OnPositiveDirection;
             _negativeDirection.Enable();
             _positiveDirection.Enable();
+            // 调试：M 重开本章并跳过开场演出，直接回到开始游玩时
+            _skipToPlay.AddBinding("<Keyboard>/m");
+            _skipToPlay.Enable();
             _actions.Gameplay.Enable();
             _actions.DebugCamera.Enable();
         }
@@ -60,6 +64,8 @@ namespace TeachersCat.Core
                                    _actions.Gameplay.Jump.WasPressedThisFrame();
         public bool PausePressed => _actions.Gameplay.Pause.WasPressedThisFrame();
         public bool RestartPressed => GameplayEnabled && _hasFocus && _actions.Gameplay.Restart.WasPressedThisFrame();
+        /// <summary>重开本章并跳过开场演出；开场演出锁定玩法输入期间同样有效。</summary>
+        public bool SkipToPlayPressed => _hasFocus && _skipToPlay.WasPressedThisFrame();
         /// <summary>推进对白（空格或鼠标左键）；演出锁定期间同样有效。</summary>
         public bool AdvancePressed => _hasFocus && _actions.Gameplay.Advance.WasPressedThisFrame();
         public bool CameraOrbitHeld => _actions.DebugCamera.OrbitHold.IsPressed();
@@ -164,6 +170,7 @@ namespace TeachersCat.Core
             _positiveDirection.canceled -= OnPositiveDirection;
             _negativeDirection.Dispose();
             _positiveDirection.Dispose();
+            _skipToPlay.Dispose();
             _actions.Disable();
             // 生成包装类使用延迟销毁；编辑模式必须立即销毁运行时创建的输入资产。
             if (Application.isPlaying) _actions.Dispose();

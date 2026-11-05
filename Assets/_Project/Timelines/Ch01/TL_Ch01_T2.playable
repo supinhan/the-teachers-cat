@@ -135,8 +135,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5eabb1e25a9e49b0960c253ee206983d, type: 3}
   m_Name: TransformMoveClip
   m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.TransformMoveClip
-  From: {x: 30, y: 0.85, z: 0.3}
-  To: {x: 35, y: 0.85, z: 0.3}
+  From: {x: 30, y: 0.85, z: 1.3}
+  To: {x: 35, y: 0.85, z: -1.7}
   Ease: 0
 --- !u!114 &-3263394310399894988
 MonoBehaviour:
@@ -407,6 +407,7 @@ MonoBehaviour:
     exposedName: 3bba1a0867ee45a4383ddd7a9683e95d
     defaultValue: {fileID: 0}
   Blend: 2
+  Zoom: 1.25
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -8,7 +8,7 @@ namespace TeachersCat.Rendering
     /// 默认侧视方向固定（水平角以 _fixedSide 为 0°），路径倾斜或转弯时镜头朝向不变，只跟随位置；
     /// 勾选 _followPathDirection 后改为以当前路径的相机侧为 0°，并在 _sideBlendTime 内平滑过渡。
     /// 相机距离由屏幕放大倍率（1 个角色像素对应的屏幕像素数）换算。
-    /// 操作：按住鼠标右键拖动旋转，滚轮缩放。左上角显示当前数值。
+    /// 操作：滚轮在 _zoomRange 内缩放；默认锁定角度（_lockAngle），取消勾选后按住鼠标右键拖动旋转。左上角显示当前数值。
     /// 正式相机将由 Cinemachine 路径相机取代。
     /// </summary>
     [DefaultExecutionOrder(100), RequireComponent(typeof(Camera))]
@@ -28,17 +28,18 @@ namespace TeachersCat.Rendering
         [Header("构图")]
         [Tooltip("角色贴图的 PPU，用于换算放大倍率")]
         [SerializeField, Min(1)] private int _referencePpu = 32;
-        [SerializeField, Range(.5f, 12f)] private float _magnification = 3f;
-        [SerializeField, Range(-10f, 89f)] private float _pitch = 20f;
-        [SerializeField, Range(-180f, 180f)] private float _yaw;
+        [SerializeField, Range(.5f, 12f)] private float _magnification = 2f;
+        [SerializeField, Range(-10f, 89f)] private float _pitch = 10f;
+        [SerializeField, Range(-180f, 180f)] private float _yaw = 5f;
 
         [Header("操作")]
+        [Tooltip("勾选后玩家不能改变俯角与水平角，只能缩放")]
+        [SerializeField] private bool _lockAngle = true;
+        [Tooltip("玩家可调的放大倍率范围（最小、最大）")]
+        [SerializeField] private Vector2 _zoomRange = new(2f, 4f);
         [SerializeField, Min(0)] private float _orbitSensitivity = .2f;
         [SerializeField, Min(1.01f)] private float _zoomStep = 1.1f;
         [SerializeField] private bool _showOverlay = true;
-
-        private const float MinMagnification = .5f;
-        private const float MaxMagnification = 12f;
 
         private Camera _camera;
         private InputReader _input;
@@ -64,6 +65,7 @@ namespace TeachersCat.Rendering
         {
             _camera = GetComponent<Camera>();
             _input = GameServices.Input;
+            _magnification = Mathf.Clamp(_magnification, _zoomRange.x, _zoomRange.y);
         }
 
         private void Start() => _side = TargetSide();
@@ -92,7 +94,7 @@ namespace TeachersCat.Rendering
 
         private void HandleInput()
         {
-            if (_input.CameraOrbitHeld)
+            if (!_lockAngle && _input.CameraOrbitHeld)
             {
                 var delta = _input.CameraOrbitDelta;
                 _yaw = Mathf.Repeat(_yaw + delta.x * _orbitSensitivity + 180, 360) - 180;
@@ -101,7 +103,7 @@ namespace TeachersCat.Rendering
 
             float zoom = _input.CameraZoom;
             if (zoom != 0)
-                _magnification = Mathf.Clamp(_magnification * (zoom > 0 ? _zoomStep : 1 / _zoomStep), MinMagnification, MaxMagnification);
+                _magnification = Mathf.Clamp(_magnification * (zoom > 0 ? _zoomStep : 1 / _zoomStep), _zoomRange.x, _zoomRange.y);
         }
 
         private Vector3 TargetSide()
@@ -122,18 +124,24 @@ namespace TeachersCat.Rendering
             return Screen.height / (2 * tanHalfFov * _referencePpu * magnification);
         }
 
-        // 调试信息仅供开发使用，不进入字符串表。无背景，以 1 像素阴影保证可读性
+        // 调试信息仅供开发使用，不进入字符串表。左上角半透明底板，字号随分辨率缩放（1080p 下 22），画在其它界面之上
         private void OnGUI()
         {
-            if (!_showOverlay) return;
-            _overlayStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 16 };
-
-            string text = $"Magnification  {EffectiveMagnification:F2}x\nPitch  {_pitch:F0}°\nYaw  {_yaw:F0}°\nDistance  {_distance:F1} m";
-            var rect = new Rect(12, 10, 260, 100);
-            _overlayStyle.normal.textColor = new Color(0, 0, 0, .75f);
-            GUI.Label(new Rect(rect.x + 1, rect.y + 1, rect.width, rect.height), text, _overlayStyle);
+            if (!_showOverlay || Event.current.type != EventType.Repaint) return;
+            float scale = Mathf.Max(1, Screen.height / 1080f);
+            _overlayStyle ??= new GUIStyle(GUI.skin.label);
+            _overlayStyle.fontSize = Mathf.RoundToInt(22 * scale);
             _overlayStyle.normal.textColor = Color.white;
-            GUI.Label(rect, text, _overlayStyle);
+            GUI.depth = -200;
+
+            string text = $"Pitch  {_pitch:F0}°\nZoom  {EffectiveMagnification:F2}x\nYaw  {_yaw:F0}°\nDistance  {_distance:F1} m";
+            var size = _overlayStyle.CalcSize(new GUIContent(text));
+            var rect = new Rect(12 * scale, 10 * scale, size.x + 16 * scale, size.y + 8 * scale);
+            var color = GUI.color;
+            GUI.color = new Color(0, 0, 0, .55f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.Label(new Rect(rect.x + 8 * scale, rect.y + 4 * scale, size.x, size.y), text, _overlayStyle);
         }
     }
 }
