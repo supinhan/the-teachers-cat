@@ -238,6 +238,12 @@ namespace TeachersCat.Gameplay
         public bool IsGrounded { get; private set; }
         public bool IsJumping => _jumping;
         public float VerticalSpeed { get; private set; }
+        private float _stunRemaining;
+        /// <summary>眩晕中：不能移动和跳跃，仍受重力。</summary>
+        public bool StunActive => _stunRemaining > 0;
+        public float StunRemaining => _stunRemaining;
+        /// <summary>眩晕在本步结束；外层据此按当前真实按键重建输入。</summary>
+        public bool StunEndedThisStep { get; private set; }
         public long LastConsumedJumpSequence { get; private set; }
         public long ActionInstanceId { get; private set; }
         public bool JumpStartedThisStep { get; private set; }
@@ -275,8 +281,25 @@ namespace TeachersCat.Gameplay
             if (_crouchHeld != held) NotifyActivity();
             _crouchHeld = held;
         }
+        /// <summary>
+        /// 眩晕：立刻停止水平移动并清除输入；持续期间方向、跳跃、短冲一律丢弃，重力照常（上升中的速度归零）。
+        /// 结束时不恢复任何输入，由外层按当前真实按键重建。
+        /// </summary>
+        public void ApplyStun(float duration)
+        {
+            if (float.IsNaN(duration) || float.IsInfinity(duration) || duration <= 0) return;
+            _stunRemaining = 0;
+            ClearInput();
+            GroundSpeed = 0; AirHorizontalSpeed = 0; _lockedDirection = 0;
+            if (VerticalSpeed > 0) VerticalSpeed = 0;
+            ClearApex();
+            DashActive = DashFall = DashBlocked = false;
+            _bAvailable = false;
+            _stunRemaining = duration;
+        }
         public void AcceptMove(float move)
         {
+            if (StunActive) return;
             if (float.IsNaN(move) || float.IsInfinity(move)) return;
             float next = move > .01f ? 1 : move < -.01f ? -1 : 0;
             if (next != 0 || next != _move) NotifyActivity();
@@ -285,7 +308,7 @@ namespace TeachersCat.Gameplay
         /// <summary>只缓存合法方向的动作意图；能力与空冲次数一律在 BeginStep 鉴权。</summary>
         public void AcceptDash(int direction)
         {
-            if (direction != -1 && direction != 1) return;
+            if (direction != -1 && direction != 1 || StunActive) return;
             NotifyActivity();
             if (!AccelerationActive) _pendingDash = direction;
         }
@@ -293,7 +316,7 @@ namespace TeachersCat.Gameplay
         {
             if (sequence <= _lastSeenJump) return;
             _lastSeenJump = sequence;
-            if (_jumpHeld) return;
+            if (StunActive || _jumpHeld) return;
             NotifyActivity();
             _jumpHeld = true;
             // 短冲及专用下落期间只更新按住/去重历史，不能形成落地缓冲。
@@ -329,6 +352,7 @@ namespace TeachersCat.Gameplay
         }
         public void Reset(bool grounded)
         {
+            _stunRemaining = 0; StunEndedThisStep = false;
             CancelAcceleration();
             AccelerationElapsed = 0; AccelerationSpeed = 0;
             ClearInput();
@@ -359,6 +383,16 @@ namespace TeachersCat.Gameplay
             _stepDt = dt;
             _accelerationDepartureThisStep = false;
             IdleStretchStartedThisStep = false;
+            StunEndedThisStep = false;
+            if (StunActive)
+            {
+                _stunRemaining -= dt;
+                if (_stunRemaining <= .000001f)
+                {
+                    _stunRemaining = 0;
+                    StunEndedThisStep = true;
+                }
+            }
             // 即时减速表面在本步起点已经停止，保持旧 Normal 松键即开始 idle 计时。
             // 有限减速（冰面）仍须保留非零速度，不能把刹停步整段算作静止。
             if (IsGrounded && !AccelerationActive && !DashActive && !DashFall && _move == 0 && _groundSurface.Deceleration == 0)
@@ -491,6 +525,8 @@ namespace TeachersCat.Gameplay
         private float AdvanceGroundSpeed(float dt)
         {
             float target = _move * _config.WalkSpeed * _groundSurface.SpeedMultiplier;
+            // 湿滑：打滑时按反方向键立刻转身，不经过刹停。
+            if (GroundSpeed * target < 0 && _groundSurface.InstantReverse) GroundSpeed = 0;
             // 反向先用减速度刹停；同一步剩余时间再按加速度反向启动。
             if (GroundSpeed * target < 0)
             {
@@ -636,7 +672,7 @@ namespace TeachersCat.Gameplay
             CompleteIdleStretch(result);
         }
 
-        private bool IsIdleSafe() => _abilities.Contains(SkillIds.IdleStretch) && IsGrounded &&
+        private bool IsIdleSafe() => !StunActive && _abilities.Contains(SkillIds.IdleStretch) && IsGrounded &&
             !_jumping && !AccelerationActive && !DashActive && !DashFall && !_jumpHeld && !_crouchHeld &&
             _move == 0 && GroundSpeed == 0 && VerticalSpeed == 0 && !_hasBufferedJump && _pendingDash == 0;
 

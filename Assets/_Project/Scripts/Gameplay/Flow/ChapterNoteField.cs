@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using TeachersCat.Core;
+using UnityEngine;
+
+namespace TeachersCat.Gameplay
+{
+    /// <summary>
+    /// 一章的音符：猫碰到即收集（按距离判断，不依赖物理回调），被雷劈中时掉落一部分并散落在猫左右，可以捡回。
+    /// 章节重开时全部放回原位。计入 ChapterRun 与存档尚未实现。收集数先用屏幕左上角的占位数字显示。
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class ChapterNoteField : MonoBehaviour
+    {
+        [SerializeField] private Transform[] _notes = new Transform[0];
+        [SerializeField] private PlayerController _player;
+        [SerializeField] private PathFollower _follower;
+        [SerializeField] private ChapterDirector _chapter;
+        [SerializeField, Min(.05f), Tooltip("拾取半径（米），以猫身体中心计")] private float _radius = .7f;
+        [SerializeField, Tooltip("猫身体中心相对脚底的高度（米）")] private float _bodyHeight = .4f;
+        [SerializeField, Min(0), Tooltip("掉落后多久才能捡回（秒），不短于眩晕时长")] private float _pickupDelay = 1f;
+        [SerializeField, Min(0), Tooltip("掉落音符距墙的最小距离（米）")] private float _wallMargin = .4f;
+        [SerializeField] private Font _font;
+
+        private readonly List<int> _held = new();
+        private readonly System.Random _random = new();
+        private Vector3[] _origins;
+        private float[] _pickableAt;
+        private GUIStyle _style;
+
+        public int Held => _held.Count;
+        public int Total => _notes.Length;
+
+        private void Awake()
+        {
+            _origins = new Vector3[_notes.Length];
+            _pickableAt = new float[_notes.Length];
+            for (int i = 0; i < _notes.Length; i++)
+                if (_notes[i]) _origins[i] = _notes[i].position;
+        }
+
+        private void OnEnable()
+        {
+            if (_chapter) _chapter.Restarted += ResetNotes;
+        }
+
+        private void OnDisable()
+        {
+            if (_chapter) _chapter.Restarted -= ResetNotes;
+        }
+
+        private void ResetNotes()
+        {
+            _held.Clear();
+            for (int i = 0; i < _notes.Length; i++)
+            {
+                if (!_notes[i]) continue;
+                _notes[i].position = _origins[i];
+                _notes[i].gameObject.SetActive(true);
+                _pickableAt[i] = 0;
+            }
+        }
+
+        private void Update()
+        {
+            if (!_player) return;
+            Vector3 body = _player.transform.position + Vector3.up * _bodyHeight;
+            float radius2 = _radius * _radius;
+            for (int i = 0; i < _notes.Length; i++)
+            {
+                var note = _notes[i];
+                if (!note || !note.gameObject.activeSelf || Time.time < _pickableAt[i]) continue;
+                if ((body - note.position).sqrMagnitude > radius2) continue;
+                note.gameObject.SetActive(false);
+                _held.Add(i);
+            }
+        }
+
+        /// <summary>掉落 1 到当前全部音符；没有音符时不掉落。roll 为 [0, 1) 的随机数。</summary>
+        public void DropHeld(double roll)
+        {
+            int count = NoteDrop.Count(_held.Count, roll);
+            for (int k = 0; k < count; k++)
+            {
+                int last = _held.Count - 1;
+                int index = _held[last];
+                _held.RemoveAt(last);
+                var note = _notes[index];
+                if (!note) continue;
+                note.position = ScatterPosition(NoteDrop.Offset(_random.NextDouble()));
+                note.gameObject.SetActive(true);
+                _pickableAt[index] = Time.time + _pickupDelay;
+            }
+        }
+
+        // 沿路径偏移；中间有墙时停在墙前，保证音符捡得回来
+        private Vector3 ScatterPosition(float offset)
+        {
+            Vector3 feet = _player.transform.position;
+            Vector3 body = feet + Vector3.up * (_bodyHeight + .1f);
+            float distance = Mathf.Abs(offset);
+            if (!_follower || !_follower.HasPath) return body + Vector3.right * offset;
+            var path = _follower.Path;
+            Vector3 target = path.Evaluate(Mathf.Clamp(_follower.S + offset, 0, path.Length));
+            target.y = body.y;
+            Vector3 direction = target - body;
+            if (direction.sqrMagnitude < .0001f) return target;
+            distance = direction.magnitude;
+            direction /= distance;
+            if (Physics.Raycast(body, direction, out RaycastHit hit, distance + _wallMargin, ~0, QueryTriggerInteraction.Ignore))
+                distance = Mathf.Max(0, hit.distance - _wallMargin);
+            return body + direction * distance;
+        }
+
+        private void OnGUI()
+        {
+            if (!_player || _player.IsCutsceneControlled) return;
+            _style ??= new GUIStyle(GUI.skin.label) { font = _font, fontSize = 28, normal = { textColor = new Color(1f, .82f, .2f) } };
+            GUI.Label(new Rect(24, 16, 240, 44), "♪ " + Held, _style);
+        }
+    }
+}

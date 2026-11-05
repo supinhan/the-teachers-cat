@@ -135,6 +135,82 @@ MonoBehaviour:
     m_Key: ch01.t8.sub.02
     m_Metadata:
       m_Items: []
+  - m_Id: 774085813460992
+    m_Key: ch02.opening.door
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901504
+    m_Key: ch02.t1.01
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901505
+    m_Key: ch02.t1.02
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901506
+    m_Key: ch02.t2.01
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901507
+    m_Key: ch02.t2.02
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901509
+    m_Key: ch02.t3.01
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095808
+    m_Key: ch02.t3.02
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095809
+    m_Key: ch02.t3.03
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095810
+    m_Key: ch02.t3.04
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095811
+    m_Key: ch02.t3.05
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095812
+    m_Key: ch02.t4.01
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095813
+    m_Key: ch02.t4.02
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095814
+    m_Key: ch02.t4.03
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095815
+    m_Key: ch02.t4.04
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095816
+    m_Key: ch02.end.sub.01
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095817
+    m_Key: ch02.end.sub.02
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095818
+    m_Key: ch02.end.sub.03
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095819
+    m_Key: ch02.end.sub.04
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095820
+    m_Key: ch02.end.sub.05
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

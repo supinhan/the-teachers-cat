@@ -29,7 +29,9 @@ namespace TeachersCat.Gameplay
         private bool _cutscene;
         private bool _cutsceneChanged;
         private float _cutsceneMove;
+        private float _pendingStun;
         public bool IsReady => _ready;
+        public bool IsStunned => _rules != null && _rules.StunActive;
         /// <summary>演出控制中：玩家按键被丢弃，水平输入由演出给定，重力与碰撞照常模拟。</summary>
         public bool IsCutsceneControlled => _cutscene;
         public bool IsControlEnabled => _controlEnabled && _ready;
@@ -113,6 +115,7 @@ namespace TeachersCat.Gameplay
             SweptTriggerBox.ResetPlayer(this);
             _stepPrepared = false;
             _preparedMotion = default;
+            _pendingStun = 0;
             _passenger.ClearOwnStep();
             _passenger.CarryAllowed = false;
             _passenger.ClearSupport();
@@ -219,6 +222,12 @@ namespace TeachersCat.Gameplay
             _cutsceneMove = next;
         }
 
+        /// <summary>眩晕 duration 秒，在下一个模拟步生效：停止移动、清除输入，期间不能移动和跳跃，仍受重力。</summary>
+        public void Stun(float duration)
+        {
+            if (_ready && duration > 0 && !float.IsNaN(duration) && !float.IsInfinity(duration)) _pendingStun = duration;
+        }
+
         /// <summary>替换通用能力集合；授权策略由调用方负责。</summary>
         public void SetAbilities(ChapterAbilitySet abilities)
         {
@@ -280,6 +289,12 @@ namespace TeachersCat.Gameplay
                     _doubleTap.Reset(_input.Move);
                 }
             }
+            if (_pendingStun > 0)
+            {
+                _rules.ApplyStun(_pendingStun);
+                _doubleTap.Reset();
+                _pendingStun = 0;
+            }
             if (_cutscene) _rules.AcceptMove(_cutsceneMove);
             _rules.SetGroundSurface(_motor.GroundSurface);
             _wasGrounded = _rules.IsGrounded;
@@ -290,6 +305,13 @@ namespace TeachersCat.Gameplay
                 return;
             }
             _preparedMotion = _rules.BeginStep(Time.fixedDeltaTime);
+            // 眩晕结束：按当前真实按键恢复，从下一步起生效；不补发眩晕期间的边沿。
+            if (_rules.StunEndedThisStep && !_cutscene)
+            {
+                _rules.ClearInput(_input.Move, _input.JumpHeld);
+                _rules.SetCrouchHeld(_input.CrouchHeld);
+                _doubleTap.Reset(_input.Move);
+            }
             _motor.BeginMotionStep(Time.fixedDeltaTime);
             _passenger.PublishOwnStep(Time.fixedTime, transform.position, _follower.S,
                 _rules.HasSplitMotion ? _rules.FirstMotion : _preparedMotion,

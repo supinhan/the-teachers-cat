@@ -138,6 +138,82 @@ MonoBehaviour:
     m_Localized: Goodbye.
     m_Metadata:
       m_Items: []
+  - m_Id: 774085813460992
+    m_Localized: Where did this stray cat come from? Shoo, shoo!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901504
+    m_Localized: Poor little cat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901505
+    m_Localized: Aw, look how starving you are
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901506
+    m_Localized: What a downpour! Lucky I came home early
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901507
+    m_Localized: Or I'd have gotten drenched
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085930901509
+    m_Localized: Honey, the dog's barking
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095808
+    m_Localized: Some movements outside the window. Who's there? Come out!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095809
+    m_Localized: Don't worry dear, it's just some stray cat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095810
+    m_Localized: A stray cat? Shoo it away
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095811
+    m_Localized: Don't let it get in and mess up the curtains
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095812
+    m_Localized: Poor thing, where did you come from
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095813
+    m_Localized: With all this rain, hopefully you're not sick
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095814
+    m_Localized: Sorry, poor thing, all of today's charity bread is already gone
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095815
+    m_Localized: If you're starving, you'll have to look for food elsewhere
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095816
+    m_Localized: Hey little cat, it's raining harder and harder now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095817
+    m_Localized: There's still thunder... aren't you afraid?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095818
+    m_Localized: Aw, you look starving. Has it been a while since you last ate?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095819
+    m_Localized: Well then... come with me
+    m_Metadata:
+      m_Items: []
+  - m_Id: 774085935095820
+    m_Localized: Don't be afraid. This is your home now.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
