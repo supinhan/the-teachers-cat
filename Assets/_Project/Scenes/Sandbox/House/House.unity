@@ -48449,7 +48449,7 @@ MonoBehaviour:
   occlusionRadius: 0.06
   sampleCount: 32
   occlusionOffset: 0.05
-  scale: 0.93129253
+  scale: 0.9712905
   allowOffScreen: 1
   volumetricCloudOcclusion: 0
   occlusionRemapCurve:
@@ -91286,7 +91286,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1014630076}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: -0, y: 0.043619398, z: -0, w: 0.99904823}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -95204,6 +95204,7 @@ MonoBehaviour:
   - {fileID: 2800000, guid: cabec2cfdba1b124d9b9115948f90eb6, type: 3}
   - {fileID: 2800000, guid: 08aefffc02876664b8e984e0e6e87826, type: 3}
   - {fileID: 2800000, guid: c5e13421b284de1469a21cd218f58e0f, type: 3}
+  _shock: []
   _idleFps: 6
   _runFps: 12
   _runReferenceSpeed: 4.5
@@ -103299,7 +103300,7 @@ MonoBehaviour:
   _ditherSpread: 0.25
   _blend: 0
   _atlas: {fileID: 2800000, guid: 5aaa51ed4cf5c5f4087799c45597cea3, type: 3}
-  _bakedHash: 5fafd0e3b69758b91b69c2d251352a18
+  _bakedHash: b3f8831d16667c5691f2b77e018b08a6
 --- !u!1 &1320375661
 GameObject:
   m_ObjectHideFlags: 0

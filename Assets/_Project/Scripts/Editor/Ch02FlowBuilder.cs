@@ -520,7 +520,7 @@ namespace TeachersCat.Editor
 
             private Builder NewTimeline(string name, DirectorWrapMode wrap = DirectorWrapMode.None) => new(this, name, wrap);
 
-            private ChapterTrigger Trigger(Transform point, PlayableDirector director, Vector3 size, Vector3 center, bool requireGrounded)
+            private ChapterTrigger Trigger(Transform point, PlayableDirector director, Vector3 size, Vector3 center, bool requireGrounded, Transform requireInShot = null)
             {
                 var box = point.gameObject.AddComponent<BoxCollider>();
                 box.isTrigger = true;
@@ -532,13 +532,17 @@ namespace TeachersCat.Editor
                 so.FindProperty("_player").objectReferenceValue = _player;
                 so.FindProperty("_chapter").objectReferenceValue = _chapter;
                 so.FindProperty("_requireGrounded").boolValue = requireGrounded;
+                so.FindProperty("_requireInShot").objectReferenceValue = requireInShot;
+                so.FindProperty("_camera").objectReferenceValue = requireInShot ? _camera.GetComponent<Camera>() : null;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 return trigger;
             }
 
-            // 整列触发：猫不论从地面、屋内还是屋顶经过这一列都算走到（y 0–24）
-            private void ColumnTrigger(Transform point, PlayableDirector director) =>
-                Trigger(point, director, new Vector3(3, 24, 10), new Vector3(0, 12 - point.position.y, 0), true);
+            // 窗后人声的触发区：只罩住路线在这几列经过的高度（世界 y 从 bottom 到 top），进深 8 米；
+            // 猫在区域内落地、且说话的窗户出现在镜头画面内才开口
+            private void WindowTrigger(Transform point, PlayableDirector director, Transform window, float bottom, float top, float x0, float x1) =>
+                Trigger(point, director, new Vector3(x1 - x0, top - bottom, 8),
+                    new Vector3((x0 + x1) * .5f - point.position.x, (bottom + top) * .5f - point.position.y, 0), true, window);
 
             private Transform TriggerPoint(string prefix)
             {
@@ -556,14 +560,14 @@ namespace TeachersCat.Editor
             }
 
             // 对话：猫落地后触发，猫停下、镜头移到说话者，对白结束后交还操作与镜头
-            private void Conversation(string name, Transform focus, Transform point, float height, params (string key, Transform speaker)[] lines)
+            private void Conversation(string name, Transform focus, Transform point, (float bottom, float top, float x0, float x1) zone, float height, params (string key, Transform speaker)[] lines)
             {
                 var timeline = NewTimeline(name);
                 double end = timeline.Sequence(.6, 2.6, .2, DialogueStyle.Overhead, height, lines);
                 timeline.Player(0, end + .4, 0);
                 timeline.Focus(0, end + .8, focus, .8f);
                 timeline.Save();
-                ColumnTrigger(point, timeline.Director);
+                WindowTrigger(point, timeline.Director, lines[0].speaker, zone.bottom, zone.top, zone.x0, zone.x1);
             }
 
             private static void HoldAfterEnd(TimelineClip clip)
@@ -599,12 +603,13 @@ namespace TeachersCat.Editor
 
                 // 触发点 1：右边窗户后的人声
                 var w1 = this["Window_T1"];
-                Conversation("T1", this["Focus_T1"], TriggerPoint("Trigger_28_19"), WindowHeight + 1, ("ch02.t1.01", w1), ("ch02.t1.02", w1));
+                Conversation("T1", this["Focus_T1"], TriggerPoint("Trigger_28_19"), (0, 9, 27, 30), WindowHeight + 1, ("ch02.t1.01", w1), ("ch02.t1.02", w1));
 
-                // 触发点 2：地图未标记，放在屋顶小窗旁（第 47 列）
+                // 触发点 2：地图未标记，放在屋顶小窗旁（第 47 列）；路线在第 47 列只经过 4–7 米、看不到 17.5 米高的小窗，
+                // 区域向东延到猫爬上屋顶的第 54 列
                 var w2 = this["Window_T2"];
                 var point2 = NewTriggerPoint("Trigger_47_8_触发点2", new Vector3(47.5f, 16, Z(47.5f)));
-                Conversation("T2", this["Focus_T2"], point2, WindowHeight + 1, ("ch02.t2.01", w2), ("ch02.t2.02", w2));
+                Conversation("T2", this["Focus_T2"], point2, (0, 18, 46, 54), WindowHeight + 1, ("ch02.t2.01", w2), ("ch02.t2.02", w2));
 
                 // 触发点 3：狗吠 → 夫妇对话 → 窗户打开又关上 → 继续对话
                 var w3 = this["Window_T3"];
@@ -621,7 +626,7 @@ namespace TeachersCat.Editor
                 t3.Player(0, t + .4, 0);
                 t3.Focus(0, t + .8, this["Focus_T3"], .8f);
                 t3.Save();
-                ColumnTrigger(TriggerPoint("Trigger_99_12"), t3.Director);
+                WindowTrigger(TriggerPoint("Trigger_99_12"), t3.Director, w3, 0, 14, 98, 101);
 
                 // 触发点 4：教堂祭台前的神父
                 var priest = this["Priest"];
@@ -630,7 +635,7 @@ namespace TeachersCat.Editor
                 t4.Player(0, t4End + .4, 0);
                 t4.Focus(0, t4End + .8, this["Focus_T4"], .8f);
                 t4.Save();
-                Trigger(TriggerPoint("Trigger_201_15"), t4.Director, new Vector3(3, 8, 10), new Vector3(0, 2, 0), true);
+                Trigger(TriggerPoint("Trigger_201_15"), t4.Director, new Vector3(3, 8, 8), new Vector3(0, 2, 0), true);
 
                 // 结尾：小猫走到门外淋雨又退回（门外平地只有 2 米，加上湿滑多滑的 0.5 米也不能走下台阶，否则走不回来）→ 老师撑伞从右边走来，蹲下摸头
                 // → 黑屏四句字幕 → CG 留空（黑屏）→ 最后一句 → 保持黑屏（下一章跳转与通关存档暂不实现）
@@ -675,7 +680,7 @@ namespace TeachersCat.Editor
                 completion.FindProperty("_ending").objectReferenceValue = end.Director;
                 completion.FindProperty("_nextScene").stringValue = NextScene;
                 completion.ApplyModifiedPropertiesWithoutUndo();
-                Trigger(NewTriggerPoint("Trigger_End", new Vector3(220.5f, 3, Z(220.5f))), end.Director, new Vector3(1.5f, 6, 10), new Vector3(0, 2, 0), true);
+                Trigger(NewTriggerPoint("Trigger_End", new Vector3(220.5f, 3, Z(220.5f))), end.Director, new Vector3(1.5f, 6, 8), new Vector3(0, 2, 0), true);
             }
         }
     }

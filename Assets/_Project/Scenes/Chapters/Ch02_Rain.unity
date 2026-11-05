@@ -29560,7 +29560,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3, y: 8, z: 10}
+  m_Size: {x: 3, y: 8, z: 8}
   m_Center: {x: 0, y: 2, z: 0}
 --- !u!1 &566664358
 GameObject:
@@ -60261,6 +60261,9 @@ MonoBehaviour:
   _chapter: {fileID: 1715152439}
   _once: 1
   _requireGrounded: 1
+  _requireInShot: {fileID: 1708043112}
+  _camera: {fileID: 842248140}
+  _shotMargin: 0.05
 --- !u!65 &1091924149
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -60280,8 +60283,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3, y: 24, z: 10}
-  m_Center: {x: 0, y: -4, z: 0}
+  m_Size: {x: 8, y: 18, z: 8}
+  m_Center: {x: 2.5, y: -7, z: 0}
 --- !u!4 &1092212803
 Transform:
   m_ObjectHideFlags: 0
@@ -68460,6 +68463,9 @@ MonoBehaviour:
   _chapter: {fileID: 1715152439}
   _once: 1
   _requireGrounded: 1
+  _requireInShot: {fileID: 1944125964}
+  _camera: {fileID: 842248140}
+  _shotMargin: 0.05
 --- !u!65 &1226801207
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -68479,8 +68485,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3, y: 24, z: 10}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 3, y: 14, z: 8}
+  m_Center: {x: 0, y: -5, z: 0}
 --- !u!1 &1228128971
 GameObject:
   m_ObjectHideFlags: 0
@@ -100220,7 +100226,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.5, y: 6, z: 10}
+  m_Size: {x: 1.5, y: 6, z: 8}
   m_Center: {x: 0, y: 2, z: 0}
 --- !u!23 &1770242323
 MeshRenderer:
@@ -113388,6 +113394,9 @@ MonoBehaviour:
   _chapter: {fileID: 1715152439}
   _once: 1
   _requireGrounded: 1
+  _requireInShot: {fileID: 76607697}
+  _camera: {fileID: 842248140}
+  _shotMargin: 0.05
 --- !u!65 &2008848591
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -113407,8 +113416,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3, y: 24, z: 10}
-  m_Center: {x: 0, y: 7, z: 0}
+  m_Size: {x: 3, y: 9, z: 8}
+  m_Center: {x: 0, y: -0.5, z: 0}
 --- !u!23 &2011063165
 MeshRenderer:
   m_ObjectHideFlags: 0

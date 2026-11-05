@@ -153,7 +153,7 @@ namespace TeachersCat.Tests
             yield return StartPlaying();
             foreach (var (name, x, y) in new[]
                      {
-                         ("Trigger_28_19", 28.5f, .1f), ("Trigger_47_8", 47.5f, .1f), ("Trigger_99_12", 99.5f, .1f),
+                         ("Trigger_28_19", 28.5f, 8.1f), ("Trigger_47_8", 49.5f, 16.1f), ("Trigger_99_12", 99.5f, 8.1f),
                          ("Trigger_201_15", 201.5f, 9.5f), ("Trigger_End", 220.5f, 3.1f),
                      })
             {
@@ -168,6 +168,23 @@ namespace TeachersCat.Tests
                 yield return Fixed(3);
                 Assert.That(_player.IsCutsceneControlled, Is.False, $"{name} 跳过后应交还操作");
             }
+        }
+
+        // 窗后人声：触发区只罩住路线经过的高度；窗户不在画面里时不开口（第 47 列街上看不到 17.5 米高的屋顶小窗），爬上屋顶后才开口
+        [UnityTest]
+        public IEnumerator WindowTriggersWaitUntilTheWindowIsInShot()
+        {
+            yield return StartPlaying();
+            foreach (var name in new[] { "Trigger_28_19", "Trigger_47_8", "Trigger_99_12" })
+                Assert.That(Trigger(name).GetComponent<BoxCollider>().bounds.max.y, Is.LessThanOrEqualTo(18.01f), $"{name} 不应罩住整列");
+            var trigger = Trigger("Trigger_47_8");
+            Teleport(47.5f, .1f);
+            yield return Fixed(60);
+            Assert.That(_player.IsGrounded, Is.True);
+            Assert.That(trigger.HasFired, Is.False, "看不到窗户时不应触发");
+            Teleport(49.5f, 16.1f);
+            for (int i = 0; i < 200 && !trigger.HasFired; i++) yield return new WaitForFixedUpdate();
+            Assert.That(trigger.HasFired, Is.True, $"窗户进入画面后应触发，猫在 {_player.transform.position}");
         }
 
         [UnityTest]
