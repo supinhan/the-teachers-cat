@@ -19,6 +19,10 @@ MonoBehaviour:
     m_Key: ch01.title
     m_Metadata:
       m_Items: []
+  - m_Id: 774085280784384
+    m_Key: ch02.title
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

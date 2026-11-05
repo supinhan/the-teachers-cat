@@ -22,6 +22,10 @@ MonoBehaviour:
     m_Localized: Funeral
     m_Metadata:
       m_Items: []
+  - m_Id: 774085280784384
+    m_Localized: Thunder and rain
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
