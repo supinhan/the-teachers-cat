@@ -8,15 +8,16 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_House_LeavesA_Front
-  m_Shader: {fileID: 4800000, guid: bc08d39fdfbb4609b5f0ac0992cc1868, type: 3}
+  m_Shader: {fileID: 4800000, guid: 178fadf699f7428298e11e6c26c54189, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _ALPHATEST_ON
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2450
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -27,10 +28,18 @@ Material:
         m_Texture: {fileID: 2800000, guid: 7c1a3e5b9d204f6a8b1c2d3e4f5a6b26, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _SparkleMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AlphaClip: 1
     - _Cutoff: 0.5
     - _PixelEdgeWidth: 1
+    - _SeeThrough: 0
+    - _Sparkle: 0
+    - _SparkleStrength: 2.5
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

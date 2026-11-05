@@ -15,7 +15,8 @@ MonoBehaviour:
   m_Active: 1
   _compositeShader: {fileID: 4800000, guid: 9b3d7eb6f4a84c2dae5f60718293a4b5, type: 3}
   _event: 400
-  _overPlayPlane: 0.5
+  _overPlayPlane: 0.3
+  _backLayerScale: 0.5
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0

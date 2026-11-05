@@ -1,5 +1,5 @@
 // 遮挡物图层的合成（由 OccluderLayerFeature 绘制）：图层为预乘颜色 + 不透明度，另一张存线性深度与覆盖（多重采样解析后相除）。
-// 场景表面比图层更近处不叠；其余按模板分两次：盖在透视标记（模板第 0 位为 1：猫、猫所在房屋的正面墙）上时不透明度不超过给定值，其它地方原样叠上。
+// 场景表面比图层更近处不叠；第二层乘 _HD2D_OccluderLayerScale；其余按模板分两次：盖在透视标记（模板第 0 位为 1：猫、猫所在房屋的正面墙）上时不透明度不超过给定值，其它地方原样叠上。
 Shader "HD2D/OccluderComposite"
 {
     SubShader
@@ -17,6 +17,7 @@ Shader "HD2D/OccluderComposite"
         TEXTURE2D(_HD2D_OccluderColor);
         TEXTURE2D(_HD2D_OccluderDepth);
         float _HD2D_OccluderOverPlayPlane;
+        float _HD2D_OccluderLayerScale;   // 第二层叠回时的不透明度倍率（第一层为 1）
 
         struct Varyings
         {
@@ -39,7 +40,7 @@ Shader "HD2D/OccluderComposite"
             float layerDepth = depth.r / max(depth.g, 1e-4);
             float sceneDepth = LinearEyeDepth(SampleSceneDepth(positionCS.xy / _ScaledScreenParams.xy), _ZBufferParams);
             clip(sceneDepth - layerDepth + 0.05);   // 场景表面在前
-            return layer * min(1.0, opacity / layer.a);   // 不透明度不超过给定值；图层里已半透明的部分不再叠乘
+            return layer * min(1.0, opacity / layer.a) * _HD2D_OccluderLayerScale;   // 不透明度不超过给定值；图层里已半透明的部分不再叠乘
         }
         ENDHLSL
 

@@ -11,6 +11,7 @@ namespace TeachersCat.Sandbox
     /// 每栋按楼层切成层带、按开间开出凹进的门窗洞，输出以房屋本地坐标表示的部件列表（x 居中，y 自地面，z 居中，朝镜头的正面在 -z）。
     /// 规律取自 1868–1871 年格拉斯哥旧城照片：窗少墙多（窗洞约占墙面 1/5），越老越穷越不整齐，底层不与上层对齐，住宅多为平过梁，
     /// 拱窗只在店面与较体面的楼上；山墙与侧墙为实墙，屋顶有粗烟囱、阶梯山墙与冲破檐口的老虎窗。
+    /// 建筑补充的整件贴图（另一路随机数）：部分窗换成百叶窗、底层窗与店面雨棚加条纹垂边、店面二层挂招牌旗、住宅上层少数开阳台。
     /// </summary>
     public static class FacadePlanner
     {
@@ -29,12 +30,21 @@ namespace TeachersCat.Sandbox
             public List<(Vector3 Center, Vector3 Size)> Shell;   // 要复制的外壳方块（本地坐标）
             public GableSpec? Gable;                             // 朝街山墙屋顶，坡面与可踩的碰撞三角形重合
             public Vector2 Band;                                 // 游戏平面前后的碰撞带（本地 z），烟囱不放进去
+
+            // 不进入的房屋：立面前方的平台占的墙面（窗不开）与平台后面的阳台门（本地 x、y），见 FacadeLedgePlanner
+            public List<Rect> Reserved, Doors;
+            // 不进入的房屋：楼层地面尽量对齐立面前方平台的顶面（FloorTargets：顶面高度 x、权重 y，见 PassableLevels，结果存在 FloorHeights）；
+            // Courses 为阳台所在的楼板高度，立面在阳台石板下沿加一道横贯整面的石带
+            public List<Vector2> FloorTargets;
+            public float[] FloorHeights;
+            public List<float> Courses;
         }
 
-        /// <summary>可踩的山墙屋顶：碰撞三角形的顶点高度、坡度（高/水平距离）、总跨度，以及屋顶后端（本地 z）。</summary>
+        /// <summary>可踩的山墙屋顶：碰撞三角形的顶点高度、坡度（高/水平距离）、总跨度、屋顶后端（本地 z），
+        /// 以及前檐挑出立面的长度（猫走在立面前方时挑到路的前沿，0 为默认 0.3 米）。</summary>
         public struct GableSpec
         {
-            public float Apex, Slope, Span, Back;
+            public float Apex, Slope, Span, Back, FrontOverhang;
         }
 
         public struct Part
@@ -180,18 +190,134 @@ namespace TeachersCat.Sandbox
         /// </summary>
         public static List<Part> PlanPassable(HouseInput house, HouseType type, out List<float> levels)
         {
+            if (house.FloorHeights == null) PassableLevels(ref house, type);
+            var random = new System.Random(StableHash(house.Name) + house.SeedOffset * 7919);
+            var parts = new List<Part>();
+            var builder = new Builder(parts, house, type, house.Width, 0, house.FloorHeights.Length, house.Gable != null, random.Next(), true);
+            builder.Build();
+            levels = builder.Levels;
+            return parts;
+        }
+
+        /// <summary>
+        /// 可穿过房屋的层高（PlanPassable 之前调用，立面前方的平台据此分类）：有山墙时先由山墙推出墙顶。
+        /// 没有 FloorTargets 时按常规层高等比缩放到墙顶；有时在 n−1…n+1 层里按动态规划（0.05 米一格）选各层层高——底层 3–4.4 米（店面不低于 3.6 米、棚屋 2.6 米）、
+        /// 楼上 2.8–4 米——让楼层地面尽量落在平台顶面上（离得越近得分越高，0.35 米外不算，按平台宽加权），偏离常规层高扣分；层数不变时略加分。
+        /// 结果写入 house.FloorHeights（与 house.Stack），返回各层地面高度（含 0）与墙顶。
+        /// </summary>
+        public static List<float> PassableLevels(ref HouseInput house, HouseType type)
+        {
             if (house.Gable is { } g)
             {
                 float lift = .18f / Mathf.Cos(Mathf.Atan(g.Slope));
                 house.Stack = g.Apex - lift - g.Slope * house.Width / 2 - .3f;
             }
-            var random = new System.Random(StableHash(house.Name) + house.SeedOffset * 7919);
-            var parts = new List<Part>();
-            var builder = new Builder(parts, house, type, house.Width, 0, FloorsFor(house.Stack + CorniceHeight), house.Gable != null, random.Next(), true);
-            builder.Build();
-            levels = builder.Levels;
-            return parts;
+            float stack = house.Stack;
+            int n0 = FloorsFor(stack + CorniceHeight);
+            float[] heights = ScaledHeights(type, n0, stack);
+            if (house.FloorTargets is { Count: > 0 } targets)
+            {
+                float bestScore = float.MinValue;
+                for (int n = Mathf.Max(1, n0 - 1); n <= n0 + 1; n++)
+                {
+                    var aligned = AlignFloors(type, n, stack, targets, out float score);
+                    if (aligned == null) continue;
+                    if (n == n0) score += .5f;
+                    if (score > bestScore) { bestScore = score; heights = aligned; }
+                }
+            }
+            house.FloorHeights = heights;
+            var levels = new List<float> { 0 };
+            float y = 0;
+            foreach (float h in heights) levels.Add(y += h);
+            levels[^1] = stack;
+            return levels;
         }
+
+        private static float[] ScaledHeights(HouseType type, int n, float stack)
+        {
+            var nominal = Sequence(type, n).Select(f => NominalHeight(type, f)).ToArray();
+            float k = stack / nominal.Sum();
+            return nominal.Select(h => h * k).ToArray();
+        }
+
+        private static float[] AlignFloors(HouseType type, int n, float stack, List<Vector2> targets, out float score)
+        {
+            const float step = .05f, lambda = .15f, reach = .35f;
+            score = float.MinValue;
+            var nominal = ScaledHeights(type, n, stack);
+            bool shop = type is HouseType.ShopDwelling or HouseType.PublicHouse or HouseType.Undertaker;
+            Vector2 Limits(int i) => i == 0 ? new Vector2(type == HouseType.Shack ? 2.6f : shop ? 3.6f : 3f, 4.4f) : new Vector2(2.8f, 4f);
+            bool Fits(int i, float h) { var l = Limits(i); return h >= l.x - 1e-3f && h <= l.y + 1e-3f; }
+            float Cost(int i, float h) => lambda * (h - nominal[i]) * (h - nominal[i]);
+            float Gain(float l) => targets.Sum(t => t.y * Mathf.Max(0, 1 - Mathf.Abs(t.x - l) / reach));
+            if (n == 1)
+            {
+                if (!Fits(0, stack)) return null;
+                score = -Cost(0, stack);
+                return new[] { stack };
+            }
+            int m = Mathf.FloorToInt(stack / step);
+            var dp = new float[n, m + 1];
+            var from = new int[n, m + 1];
+            for (int k = 0; k < n; k++)
+                for (int j = 0; j <= m; j++) dp[k, j] = float.MinValue;
+            // dp[k, j]：第 k 层地面（k ≥ 1）在第 j 格时，前 k 层的最高得分
+            for (int j = 1; j <= m; j++)
+                if (Fits(0, j * step)) dp[1, j] = Gain(j * step) - Cost(0, j * step);
+            for (int k = 2; k < n; k++)
+                for (int j = 1; j <= m; j++)
+                {
+                    float gain = Gain(j * step);
+                    for (int i = 1; i < j; i++)
+                    {
+                        if (dp[k - 1, i] == float.MinValue) continue;
+                        float h = (j - i) * step;
+                        if (!Fits(k - 1, h)) continue;
+                        float v = dp[k - 1, i] + gain - Cost(k - 1, h);
+                        if (v > dp[k, j]) { dp[k, j] = v; from[k, j] = i; }
+                    }
+                }
+            int last = -1;
+            for (int j = 1; j <= m; j++)
+            {
+                if (dp[n - 1, j] == float.MinValue) continue;
+                float h = stack - j * step;
+                if (!Fits(n - 1, h)) continue;
+                float v = dp[n - 1, j] - Cost(n - 1, h);
+                if (v > score) { score = v; last = j; }
+            }
+            if (last < 0) return null;
+            var levels = new float[n + 1];
+            levels[n] = stack;
+            for (int k = n - 1, j = last; k >= 1; k--) { levels[k] = j * step; j = from[k, j]; }
+            return Enumerable.Range(0, n).Select(i => levels[i + 1] - levels[i]).ToArray();
+        }
+
+        private static List<Floor> Sequence(HouseType type, int floors)
+        {
+            var list = new List<Floor> { Floor.Ground };
+            for (int i = 1; i < floors; i++)
+            {
+                list.Add(type switch
+                {
+                    HouseType.Shack => Floor.ShackUpper,
+                    HouseType.Warehouse => Floor.WarehouseUpper,
+                    HouseType.Terrace => Floor.Standard,
+                    _ => floors == 2 ? Floor.Standard : i == 1 ? Floor.Principal : i == floors - 1 ? Floor.Top : Floor.Standard,
+                });
+            }
+            return list;
+        }
+
+        private static float NominalHeight(HouseType type, Floor floor) => floor switch
+        {
+            Floor.Ground => type == HouseType.Shack ? 3f : GroundHeight,
+            Floor.Principal => PrincipalHeight,
+            Floor.Top => TopHeight,
+            Floor.ShackUpper => 2.6f,
+            _ => StandardHeight,
+        };
 
         private static List<float> SplitWidths(float width, HouseType type, System.Random random)
         {
@@ -235,6 +361,9 @@ namespace TeachersCat.Sandbox
             private readonly bool _pitched, _better, _whole;
             private readonly string _main;
             private readonly List<Rect> _allHoles = new();
+            // 建筑补充（百叶窗、条纹雨棚、招牌旗、阳台）另用一路随机数，不打乱原有立面；_panels 为这些整件贴图占的墙面，_blocked 为封死的窗洞
+            private readonly System.Random _extra;
+            private readonly List<Rect> _panels = new(), _blocked = new();
             private float[] _bays = Array.Empty<float>();
             private float _bayWidth, _stack;
             private readonly float _scale = 1;
@@ -248,6 +377,7 @@ namespace TeachersCat.Sandbox
                 _h = house;
                 _type = type;
                 _random = new System.Random(seed);
+                _extra = new System.Random(seed ^ 0x2545F491);
                 _w = width;
                 _d = house.Depth;
                 _zf = -_d / 2;
@@ -295,7 +425,7 @@ namespace TeachersCat.Sandbox
                 int stairBay = _type == HouseType.Tenement && _bays.Length >= 3 ? _random.Next(_bays.Length) : -1;
                 for (int f = 0; f < floors.Count; f++)
                 {
-                    float height = HeightOf(floors[f]);
+                    float height = _h.FloorHeights != null && _h.FloorHeights.Length == floors.Count ? _h.FloorHeights[f] : HeightOf(floors[f]);
                     Levels.Add(y);
                     if (f == 0) GroundFloor(height);
                     else below = UpperFloor(floors[f], y, height, below, f == floors.Count - 1, stairBay);
@@ -310,6 +440,10 @@ namespace TeachersCat.Sandbox
                     y += AtticHeight;
                 }
                 Levels.Add(y);
+                // 阳台的楼板：石板下沿一道横贯整面的石带，阳台像是从楼板伸出来的
+                if (_h.Courses != null)
+                    foreach (float c in _h.Courses) Course(c - .26f, .16f);
+                Balcony();
                 Cornice(y);
                 Roof(y + (_type == HouseType.Shack ? 0 : .3f));
                 Quoins(y);
@@ -317,30 +451,9 @@ namespace TeachersCat.Sandbox
                 return y;
             }
 
-            private List<Floor> FloorSequence()
-            {
-                var list = new List<Floor> { Floor.Ground };
-                for (int i = 1; i < _floors; i++)
-                {
-                    list.Add(_type switch
-                    {
-                        HouseType.Shack => Floor.ShackUpper,
-                        HouseType.Warehouse => Floor.WarehouseUpper,
-                        HouseType.Terrace => Floor.Standard,
-                        _ => _floors == 2 ? Floor.Standard : i == 1 ? Floor.Principal : i == _floors - 1 ? Floor.Top : Floor.Standard,
-                    });
-                }
-                return list;
-            }
+            private List<Floor> FloorSequence() => Sequence(_type, _floors);
 
-            private float HeightOf(Floor floor) => _scale * floor switch
-            {
-                Floor.Ground => _type == HouseType.Shack ? 3f : GroundHeight,
-                Floor.Principal => PrincipalHeight,
-                Floor.Top => TopHeight,
-                Floor.ShackUpper => 2.6f,
-                _ => StandardHeight,
-            };
+            private float HeightOf(Floor floor) => _scale * NominalHeight(_type, floor);
 
             // 开间 3.5–4.5 米；联排每户两个开间；公寓与仓库取奇数开间
             private void SetupBays()
@@ -473,7 +586,15 @@ namespace TeachersCat.Sandbox
                     if (_type == HouseType.Undertaker)
                         Box(new Vector3(.65f, 1.9f, .3f), new Vector3(doorLeft ? x1 - .6f : x0 + .6f, .95f, _face - .3f), "WoodBlack");
                     if (_type == HouseType.ShopDwelling && Chance(.5))
+                    {
                         Add(TexelBlock.Shape.Wedge, new Vector3(1.3f, .55f, _w - .4f), new Vector3(0, 2.45f + .275f, _face - .65f), "Awning", TexelBlock.Corner.BottomLeft, true);
+                        // 雨棚前沿一排条纹垂边
+                        bool second = _extra.NextDouble() < .5;
+                        float sw = second ? 1.25f : 1.16f, sh = second ? .84f : .78f;
+                        int count = Mathf.FloorToInt((_w - .4f) / sw);
+                        for (int i = 0; i < count; i++)
+                            Box(new Vector3(sw, sh, .02f), new Vector3(-sw * count / 2 + sw * (i + .5f), 2.45f - sh / 2 + .06f, _face - 1.31f), second ? "SpriteStripe2" : "SpriteStripe1");
+                    }
                 }
                 Box(new Vector3(x1 - x0, .7f, .1f), new Vector3(0, .35f, glassZ), wood);
                 foreach (float s in new[] { -_w / 2 + pier / 2, _w / 2 - pier / 2 })
@@ -550,6 +671,10 @@ namespace TeachersCat.Sandbox
                 }
                 if (holes.Count == 0)
                     Opening(holes, _bays[_bays.Length / 2], WindowWidth, y0 + baseSill, baseH, head, FillFor(), true, wallKey);
+                // 平台后面的阳台门：整扇落在这一层里的才开
+                if (_h.Doors != null)
+                    foreach (var d in _h.Doors.Where(d => d.yMin >= y0 - .4f && d.yMin < y0 + .4f && d.yMax <= y0 + height - .15f && !holes.Any(r => r.Overlaps(d))))
+                        Opening(holes, d.center.x - _offset, d.width, d.yMin, d.height, Head.Flat, "Door", false, wallKey, Recess, true);
 
                 Band(y0, y0 + height, holes, wallKey);
                 return head;
@@ -677,7 +802,7 @@ namespace TeachersCat.Sandbox
             private void HollowGable(float y, GableSpec g)
             {
                 float rise = g.Slope * _w / 2, cz = (_zf + g.Back) / 2;
-                PitchedRoof(0, cz, y, _w, g.Back - _zf, rise, true, _main, Mathf.Max(.35f, (g.Span - _w) / 2 + .05f), .3f, .35f, Wall);
+                PitchedRoof(0, cz, y, _w, g.Back - _zf, rise, true, _main, Mathf.Max(.35f, (g.Span - _w) / 2 + .05f), Mathf.Max(.3f, g.FrontOverhang), .35f, Wall);
                 if (_type == HouseType.Warehouse)
                 {
                     Box(new Vector3(.25f, .25f, 1.6f), new Vector3(0, y + rise * .55f, _face - .8f), "WoodDark");   // 吊臂
@@ -764,8 +889,57 @@ namespace TeachersCat.Sandbox
                 }
             }
 
+            // 阳台：住宅上层（不含顶层）约三成的房子挑一个空着的开间（或封死的窗）贴一整件阳台门，下面一块挑出的石板与两只石托
+            private void Balcony()
+            {
+                if (!Residential || _bayWidth < 2.1f || Levels.Count < 4 || _extra.NextDouble() > .35) return;
+                const float pw = 1.84f, ph = 2.19f;
+                var floors = Enumerable.Range(1, Levels.Count - 3).OrderBy(_ => _extra.Next()).ToList();
+                foreach (int f in floors)
+                {
+                    float y0 = Levels[f], y1 = Levels[f + 1];
+                    if (y1 - y0 < ph + .1f) continue;
+                    foreach (float x in _bays.OrderBy(_ => _extra.Next()))
+                    {
+                        var rect = new Rect(x - pw / 2, y0 - .15f, pw, ph);
+                        var probe = new Rect(rect.x - .15f, rect.y, rect.width + .3f, rect.height + .1f);
+                        if (rect.xMin < -_w / 2 + .3f || rect.xMax > _w / 2 - .3f) continue;
+                        if (_allHoles.Where(r => !_blocked.Contains(r)).Concat(_panels).Concat(_h.Reserved ?? new List<Rect>()).Any(r => r.Overlaps(probe))) continue;
+                        Box(new Vector3(pw, ph, .02f), new Vector3(x, y0 - .15f + ph / 2, _face - .04f), "SpriteBalcony");
+                        Box(new Vector3(pw + .16f, .14f, .32f), new Vector3(x, y0 - .22f, _face - .16f), "Trim");
+                        foreach (float s in new[] { -1f, 1f })
+                            Box(new Vector3(.18f, .26f, .22f), new Vector3(x + s * (pw / 2 - .1f), y0 - .42f, _face - .11f), "Trim");
+                        _panels.Add(rect);
+                        return;
+                    }
+                }
+            }
+
+            // 招牌旗：店面、酒馆、殡葬店二层，约六成在空墙上平挂一面（自带挂杆），两只铁钩挂在墙上
+            private void Banner()
+            {
+                if (!IsShop || Levels.Count < 3 || _extra.NextDouble() > .65) return;
+                float y0 = Levels[1], top = Levels[2] - .25f;
+                bool second = _extra.NextDouble() < .5;
+                float bw = 1.69f, bh = second ? 1.78f : 1.84f;
+                if (top - bh < y0 + .1f) return;
+                var xs = new List<float>();
+                for (float d = 0; d <= _w / 2 - bw / 2 - .3f; d += .25f) { xs.Add(-_w / 2 + bw / 2 + .3f + d); xs.Add(_w / 2 - bw / 2 - .3f - d); }
+                foreach (float x in xs)
+                {
+                    var rect = new Rect(x - bw / 2 - .1f, top - bh - .1f, bw + .2f, bh + .2f);
+                    if (_allHoles.Concat(_panels).Concat(_h.Reserved ?? new List<Rect>()).Any(r => r.Overlaps(rect))) continue;
+                    Box(new Vector3(bw, bh, .02f), new Vector3(x, top - bh / 2, _face - .05f), second ? "SpriteBanner2" : "SpriteBanner1");
+                    foreach (float s in new[] { -1f, 1f })
+                        Box(new Vector3(.05f, .05f, .08f), new Vector3(x + s * (bw / 2 - .2f), top - .03f, _face - .04f), "Pipe");
+                    _panels.Add(rect);
+                    return;
+                }
+            }
+
             private void Details(float wallTop)
             {
+                Banner();
                 float pipeX = Chance(.5) ? _w / 2 - .25f : -_w / 2 + .25f;
                 Box(new Vector3(.12f, wallTop - .2f, .12f), new Vector3(pipeX, (wallTop - .2f) / 2, _face - .14f), "Pipe");
 
@@ -829,14 +1003,45 @@ namespace TeachersCat.Sandbox
             private string FillFor() => Chance(_type is HouseType.Shack or HouseType.Tenement or HouseType.LodgingHouse ? .15 : .08) ? "Boarded" : "Window";
 
             // 一个凹进的洞口：登记到层带（墙体碎块据此留空），洞内放玻璃、门或封死的石块，洞口上下加过梁与窗台
-            private void Opening(List<Rect> holes, float cx, float w, float yb, float h, Head head, string fill, bool sill, string wallKey, float recess = Recess)
+            private void Opening(List<Rect> holes, float cx, float w, float yb, float h, Head head, string fill, bool sill, string wallKey, float recess = Recess, bool forced = false)
             {
+                // 立面前方平台占的墙面不开窗（门窗都让位；阳台门本身 forced）
+                if (!forced && _h.Reserved != null && _h.Reserved.Any(r => r.Overlaps(new Rect(cx - w / 2 - .1f, yb - .1f, w + .2f, h + .2f)))) return;
+                // 约三成的窗换成百叶窗（整件贴图自带窗楣与窗台，洞口按贴图里的玻璃缩到 0.84 × 1 米）
+                bool shutter = false;
+                if (fill == "Window" && sill && yb > .5f && _type is not (HouseType.Warehouse or HouseType.Shack) && _extra.NextDouble() < .3)
+                {
+                    var panel = new Rect(cx - .64f, yb - .22f, 1.28f, 1.31f);
+                    if (panel.xMin > -_w / 2 + .1f && panel.xMax < _w / 2 - .1f && !_allHoles.Concat(_panels).Any(r => r.Overlaps(panel)))
+                    {
+                        shutter = true;
+                        w = .84f;
+                        h = 1f;
+                        head = Head.Plain;
+                        sill = false;
+                        _panels.Add(panel);
+                    }
+                }
                 float yt = yb + h;
                 var hole = new Rect(cx - w / 2, yb, w, h);
                 holes.Add(hole);
                 _allHoles.Add(hole);
+                if (fill == "Blocked") _blocked.Add(hole);
                 if (fill == "Blocked") Fill(cx - w / 2, cx + w / 2, yb, yt, "Patch", _face + .06f);
                 else Fill(cx - w / 2, cx + w / 2, yb, yt, fill, _face + recess + .02f);
+                if (shutter) Box(new Vector3(1.28f, 1.31f, .02f), new Vector3(cx, yb + .44f, _face - .03f), "SpriteShutter");
+
+                // 底层的窗约三成加一个条纹小雨棚：斜面贴墙，前沿挂一片条纹垂边
+                if (fill == "Window" && yb > .5f && yb < GroundHeight * _scale - 1.2f && (IsShop || Residential) && _extra.NextDouble() < .3)
+                {
+                    bool second = _extra.NextDouble() < .5;
+                    float aw = second ? 1.25f : 1.16f, ah = second ? .84f : .78f, ay = shutter ? yb + 1.1f : yt + .25f;
+                    if (aw >= w + .1f)
+                    {
+                        Add(TexelBlock.Shape.Wedge, new Vector3(.55f, .35f, aw), new Vector3(cx, ay + .175f, _face - .275f), "Awning", TexelBlock.Corner.BottomLeft, true);
+                        Box(new Vector3(aw, ah, .02f), new Vector3(cx, ay - ah / 2 + .06f, _face - .56f), second ? "SpriteStripe2" : "SpriteStripe1");
+                    }
+                }
 
                 switch (head)
                 {

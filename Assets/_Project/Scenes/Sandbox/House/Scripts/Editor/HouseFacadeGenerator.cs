@@ -59,6 +59,8 @@ namespace TeachersCat.Sandbox
             ["Boarded"] = ("T_Ch01_Window_Boarded", Color.white),
             ["ShopGlass"] = ("T_Ch01_ShopWindow", Color.white),
             ["Door"] = ("T_Ch01_Door_Flat", Color.white),
+            // 开到贴墙的门扇露出背面：贴图左右镜像、略暗
+            ["DoorBack"] = ("T_Ch01_Door_Flat", new Color(.82f, .82f, .82f)),
             ["WoodDark"] = ("T_Ch01_Wood_Dark", Color.white),
             ["WoodBlack"] = ("T_Ch01_Wood_Dark", new Color(.4f, .4f, .4f)),
             ["Sign"] = ("T_Ch01_Sign", Color.white),
@@ -80,7 +82,7 @@ namespace TeachersCat.Sandbox
             ["IntWardrobe"] = ("T_Ch01_Int_Wardrobe", Color.white),
             ["IntPicture"] = ("T_Ch01_Int_Picture", Color.white),
             ["Bark"] = ("T_Ch01_Bark", Color.white),
-            // 裁切材质（HD2D/SpriteLit）：晾晒衣物、叶团与树，带斜杠的贴图名相对 Ch01_Funeral
+            // 裁切材质（HD2D/EnvLit 勾选 Alpha Clip，前景房子为 GrayboxOccluder 勾选 Alpha Clip）：晾晒衣物、叶团与树，带斜杠的贴图名相对 Ch01_Funeral
             ["ClothShirt"] = ("T_Ch01_Cloth_Shirt", Color.white),
             ["ClothTrousers"] = ("T_Ch01_Cloth_Trousers", Color.white),
             ["ClothSheet"] = ("T_Ch01_Cloth_Sheet", Color.white),
@@ -95,9 +97,31 @@ namespace TeachersCat.Sandbox
             ["Tree3"] = ("Tree/T_Ch01_Tree_Dark_03", Color.white),
             ["Tree4"] = ("Tree/T_Ch01_Tree_Dark_04", Color.white),
             ["Tree5"] = ("Tree/T_Ch01_Tree_Dark_05", Color.white),
+            ["TreeTrunk"] = ("Tree/T_Ch01_Tree_Trunk", Color.white),
+            ["TreeBranchA"] = ("Tree/T_Ch01_Tree_Branches", Color.white),
+            ["TreeBranchAM"] = ("Tree/T_Ch01_Tree_Branches", Color.white),
+            ["TreeBranchB"] = ("Tree/T_Ch01_Tree_Branches", Color.white),
+            ["TreeBranchBM"] = ("Tree/T_Ch01_Tree_Branches", Color.white),
+            ["TreeBranchC"] = ("Tree/T_Ch01_Tree_Branches", Color.white),
+            ["TreeBranchCM"] = ("Tree/T_Ch01_Tree_Branches", Color.white),
+            // 建筑补充（裁切）：百叶窗、招牌旗、木挂架（M 为左右镜像）、条纹雨棚、阳台、成品木箱
+            ["SpriteShutter"] = ("T_Ch01_Window_Shutter", new Color(.82f, .82f, .84f)),   // 百叶与窗框比推拉窗鲜亮，压暗到屏幕上与推拉窗亮度相近
+            ["SpriteBanner1"] = ("T_Ch01_Banner_01", Color.white),
+            ["SpriteBanner2"] = ("T_Ch01_Banner_02", Color.white),
+            ["SpriteBracket"] = ("T_Ch01_Awning_Bracket", Color.white),
+            ["SpriteBracketM"] = ("T_Ch01_Awning_Bracket", Color.white),
+            ["SpriteStripe1"] = ("T_Ch01_Awning_Stripe_01", Color.white),
+            ["SpriteStripe2"] = ("T_Ch01_Awning_Stripe_02", Color.white),
+            ["SpriteBalcony"] = ("T_Ch01_Balcony", Color.white),
+            ["SpriteCrate1"] = ("Prop/T_Ch01_Crate_01", Color.white),
+            ["SpriteCrate2"] = ("Prop/T_Ch01_Crate_02", Color.white),
+            ["SpriteCrate3"] = ("Prop/T_Ch01_Crate_03", Color.white),
+            ["SpriteCrate4"] = ("Prop/T_Ch01_Crate_04", Color.white),
+            ["Crate"] = ("Prop/T_Ch01_Crate_Front", Color.white),
         };
 
-        private static bool Cutout(string key) => key.StartsWith("Cloth") || key.StartsWith("Tree") || key.StartsWith("Leaves");
+        private static bool Cutout(string key) =>
+            key.StartsWith("Cloth") || key.StartsWith("Tree") || key.StartsWith("Leaves") || key.StartsWith("Sprite");
 
         private static string TexturePath(string name) => (name.Contains('/') ? FuneralDir : TextureDir) + name + ".png";
 
@@ -117,6 +141,7 @@ namespace TeachersCat.Sandbox
         {
             ["Window"] = new RectInt(11, 15, 27, 42),
             ["Door"] = new RectInt(3, 4, 37, 78),
+            ["DoorBack"] = new RectInt(40, 4, -37, 78),
             ["DoorArch"] = new RectInt(0, 1, 32, 73),
             ["Close"] = default,
             ["Poster"] = default,
@@ -143,6 +168,27 @@ namespace TeachersCat.Sandbox
             ["Tree3"] = default,
             ["Tree4"] = default,
             ["Tree5"] = default,
+            ["TreeTrunk"] = default,
+            // 树枝图里三根枝（宽为负的是左右镜像）：A、C 粗端在右，B 粗端在左
+            ["TreeBranchA"] = new RectInt(3, 78, 55, 24),
+            ["TreeBranchAM"] = new RectInt(58, 78, -55, 24),
+            ["TreeBranchB"] = new RectInt(48, 48, 67, 46),
+            ["TreeBranchBM"] = new RectInt(115, 48, -67, 46),
+            ["TreeBranchC"] = new RectInt(8, 15, 55, 26),
+            ["TreeBranchCM"] = new RectInt(63, 15, -55, 26),
+            ["SpriteShutter"] = new RectInt(4, 2, 41, 42),
+            ["SpriteBanner1"] = default,
+            ["SpriteBanner2"] = default,
+            ["SpriteBracket"] = new RectInt(1, 0, 43, 59),
+            ["SpriteBracketM"] = new RectInt(44, 0, -43, 59),
+            ["SpriteStripe1"] = default,
+            ["SpriteStripe2"] = default,
+            ["SpriteBalcony"] = new RectInt(9, 6, 59, 70),
+            ["SpriteCrate1"] = default,
+            ["SpriteCrate2"] = default,
+            ["SpriteCrate3"] = default,
+            ["SpriteCrate4"] = default,
+            ["Crate"] = default,
         };
 
         // 后景房屋整体再暗、再冷一点，与前景拉开层次
@@ -293,7 +339,7 @@ namespace TeachersCat.Sandbox
         }
 
         // 部件按材质合并成网格，存为一个网格资源，挂到 parent 下名为 name、原点在 origin 的新物体上
-        private static void Emit(Transform parent, string name, Vector3 origin, List<FacadePlanner.Part> parts, string assetName, bool front, bool occluder = false)
+        private static Transform Emit(Transform parent, string name, Vector3 origin, List<FacadePlanner.Part> parts, string assetName, bool front, bool occluder = false)
         {
             var generated = new GameObject(name).transform;
             generated.SetParent(parent, false);
@@ -314,11 +360,33 @@ namespace TeachersCat.Sandbox
                 renderer.sharedMaterial = MaterialFor(key, front, occluder);
                 renderer.shadowCastingMode = ShadowCastingMode.On;
             }
+            return generated;
+        }
+
+        // 点光源（不投影）：挂在生成物体下，随下次生成一起重建；位置为 origin 起的本地坐标
+        private static readonly Color LampColor = new(1f, .72f, .42f);
+
+        private static void EmitLights(Transform generated, IEnumerable<Vector3> positions, float intensity, float range)
+        {
+            int i = 0;
+            foreach (var p in positions)
+            {
+                var go = new GameObject($"Light_{i++:00}");
+                go.transform.SetParent(generated, false);
+                go.transform.localPosition = p;
+                var light = go.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = LampColor;
+                light.intensity = intensity;
+                light.range = range;
+                light.shadows = LightShadows.None;
+            }
         }
 
         // ---------- 可穿过的房屋 ----------
 
         private const string LedgeGroup = "Ledges", AlleyName = "Alleys";
+        private const float InteriorLampIntensity = 2.4f, InteriorLampRange = 4.5f, StreetLampIntensity = 5f, StreetLampRange = 10f;
 
         // 猫走的那条路的进深：猫的 CharacterController 半径 0.28 米，第 1 章只有一条路径 P1、没有路径切换，
         // 可见的碰撞（M_Graybox_Platform）只留路径两侧各 0.6 米；路径斜的地方按块的宽度把偏移加上
@@ -346,7 +414,8 @@ namespace TeachersCat.Sandbox
             }
 
             int narrowed = NarrowCollision(collision.transform, route, houses.First().Find("FrontWall").position.x - 20, houses.Last().Find("FrontWall").position.x + 20);
-            var ledgeParts = BuildLedges(houses, collision.transform, route, out int ledgeCount, out var bareOpenings);
+            var raised = RaiseHouses(houses, collision.GetComponentsInChildren<TexelBlock>(true).Where(b => b.transform.position.y > -.5f && !IsLedge(b)).ToList());
+            var ledgeParts = BuildLedges(houses.Where(IsEntered).ToList(), collision.transform, route, out int ledgeCount, out var bareOpenings);
             var gameplay = collision.GetComponentsInChildren<TexelBlock>(true).Where(b => b.transform.position.y > -.5f).ToList();   // 不含地面
 
             var cutRoot = env.Find(CutawayName);
@@ -358,6 +427,7 @@ namespace TeachersCat.Sandbox
             }
             var stops = new List<HouseStreetWalker.Stop>();
             var bands = new Dictionary<Transform, Vector2>();
+            var levelLog = new List<string>();   // 不进入的房屋对齐平台后的楼层高度
             var inside = new HashSet<TexelBlock>();
             int count = 0;
 
@@ -402,6 +472,8 @@ namespace TeachersCat.Sandbox
                 var platforms = core.Where(b => b.Size.y < .4f).Select(b => b.transform.position.z - origin.z).OrderBy(z => z).ToList();
                 float pathZ = platforms.Count > 0 ? platforms[platforms.Count / 2] : (band.x + band.y) / 2;
 
+                bool entered = IsEntered(house);
+                float face = -depth / 2 - .35f;   // 立面正面（本地 z）
                 FacadePlanner.GableSpec? gable = null;
                 var triangles = core.Where(b => b.BlockShape == TexelBlock.Shape.Wedge).ToList();
                 if (gableHouse && triangles.Count > 0)
@@ -411,15 +483,50 @@ namespace TeachersCat.Sandbox
                         Slope = triangles[0].Size.y / triangles[0].Size.x,
                         Span = triangles.Max(t => t.transform.position.x + t.Size.x / 2) - triangles.Min(t => t.transform.position.x - t.Size.x / 2),
                         Back = depth / 2,
+                        FrontOverhang = entered ? 0 : face - band.x + .1f,   // 猫在立面前方：前檐挑到路的前沿，猫走在挑檐上
                     };
 
                 var type = TypeOf(house);
-                var exterior = FacadePlanner.PlanPassable(new FacadePlanner.HouseInput
+                // 不进入的房屋：立面前方的碰撞装成阳台、雨棚、墙垛等立面构件，立面让出这些位置并开阳台门
+                // 楼层先对齐平台（FacadePlanner.PassableLevels），平台再按与楼层的关系选构件
+                var houseInput = new FacadePlanner.HouseInput
                 {
                     Name = house.name, Width = width, Depth = depth, BodyHeight = height, Pitched = gable != null, Front = true,
                     Hollow = true, Stack = height - .8f, Shell = shell, Gable = gable, Band = band,
-                }, type, out var levels);
+                };
+                FacadeLedgePlanner.Result ledgesOutside = default;
+                if (!entered)
+                {
+                    var ledgeInput = new FacadeLedgePlanner.Input
+                    {
+                        Name = house.name, Type = type, Width = width, Face = face, LaneFront = band.x, LaneBack = band.y, Top = height,
+                        Blocks = core.Where(b => b.BlockShape == TexelBlock.Shape.Box).Select(b => new InteriorPlanner.Block
+                        {
+                            Shape = b.BlockShape, Center = b.transform.position - origin, Size = b.Size, Visible = true,
+                        }).ToList(),
+                    };
+                    houseInput.FloorTargets = FacadeLedgePlanner.Targets(ledgeInput);
+                    ledgeInput.Levels = FacadePlanner.PassableLevels(ref houseInput, type);
+                    ledgesOutside = FacadeLedgePlanner.Plan(ledgeInput);
+                    houseInput.Reserved = ledgesOutside.Reserved;
+                    houseInput.Doors = ledgesOutside.Doors;
+                    houseInput.Courses = ledgesOutside.Courses;
+                    levelLog.Add($"{house.name[^1]}: {string.Join("/", ledgeInput.Levels.Select(l => l.ToString("0.##")))}");
+                }
+                var exterior = FacadePlanner.PlanPassable(houseInput, type, out var levels);
 
+                if (!entered)
+                {
+                    Emit(ArtOf(house), $"{GeneratedName} ({type})", origin, exterior.Concat(ledgesOutside.Parts).ToList(), house.name, true);
+                    foreach (Transform child in house)
+                        if (child.TryGetComponent(out TexelBlock _) && child.TryGetComponent(out Renderer shellRenderer)) shellRenderer.enabled = false;
+                    foreach (var b in mine)
+                        if (b.TryGetComponent(out Renderer r)) r.enabled = false;
+                    count++;
+                    continue;
+                }
+
+                var interiorLights = new List<Vector3>();
                 var interior = InteriorPlanner.Plan(new InteriorPlanner.Input
                 {
                     Name = house.name, Type = type,
@@ -433,7 +540,7 @@ namespace TeachersCat.Sandbox
                     {
                         Shape = b.BlockShape, Center = b.transform.position - origin, Size = b.Size, Visible = Dressable(b),
                     }).ToList(),
-                });
+                }, interiorLights);
                 // 洞口的平台、隅石与过梁（世界坐标转到房屋本地）；剖面副本里也要有
                 interior.AddRange(ledgeParts[house].Select(p => { p.Center -= origin; return p; }));
 
@@ -441,7 +548,8 @@ namespace TeachersCat.Sandbox
                 var shown = _chapter
                     ? exterior.Select(p => { if (p.Center.z < -depth / 2 + .02f) p.Key += SeeThroughSuffix; return p; }).ToList()
                     : exterior;
-                Emit(ArtOf(house), $"{GeneratedName} ({type})", origin, shown.Concat(interior).ToList(), house.name, true);
+                var built = Emit(ArtOf(house), $"{GeneratedName} ({type})", origin, shown.Concat(interior).ToList(), house.name, true);
+                EmitLights(built, interiorLights, InteriorLampIntensity, InteriorLampRange);   // 室内灯：照亮走廊上的跳跃平台
                 foreach (Transform child in house)
                     if (child.TryGetComponent(out TexelBlock _) && child.TryGetComponent(out Renderer shellRenderer)) shellRenderer.enabled = false;
                 foreach (var b in mine)
@@ -478,10 +586,17 @@ namespace TeachersCat.Sandbox
                 }
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
-            Debug.Log($"[HouseFacadeGenerator] 按路径收窄碰撞 {narrowed} 块（进深 {Lane} 米）；洞口小平台 {ledgeCount} 块（碰撞在 [Collision]/{LedgeGroup}）；楼间空隙 {alleys} 处" +
-                      (bareOpenings.Count > 0 ? $"；离地但没放平台的洞口：{string.Join("，", bareOpenings)}" : ""));
+            Debug.Log($"[HouseFacadeGenerator] 按路径收窄碰撞 {narrowed} 块（进深 {Lane} 米）；" +
+                      (raised.Count > 0 ? $"加高 {string.Join("，", raised)}；" : "") + $"洞口小平台 {ledgeCount} 块（碰撞在 [Collision]/{LedgeGroup}）；楼间空隙 {alleys} 处" +
+                      (bareOpenings.Count > 0 ? $"；离地但没放平台的洞口：{string.Join("，", bareOpenings)}" : "") +
+                      (levelLog.Count > 0 ? $"；立面楼层 {string.Join("，", levelLog)}" : ""));
             return count;
         }
+
+        // 猫进入的房屋（见 Docs/chapter1/第1章房屋与路线规划.md）：只有这两栋有室内、正面透视与洞口平台，其余猫在立面前方攀爬
+        public static readonly HashSet<char> Entered = new() { 'C', 'I' };
+
+        private static bool IsEntered(Transform house) => Entered.Contains(house.name[^1]);
 
         private static HouseType TypeOf(Transform house) => PassableTypes.TryGetValue(house.name[^1], out var t) ? t : HouseType.LodgingHouse;
 
@@ -548,6 +663,80 @@ namespace TeachersCat.Sandbox
                 count++;
             }
             return count;
+        }
+
+        // 猫要的头顶净空：跳高 2 米加猫的身高
+        private const float Headroom = 2.5f;
+
+        /// <summary>
+        /// 屋顶下沿离室内最高可站面（不含埋在侧墙里的碰撞）不到 Headroom 的房屋整体加高，加高量取整米：屋顶上移，前后墙与通到墙顶的侧墙分段拉长；
+        /// 原来通到墙顶的侧墙洞口，上沿留到"原墙顶"与"两侧 2.5 米内最高可站面 + Headroom"中较高者，上面补一段墙（离新墙顶不到 1 米就不补）。
+        /// 外壳没有碰撞，玩法不变；山墙屋顶的坡面就是碰撞，不动；已够高的不动，重复运行结果相同。返回"房屋 米数"列表。
+        /// </summary>
+        private static List<string> RaiseHouses(List<Transform> houses, List<TexelBlock> gameplay)
+        {
+            var log = new List<string>();
+            var tops = gameplay.Select(BoundsOf).ToList();
+            foreach (var house in houses)
+            {
+                if (house.Find("Gable")) continue;
+                var roofs = house.Cast<Transform>().Where(t => t.name.StartsWith("Roof") && t.GetComponent<TexelBlock>()).Select(t => t.GetComponent<TexelBlock>()).ToList();
+                if (roofs.Count == 0) continue;
+                float roofBottom = roofs.Min(r => r.transform.position.y - r.Size.y / 2);
+                var walls = new[] { "SideLFront", "SideRFront" }.Select(n => house.Find(n)).Where(t => t).Select(t => BoundsOf(t.GetComponent<TexelBlock>())).ToList();
+                var front = house.Find("FrontWall").GetComponent<TexelBlock>();
+                float x0 = front.transform.position.x - front.Size.x / 2, x1 = front.transform.position.x + front.Size.x / 2;
+                var standing = tops.Where(b => b.center.x > x0 && b.center.x < x1 && b.max.y <= roofBottom + .05f
+                                               && !walls.Any(w => b.min.x >= w.min.x - .05f && b.max.x <= w.max.x + .05f)).ToList();
+                if (standing.Count == 0) continue;
+                float lift = Mathf.Ceil(standing.Max(b => b.max.y) + Headroom - roofBottom - .01f);
+                if (lift <= 0) continue;
+
+                // 洞口上沿先按加高前的分段算
+                var caps = new List<(Transform Front, Transform Back, float Y0, float Y1)>();
+                foreach (string prefix in new[] { "SideL", "SideR" })
+                {
+                    Transform f = house.Find(prefix + "Front"), b = house.Find(prefix + "Back");
+                    if (!f || !b) continue;
+                    var fb = BoundsOf(f.GetComponent<TexelBlock>());
+                    float oldTop = fb.max.y;
+                    float midTop = house.Cast<Transform>().Where(t => t.name.StartsWith(prefix + "Mid") && t.GetComponent<TexelBlock>())
+                        .Select(t => BoundsOf(t.GetComponent<TexelBlock>()).max.y).DefaultIfEmpty(0).Max();
+                    if (oldTop - midTop < .1f) continue;   // 侧墙在猫走的那段本来就通到墙顶
+                    float near = tops.Where(o => o.max.x > fb.min.x - 2.5f && o.min.x < fb.max.x + 2.5f && o.max.y <= oldTop + 1.5f)
+                        .Select(o => o.max.y).DefaultIfEmpty(0).Max();
+                    float cap = Mathf.Ceil(Mathf.Max(oldTop, near + Headroom) * 2) / 2;
+                    if (oldTop + lift - cap >= 1f) caps.Add((f, b, cap, oldTop + lift));
+                }
+
+                foreach (Transform child in house)
+                {
+                    if (!child.TryGetComponent(out TexelBlock block) || child.name == "Gable") continue;
+                    if (child.name.StartsWith("Roof")) child.position += Vector3.up * lift;
+                    else if (child.position.y + block.Size.y / 2 >= roofBottom - .05f)
+                    {
+                        block.Size += new Vector3(0, lift, 0);
+                        child.position += Vector3.up * (lift / 2);
+                    }
+                    else continue;
+                    block.Rebuild();
+                    EditorUtility.SetDirty(block);
+                }
+                foreach (var (f, b, y0, y1) in caps)
+                {
+                    var fb = BoundsOf(f.GetComponent<TexelBlock>());
+                    var bb = BoundsOf(b.GetComponent<TexelBlock>());
+                    var piece = Object.Instantiate(f.gameObject, house);
+                    piece.name = $"{f.name[..5]}Mid_{y0:0.#}";
+                    piece.transform.position = new Vector3(fb.center.x, (y0 + y1) / 2, (fb.max.z + bb.min.z) / 2);
+                    var block = piece.GetComponent<TexelBlock>();
+                    block.Size = new Vector3(fb.size.x, y1 - y0, bb.min.z - fb.max.z);
+                    block.Rebuild();
+                    EditorUtility.SetDirty(block);
+                }
+                log.Add($"{house.name} {lift:0} 米");
+            }
+            return log;
         }
 
         private static List<OpeningPlanner.Piece> SidePieces(Transform house, string prefix) =>
@@ -654,10 +843,21 @@ namespace TeachersCat.Sandbox
                     Backdrop = behind.Select(BoundsOf).ToList(),
                     LaneBack = x => LaneOf(route, x - .5f, x + .5f).y,
                 });
+                // 街灯：巷口左侧墙上一只木挂架挑出煤气灯（在猫身后），照亮街面与巷口的平台，砖路在灯下闪
+                var lamps = new List<Vector3>();
+                if (x1 - x0 >= 1.8f)
+                {
+                    float lz = bandBack + .35f, ly = 3.4f;
+                    parts.Add(new FacadePlanner.Part { Shape = TexelBlock.Shape.Box, Size = new Vector3(1.34f, 1.84f, .02f), Center = new Vector3(x0 + .67f, ly + .32f, lz + .05f), Key = "SpriteBracket", Euler = Vector3.zero });
+                    parts.Add(new FacadePlanner.Part { Shape = TexelBlock.Shape.Box, Size = new Vector3(.03f, .25f, .03f), Center = new Vector3(x0 + 1.2f, ly + .27f, lz), Key = "Pipe", Euler = Vector3.zero });
+                    parts.Add(new FacadePlanner.Part { Shape = TexelBlock.Shape.Box, Size = new Vector3(.2f, .3f, .2f), Center = new Vector3(x0 + 1.2f, ly, lz), Key = "Lamp", Euler = Vector3.zero });
+                    lamps.Add(new Vector3(x0 + 1.2f, ly - .25f, lz - .3f));
+                }
                 var origin = new Vector3((x0 + x1) / 2, 0, 0);
                 var holder = new GameObject(name).transform;
                 holder.SetParent(root, false);
-                Emit(holder, GeneratedName, origin, parts.Select(p => { p.Center -= origin; return p; }).ToList(), name, true);
+                var alleyBuilt = Emit(holder, GeneratedName, origin, parts.Select(p => { p.Center -= origin; return p; }).ToList(), name, true);
+                EmitLights(alleyBuilt, lamps.Select(l => l - origin), StreetLampIntensity, StreetLampRange);
                 foreach (var g in dressed.Concat(behind))
                     if (g.BlockShape == TexelBlock.Shape.Box && g.TryGetComponent(out Renderer r)) r.enabled = false;
                 count++;
@@ -720,12 +920,13 @@ namespace TeachersCat.Sandbox
 
         private static Texture2D LoadTexture(string key) => AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath(Surfaces[key].Texture));
 
-        // 整件贴图：每个竖直面（朝 ±z 的面宽为 size.x，朝 ±x 的为 size.z）的 UV 拉满所选区域，顶面与底面取该区域中心
+        // 整件贴图：每个竖直面（朝 ±z 的面宽为 size.x，朝 ±x 的为 size.z）的 UV 拉满所选区域，顶面与底面取该区域中心；
+        // 区域宽为负时从 x 向左取，即左右镜像
         private static void FitFaces(Mesh mesh, Vector3 size, RectInt pixels, Texture2D texture)
         {
             if (pixels.width == 0) pixels = new RectInt(0, 0, texture.width, texture.height);
             var scale = new Vector2(1f / texture.width, 1f / texture.height);
-            Vector2 min = Vector2.Scale(pixels.min, scale), extent = Vector2.Scale(pixels.size, scale);
+            Vector2 min = Vector2.Scale(new Vector2(pixels.x, pixels.y), scale), extent = Vector2.Scale(new Vector2(pixels.width, pixels.height), scale);
             var normals = mesh.normals;
             var uvs = mesh.uv;
             for (int i = 0; i < uvs.Length; i++)
@@ -758,7 +959,7 @@ namespace TeachersCat.Sandbox
             mesh.uv = uvs;
         }
 
-        // 材质：衣物与树用 SpriteLit 裁切，其余前后景都用 EnvLit（写深度，Scene 视图里网格与 Gizmo 不会画到房子上；遮挡物图层的透视在沙盒中不用），后景整体压暗一档；
+        // 材质：前后景都用 EnvLit（裁切薄片勾选 Alpha Clip）（写深度，Scene 视图里网格与 Gizmo 不会画到房子上；遮挡物图层的透视在沙盒中不用），后景整体压暗一档；
         // 平铺按贴图的米数（像素 / 32）设置，每次生成时按表刷新贴图与颜色
         private static string BaseKey(string key) => key.EndsWith(SeeThroughSuffix) ? key[..^SeeThroughSuffix.Length] : key;
 
@@ -769,16 +970,20 @@ namespace TeachersCat.Sandbox
             bool seeThrough = key.EndsWith(SeeThroughSuffix);
             key = BaseKey(key);
             bool cutout = Cutout(key);
-            occluder &= !cutout;
             string variant = occluder ? "_Occluder" : seeThrough ? "_SeeThrough" : "";
             string path = $"{MaterialDir}M_House_{key}{(front ? "_Front" : "")}{variant}.mat";
             var (textureName, tint) = Surfaces[key];
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             bool created = !material;
-            var shader = Shader.Find(cutout ? "HD2D/SpriteLit" : occluder ? "HD2D/GrayboxOccluder" : "HD2D/EnvLit");
+            var shader = Shader.Find(occluder ? "HD2D/GrayboxOccluder" : "HD2D/EnvLit");
             if (created) material = new Material(shader);
             else if (material.shader != shader) material.shader = shader;
-            if (cutout) material.SetFloat("_Cutoff", .5f);
+            // 裁切薄片：同一着色器勾选 Alpha Clip，受光、透视、遮挡物淡出与墙面一致，放进 AlphaTest 队列
+            material.SetFloat("_AlphaClip", cutout ? 1 : 0);
+            material.SetFloat("_Cutoff", .5f);
+            if (cutout) material.EnableKeyword("_ALPHATEST_ON");
+            else material.DisableKeyword("_ALPHATEST_ON");
+            material.renderQueue = cutout ? (int)RenderQueue.AlphaTest : -1;
             if (shader.name == "HD2D/EnvLit") material.SetFloat("_SeeThrough", seeThrough ? 1 : 0);
 
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath(textureName));

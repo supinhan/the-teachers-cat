@@ -35,6 +35,7 @@ Varyings Vert(Attributes input)
 
 Output Layer(Varyings input)
 {
+    AlphaClip(input.uv);   // 裁切薄片（见 Shader 的 Alpha Clip）
     float opacity = HD2DOccluderVisibility() * HD2DOccluderVeil(input.positionWS);
     clip(opacity - 0.001);   // 完全淡出的房子不挡后面的房子
     float2 uv = TRANSFORM_TEX(input.uv, _BaseMap);

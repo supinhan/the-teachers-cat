@@ -348,7 +348,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TeachersCat.Sandbox.GroundGrid
   _width: 290
-  _depth: 100
+  _depth: 150
   _cellSize: 1
   _majorEvery: 10
   _showLines: 0
@@ -500,11 +500,18 @@ MonoBehaviour:
     Reach: 3.8
     Ring: 0.9
   _houseHeight: {x: 6, y: 20}
+  _followChapter: 1
+  _planeZ: 50
+  _planeColor: {r: 0.95, g: 0.2, b: 0.15, a: 1}
   _lampChance: 0.3
   _lampColor: {r: 1, g: 0.72, b: 0.42, a: 1}
   _lampIntensity: 2
   _lampRange: 5
   _lampHeight: 2.1
+  _sun: {fileID: 0}
+  _shadowInAlbedo: 1
+  _shadowTint: {r: 0.52, g: 0.56, b: 0.7, a: 1}
+  _previewSparkles: 0
 --- !u!23 &1941093301
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -514,7 +521,7 @@ MeshRenderer:
   m_GameObject: {fileID: 1941093299}
   m_Enabled: 1
   m_CastShadows: 0
-  m_ReceiveShadows: 1
+  m_ReceiveShadows: 0
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1

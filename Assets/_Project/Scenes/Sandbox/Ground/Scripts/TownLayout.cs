@@ -122,11 +122,14 @@ namespace TeachersCat.Sandbox
                 int x0 = offset + b.X0, x1 = offset + b.X1 + 1;
                 if (x1 > Width) break;
                 int hd = _random.Next(10, 17);
-                var rect = new RectInt(x0, front, x1 - x0, hd);
+                // 游戏平面在主街上时，进入的房屋正面凸出街线
+                int protrude = ChapterPlane.StreetFront && b.Entered ? ChapterPlane.EnteredProtrude : 0;
+                var rect = new RectInt(x0, front - protrude, x1 - x0, hd + protrude);
                 SetCells(rect, TownCell.House);
                 _pending.Add((rect, Facing.South, b.Height));
                 rowTop = Mathf.Max(rowTop, rect.yMax);
                 float z = Mathf.Clamp(planeZ + _random.Next(-PlaneDrift, PlaneDrift + 1), front + 2, rect.yMax - 3) + .5f;
+                if (ChapterPlane.StreetFront) z = front - ChapterPlane.StreetInset;
                 spans.Add((x0, x1, z));
                 for (int x = x0; x < x1; x++) PathZ[x] = z;
             }
@@ -155,6 +158,13 @@ namespace TeachersCat.Sandbox
             int start = Mathf.Max(0, offset - ChapterPlane.Ch01Cemetery), end = Mathf.Min(Width, offset + ChapterPlane.Ch01Length);
             for (int x = start; x < end; x++)
             {
+                if (ChapterPlane.StreetFront)
+                {
+                    // 墓地段在建筑行的原基准上，起点前 22 格到 2 格之间斜接到主街
+                    float street = front - ChapterPlane.StreetInset, cemetery = planeZ + 1.5f;
+                    PathZ[x] = Mathf.Lerp(cemetery, street, Mathf.InverseLerp(offset + 2, offset + 22, x + .5f));
+                    continue;
+                }
                 if (!float.IsNaN(PathZ[x])) continue;
                 int k = spans.FindIndex(span => span.x0 > x);
                 PathZ[x] = k < 0 ? (spans.Count > 0 ? spans[^1].z : planeZ + .5f)

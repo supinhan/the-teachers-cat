@@ -46,6 +46,7 @@ Shader "HD2D/Sky"
             float4 _HD2D_SunColor;    // 日轮，HDR
 
             static const float kBayer4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+            static const float kCloudHorizonLift = 0.1;   // 云平面投影的仰角下限偏移（约 6°）
 
             struct Attributes
             {
@@ -176,8 +177,9 @@ Shader "HD2D/Sky"
                 color = lerp(color, _HD2D_SunColor.rgb, step(sunAngle, _SunRadius) * sunVis);
 
                 // 云层：地平线上方单位高度的平面，取视线与平面的交点，远处按透视压缩并汇聚到地平线；
-                // 贴近地平线处距离趋于无穷，逐渐淡入地平线的雾气，避免噪声挤成闪烁的细纹
-                float h = max(tilted.y, 1e-3);
+                // 贴近地平线处距离趋于无穷，逐渐淡入地平线的雾气，避免噪声挤成闪烁的细纹。
+                // 地平线仰角随镜头升降每帧变化，平面坐标对仰角的变化率为 1/h²：h 加一段下限偏移，贴近地平线的云不会随镜头移动大幅滑动
+                float h = max(tilted.y, 0.0) + kCloudHorizonLift;
                 float2 plane = tilted.xz / h;
                 float time = _Time.y * _CloudSpeed;
                 float horizonFade = smoothstep(0.0, 0.05, tilted.y);
