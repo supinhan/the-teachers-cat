@@ -27,6 +27,8 @@ namespace TeachersCat.Rendering
         [SerializeField, Range(2, 16)] private int _shaftTexelsPerMeter = 8;
 
         [Header("浓度")]
+        [Tooltip("表面在雾层后面多远（米）才吃满这层雾；0 为一过雾层就吃满，紧贴雾层的墙和凸出的构件会差一整层，显出线来")]
+        [SerializeField, Min(0)] private float _depthFade;
         [Tooltip("单层雾的最大不透明度")]
         [SerializeField, Range(0, 1)] private float _opacity = .2f;
         [Tooltip("最远一层的不透明度，中间各层按顺序过渡，越往后越浓；小于 0 时各层相同")]
@@ -158,6 +160,7 @@ namespace TeachersCat.Rendering
             Shader.SetGlobalTexture(ShaderIds.FogShaftAtlas, baked ? _shaftAtlas : Texture2D.blackTexture);
             Shader.SetGlobalVector(ShaderIds.FogShaftParams, new Vector4(_bakedOrigin.x, _bakedOrigin.y, _bakedTexelsPerMeter, baked ? 1 : 0));
             Shader.SetGlobalVector(ShaderIds.FogShaftSize, new Vector4(_bakedSize.x, _bakedSize.y, slices.Length, _bottomFade));
+            Shader.SetGlobalFloat(ShaderIds.FogDepthFade, _depthFade);
         }
 
         /// <summary>

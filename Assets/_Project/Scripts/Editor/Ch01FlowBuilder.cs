@@ -112,6 +112,7 @@ namespace TeachersCat.Editor
             ctx.ExtendPathAndGround();
             ctx.CreateActors();
             ctx.CreateTimelines();
+            Ch01TeacherSetup.Apply(scene);   // 老师的贴图和街上的路径
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("[Ch01FlowBuilder] 场景保存失败。");
             AssetDatabase.SaveAssets();

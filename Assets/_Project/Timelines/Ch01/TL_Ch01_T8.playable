@@ -851,8 +851,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5eabb1e25a9e49b0960c253ee206983d, type: 3}
   m_Name: TransformMoveClip
   m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.TransformMoveClip
-  From: {x: 209.5, y: 13.85, z: 0.3}
-  To: {x: 212.5, y: 13.85, z: 0.3}
+  From: {x: 209.5, y: 14.09375, z: -7.3}
+  To: {x: 212.5, y: 14.09375, z: -7.3}
   Ease: 1
 --- !u!114 &-286818361862266784
 MonoBehaviour:
@@ -996,7 +996,7 @@ MonoBehaviour:
     m_PostExtrapolationMode: 0
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
-    m_PreExtrapolationTime: 0
+    m_PreExtrapolationTime: 7.3
     m_DisplayName: "Black 0\u21921"
   - m_Version: 1
     m_Start: 7.4
@@ -1133,7 +1133,7 @@ MonoBehaviour:
     m_Recordable: 0
     m_PostExtrapolationMode: 0
     m_PreExtrapolationMode: 0
-    m_PostExtrapolationTime: 0
+    m_PostExtrapolationTime: 7
     m_PreExtrapolationTime: 0
     m_DisplayName: "Black 1\u21920"
   - m_Version: 1
@@ -1203,7 +1203,7 @@ MonoBehaviour:
     m_PostExtrapolationMode: 0
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
-    m_PreExtrapolationTime: 0
+    m_PreExtrapolationTime: 7
     m_DisplayName: "Black 0\u21921"
   - m_Version: 1
     m_Start: 21.5
@@ -1271,7 +1271,7 @@ MonoBehaviour:
     m_Recordable: 0
     m_PostExtrapolationMode: 1
     m_PreExtrapolationMode: 0
-    m_PostExtrapolationTime: 0
+    m_PostExtrapolationTime: Infinity
     m_PreExtrapolationTime: 0
     m_DisplayName: "Black 1\u21921"
   m_Markers:

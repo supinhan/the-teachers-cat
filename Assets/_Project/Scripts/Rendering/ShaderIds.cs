@@ -55,6 +55,7 @@ namespace TeachersCat.Rendering
         public static readonly int FogShaftAtlas = Shader.PropertyToID("_HD2D_FogShaftAtlas");
         public static readonly int FogShaftParams = Shader.PropertyToID("_HD2D_FogShaftParams");
         public static readonly int FogShaftSize = Shader.PropertyToID("_HD2D_FogShaftSize");
+        public static readonly int FogDepthFade = Shader.PropertyToID("_HD2D_FogDepthFade");
         public static readonly int FogAtlas = Shader.PropertyToID("_HD2D_FogAtlas");
         public static readonly int FogAtlasSize = Shader.PropertyToID("_HD2D_FogAtlasSize");
         public static readonly int FogLayout = Shader.PropertyToID("_HD2D_FogLayout");

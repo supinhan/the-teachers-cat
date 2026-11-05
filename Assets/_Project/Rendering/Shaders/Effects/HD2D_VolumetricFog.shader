@@ -32,6 +32,7 @@ Shader "HD2D/VolumetricFog"
         float4 _HD2D_FogShaftParams;    // 烘焙区域起点（米）xy、烘焙密度、是否有效
         float4 _HD2D_FogShaftSize;      // 每层宽、高（纹素），高度层序号，下沿渐变高度
         float4 _HD2D_StaticShadowParams;
+        float _HD2D_FogDepthFade;       // 雾层按深度渐入的距离（米）
         TEXTURE2D(_HD2D_FogShaftAtlas);
 
         struct Varyings
@@ -221,7 +222,9 @@ Shader "HD2D/VolumetricFog"
                     float2 hit = camera.xy + direction.xy * t;
                     float2 texel = hit * _HD2D_FogLayout.z - slice.xy + float2(0.0, slice.w);
                     float2 atlasUV = HD2DPixelUV(texel * _HD2D_FogAtlasSize.xy, _HD2D_FogAtlasSize, _HD2D_FogLayout.w);
-                    float4 fog = SAMPLE_TEXTURE2D_LOD(_HD2D_FogAtlas, sampler_HD2D_FogAtlas, atlasUV, 0) * valid;
+                    // 表面刚过雾层时只吃一点雾，到雾层后 _HD2D_FogDepthFade 米才吃满：凸出的水管、线脚和身后的墙雾量接近，不会显出线来
+                    float depthFade = saturate((scene.z - slice.z) / max(_HD2D_FogDepthFade, 1e-3));
+                    float4 fog = SAMPLE_TEXTURE2D_LOD(_HD2D_FogAtlas, sampler_HD2D_FogAtlas, atlasUV, 0) * valid * depthFade;
                     inscatter += transmittance * fog.rgb;
                     transmittance *= 1.0 - fog.a;
                 }

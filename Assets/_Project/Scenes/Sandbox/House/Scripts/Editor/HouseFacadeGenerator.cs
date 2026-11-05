@@ -756,6 +756,7 @@ namespace TeachersCat.Sandbox
             so.FindProperty("_nearLift").floatValue = 1.4f;   // 离地约一格，越远越贴地，最后一层贴地
             so.FindProperty("_bottomSway").floatValue = .55f;
             so.FindProperty("_bottomFade").floatValue = 1.6f;
+            so.FindProperty("_depthFade").floatValue = 3f;   // 见 HD2D_VolumetricFog 的合成通道
             so.FindProperty("_noiseScale").floatValue = 10f;
             so.FindProperty("_noiseStrength").floatValue = .6f;
             so.FindProperty("_wind").vector2Value = new Vector2(.25f, 0);
