@@ -36,6 +36,7 @@ Shader "HD2D/EnvLit"
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         TEXTURE2D(_SparkleMap);
+        TEXTURE2D(_HD2D_SeeThroughNearest);   // 每个屏幕像素最前面那层立面的线性深度 / 1000，见 "SeeThroughDepth" 通道
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -67,16 +68,17 @@ Shader "HD2D/EnvLit"
             float2 shadowUV : TEXCOORD1;
         };
 
-        // 片元在目标所在房屋的 x 范围内（朝左右的面不算）
+        // 片元在目标所在房屋的 x 范围内。只有立面部件用这个材质，壁柱、线脚等凸出结构朝左右的面也一起透
+        // 挡在镜头和洞口之间的片元不管勾没勾 See Through 都透
         bool InSeeThroughHouse(float3 positionWS, float3 normalWS)
         {
-            return _SeeThrough > 0.5 && abs(normalWS.x) < 0.5 && HD2DInSeeThroughHouse(positionWS);
+            return (_SeeThrough > 0.5 && HD2DInSeeThroughHouse(positionWS)) || HD2DOpeningCut(positionWS) > 0.001;
         }
 
         // 片元属于半透明的部分（最下面一排以上）
         bool InSeeThroughFront(float3 positionWS, float3 normalWS)
         {
-            return _SeeThrough > 0.5 && abs(normalWS.x) < 0.5 && HD2DInSeeThroughFront(positionWS);
+            return (_SeeThrough > 0.5 && HD2DInSeeThroughFront(positionWS)) || HD2DOpeningCut(positionWS) > 0.001;
         }
         ENDHLSL
 
@@ -131,8 +133,51 @@ Shader "HD2D/EnvLit"
             {
                 AlphaClip(input.uv);
                 clip(InSeeThroughHouse(input.positionWS, input.normalWS) ? 1 : -1);
-                float alpha = InSeeThroughFront(input.positionWS, input.normalWS) ? 1.0 - HD2DSeeThroughAmount(input.positionWS, true) : 1.0;
-                return half4(EnvLitShade(input), alpha);
+                // 只画最前面一层：凸出结构和身后的墙不叠加，整面透明度一致
+                float nearest = LOAD_TEXTURE2D(_HD2D_SeeThroughNearest, int2(input.positionCS.xy)).r;
+                clip(nearest + 0.00003 - LinearEyeDepth(input.positionCS.z, _ZBufferParams) / 1000.0);
+                float amount = max(_SeeThrough > 0.5 ? HD2DSeeThroughAmount(input.positionWS, true) : 0.0, HD2DOpeningCut(input.positionWS));
+                return half4(EnvLitShade(input), 1.0 - amount);
+            }
+            ENDHLSL
+        }
+
+        // 透视的最前面一层：写进单独的图，不碰场景深度，半透明通道据此只画每个像素最前面的那层
+        Pass
+        {
+            Name "SeeThroughDepth"
+            Tags { "LightMode" = "HD2DSeeThroughDepth" }
+            ZWrite On
+            ZTest LEqual
+
+            HLSLPROGRAM
+            #pragma vertex NearestVert
+            #pragma fragment NearestFrag
+            #pragma shader_feature_local _ALPHATEST_ON
+
+            struct NearestVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                float2 uv : TEXCOORD2;
+            };
+
+            NearestVaryings NearestVert(Attributes input)
+            {
+                NearestVaryings output;
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.uv = input.uv;
+                return output;
+            }
+
+            float NearestFrag(NearestVaryings input) : SV_Target
+            {
+                AlphaClip(input.uv);
+                clip(InSeeThroughHouse(input.positionWS, input.normalWS) ? 1 : -1);
+                return LinearEyeDepth(input.positionCS.z, _ZBufferParams) / 1000.0;
             }
             ENDHLSL
         }

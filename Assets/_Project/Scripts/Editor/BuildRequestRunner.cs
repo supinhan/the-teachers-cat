@@ -5,6 +5,7 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace TeachersCat.Editor
@@ -176,6 +177,8 @@ namespace TeachersCat.Editor
             {
                 var camera = go.AddComponent<Camera>();
                 camera.CopyFrom(source);
+                // 带上后处理（光晕、景深），截图和游戏里看到的一致
+                camera.GetUniversalAdditionalCameraData().renderPostProcessing = source.GetUniversalAdditionalCameraData().renderPostProcessing;
                 var rotation = Quaternion.Euler(v[3], v[4], 0);
                 camera.transform.SetPositionAndRotation(new Vector3(v[0], v[1], v[2]) - rotation * Vector3.forward * v[5], rotation);
                 camera.targetTexture = rt;

@@ -16,6 +16,7 @@ MonoBehaviour:
     exposedName: de06492007d8f4b4dae81247f7cb6e2d
     defaultValue: {fileID: 0}
   Blend: 0.8
+  Zoom: 1.25
 --- !u!114 &-4238662830703724743
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -29,6 +30,10 @@ MonoBehaviour:
   m_Name: PlayerCutsceneClip
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
   Move: 0
+  Place: 0
+  PlaceX: 0
+  Stop: 0
+  StopX: 0
 --- !u!114 &-2973683715418144810
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -54,7 +59,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: -5049820339312268771}
-    m_Duration: 12.400000000000004
+    m_Duration: 12.000000000000005
     m_TimeScale: 1
     m_ParentTrack: {fileID: -2973683715418144810}
     m_EaseInDuration: 0
@@ -142,7 +147,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 3d64d76dada76ea4fa31ea062dcb4530
     defaultValue: {fileID: 0}
@@ -195,7 +201,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 01663de6cf1a96344a98318348f39d9a
     defaultValue: {fileID: 0}
@@ -229,7 +236,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: -4238662830703724743}
-    m_Duration: 12.000000000000004
+    m_Duration: 11.600000000000005
     m_TimeScale: 1
     m_ParentTrack: {fileID: 713601474200924130}
     m_EaseInDuration: 0
@@ -317,7 +324,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: dbe99ead4f7106f458eebbde85270aeb
     defaultValue: {fileID: 0}
@@ -347,7 +355,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: d8c9d6da4315caa48b149052f646c832
     defaultValue: {fileID: 0}
@@ -381,7 +390,7 @@ MonoBehaviour:
     m_Start: 0.6
     m_ClipIn: 0
     m_Asset: {fileID: 3924811138192307817}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: 5336474385045401017}
     m_EaseInDuration: 0
@@ -447,10 +456,10 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t3.01
   - m_Version: 1
-    m_Start: 3.4000000000000004
+    m_Start: 3.3000000000000003
     m_ClipIn: 0
     m_Asset: {fileID: 1154352170954016873}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: 5336474385045401017}
     m_EaseInDuration: 0
@@ -516,10 +525,10 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t3.02
   - m_Version: 1
-    m_Start: 6.200000000000001
+    m_Start: 6.000000000000002
     m_ClipIn: 0
     m_Asset: {fileID: -2260806448545446868}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: 5336474385045401017}
     m_EaseInDuration: 0
@@ -585,10 +594,10 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t3.03
   - m_Version: 1
-    m_Start: 9.000000000000002
+    m_Start: 8.700000000000003
     m_ClipIn: 0
     m_Asset: {fileID: 194622095342495046}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: 5336474385045401017}
     m_EaseInDuration: 0

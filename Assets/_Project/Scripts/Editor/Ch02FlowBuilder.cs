@@ -82,6 +82,7 @@ namespace TeachersCat.Editor
             ctx.CreateActors();
             ctx.CreateTimelines();
             ctx.CreateMechanics();
+            ChapterNotesSetup.Apply(scene);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("[Ch02FlowBuilder] 场景保存失败。");
             AssetDatabase.SaveAssets();

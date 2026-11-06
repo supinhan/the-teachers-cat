@@ -70,7 +70,6 @@ namespace TeachersCat.Core
         public bool AdvancePressed => _hasFocus && _actions.Gameplay.Advance.WasPressedThisFrame();
         public bool CameraOrbitHeld => _actions.DebugCamera.OrbitHold.IsPressed();
         public Vector2 CameraOrbitDelta => _actions.DebugCamera.Orbit.ReadValue<Vector2>();
-        public float CameraZoom => _actions.DebugCamera.Zoom.ReadValue<float>();
         public bool DiagnosticPressed => Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame;
 
         /// <summary>在下一个可用模拟步按顺序消费已由输入回调投递的命令。</summary>

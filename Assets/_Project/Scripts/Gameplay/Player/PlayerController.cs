@@ -222,6 +222,30 @@ namespace TeachersCat.Gameplay
             _cutsceneMove = next;
         }
 
+        /// <summary>演出用：把猫放到路径上 x 处（高度不变），不重置技能和输入。</summary>
+        public void PlaceAtX(float x)
+        {
+            if (!_ready || _follower == null || !_follower.HasPath) return;
+            var path = _follower.Path;
+            Vector3 target = transform.position;
+            target.x = x;
+            float s = path.Project(target);
+            Vector3 position = path.Evaluate(s);
+            position.y = transform.position.y;
+            StopLoopRail(false);
+            SweptTriggerBox.ResetPlayer(this);
+            _passenger.ClearSupport();
+            var controller = GetComponent<CharacterController>();
+            bool controllerEnabled = controller.enabled;
+            controller.enabled = false;
+            _follower.Initialize(path, s);
+            transform.position = position;
+            controller.enabled = controllerEnabled;
+            Physics.SyncTransforms();
+            _rules.Reset(_motor.ProbeGround());
+            _wasGrounded = _rules.IsGrounded;
+        }
+
         /// <summary>眩晕 duration 秒，在下一个模拟步生效：停止移动、清除输入，期间不能移动和跳跃，仍受重力。</summary>
         public void Stun(float duration)
         {

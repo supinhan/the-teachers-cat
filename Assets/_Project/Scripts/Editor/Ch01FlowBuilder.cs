@@ -22,9 +22,9 @@ using Object = UnityEngine.Object;
 namespace TeachersCat.Editor
 {
     /// <summary>
-    /// 生成第一章流程（占位版）：字符串表、占位材质、墓地空地与色块、黑色方片人物、开场与 8 个触发点的 Timeline。
+    /// 生成第一章流程（占位版）：字符串表、占位材质、起点、黑色方片人物、开场 CG 与 8 个触发点的 Timeline。
     /// 可重复运行：先删除上次生成的物体与 Timeline 再重建，不改动白模与其他章节。
-    /// CG、音乐音效、表情气泡、猫的坐下与倚靠、可动道具、通关存档暂不实现。
+    /// 音乐音效、表情气泡、猫的坐下与倚靠、可动道具、通关存档暂不实现。
     /// </summary>
     public static class Ch01FlowBuilder
     {
@@ -37,6 +37,11 @@ namespace TeachersCat.Editor
         private const string ChaptersTable = "Chapters";
         private const string FlowRootName = "Ch01_Flow";
         private const float GraveyardLength = 60f;
+        private const float StartX = -12f;      // 开场结束后猫停在这里、交还操作，也是出生点
+        private const float ChaseStartX = -42f; // 开场 CG 之后猫从这里追着老师跑到 StartX
+        private const float StartWallX = -14.5f;
+        private const string CgDir = "Assets/_Project/Art/CG/Ch01";
+        private const string OpeningAsset = TimelineDir + "/TL_Ch01_Opening.playable";
         private const float ActorZ = .9f;
         private const float GhostZ = .3f;
         private const float SpeakerHeight = 1.15f;
@@ -113,10 +118,57 @@ namespace TeachersCat.Editor
             ctx.CreateActors();
             ctx.CreateTimelines();
             Ch01TeacherSetup.Apply(scene);   // 老师的贴图和街上的路径
+            ChapterNotesSetup.Apply(scene);  // 音符贴图与拾取
+            Ch01CameraSetup.Apply(scene);    // 游玩镜头、构图区域和景深
+            Ch01AvenueSetup.Apply();         // 泥土大道挪开，和最左边的房子留出间隙
+            Ch01FoliageSetup.Apply(scene);   // 起点一带的树和草
+            Ch01WalkableLights.Apply(scene); // 能踩的面和墙整面有光
+            Ch01SeeThroughOpenings.Apply(scene);   // 窗口、门口前面的墙透，窗口平台算进屋
+            DialoguePortraitSetup.Apply();   // 对话的说话者贴图
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("[Ch01FlowBuilder] 场景保存失败。");
             AssetDatabase.SaveAssets();
             Debug.Log("[Ch01FlowBuilder] 第一章流程已生成。");
+        }
+
+        /// <summary>只重建结尾演出，不动房屋和其他演出。</summary>
+        [MenuItem("Tools/TeachersCat/Rebuild Ch01 Ending")]
+        public static void RebuildEnding()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new InvalidOperationException("[Ch01FlowBuilder] 请退出运行模式后再生成。");
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ctx = new Context(scene, new Materials());
+            ctx.PrepareEndingRebuild();
+            ctx.CreateEnding();
+            Ch01TeacherSetup.Apply(scene);
+            ChapterNotesSetup.Apply(scene);
+            DialoguePortraitSetup.Apply();
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("[Ch01FlowBuilder] 场景保存失败。");
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Ch01FlowBuilder] 第一章结尾已重建。");
+        }
+
+        /// <summary>只重建开场和起点，不动房屋、触发点和其他演出（完整的 Build 要再生成一次房屋）。</summary>
+        [MenuItem("Tools/TeachersCat/Rebuild Ch01 Opening")]
+        public static void RebuildOpening()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new InvalidOperationException("[Ch01FlowBuilder] 请退出运行模式后再生成。");
+            AssetDatabase.Refresh();
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ctx = new Context(scene, new Materials());
+            ctx.PrepareOpeningRebuild();
+            ctx.CreateOpening();
+            Ch01TeacherSetup.Apply(scene);
+            Ch01CameraSetup.Apply(scene);
+            Ch01FoliageSetup.Apply(scene);
+            DialoguePortraitSetup.Apply();
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("[Ch01FlowBuilder] 场景保存失败。");
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Ch01FlowBuilder] 第一章开场已重建。");
         }
 
         // ---------- 字符串表 ----------
@@ -172,13 +224,12 @@ namespace TeachersCat.Editor
 
         private sealed class Materials
         {
-            public readonly Material Actor, Stone, Note, Window;
+            public readonly Material Actor, Note, Window;
 
             public Materials()
             {
                 Directory.CreateDirectory(MaterialDir);
                 Actor = Get("M_Placeholder_Actor", Color.black, true);
-                Stone = Get("M_Placeholder_Stone", new Color(.42f, .44f, .46f), false);
                 Note = Get("M_Placeholder_Note", new Color(1f, .82f, .2f), false);
                 Window = Get("M_Placeholder_Window", new Color(.95f, .78f, .45f), false);
             }
@@ -261,7 +312,7 @@ namespace TeachersCat.Editor
             public void Clean()
             {
                 foreach (var t in new[] { _cutscenes.Find(FlowRootName), Child(_collision, "Terrain").Find("Graveyard_Ground"),
-                             Child(_collision, "Terrain").Find("Graveyard_Tombstone"), _environment.Find("Graveyard"),
+                             Child(_collision, "Terrain").Find("Graveyard_Tombstone"), Child(_collision, "Terrain").Find("Start_Wall"), _environment.Find("Graveyard"),
                              Child(_gameplay, "Triggers").Find("Trigger_Opening"), Child(_gameplay, "Triggers").Find("Trigger_7_Approach") })
                     if (t) Object.DestroyImmediate(t.gameObject);
                 foreach (Transform trigger in Child(_gameplay, "Triggers"))
@@ -287,7 +338,7 @@ namespace TeachersCat.Editor
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            // 墓地：路径起点向左延伸 60 米，地面复制现有白模地块；主墓碑带碰撞，猫从墓碑上出生
+            // 路径起点向左延伸 60 米，地面复制现有白模地块（墓园本身是开场 CG，这里只是空地）
             public void ExtendPathAndGround()
             {
                 var path = Child(_paths, "P1");
@@ -304,20 +355,51 @@ namespace TeachersCat.Editor
                 var ground = Object.Instantiate(template.gameObject, terrain);
                 ground.name = "Graveyard_Ground";
                 SetBlock(ground, new Vector3(-GraveyardLength / 2, -1, 0), new Vector3(GraveyardLength, 2, 4));
+                PlaceStart();
+            }
 
-                var tomb = Object.Instantiate(template.gameObject, terrain);
-                tomb.name = "Graveyard_Tombstone";
-                SetBlock(tomb, new Vector3(-38, .6f, 0), new Vector3(1.2f, 1.2f, 1));
-                tomb.GetComponent<MeshRenderer>().sharedMaterial = _materials.Stone;
-
-                var decor = new GameObject("Graveyard").transform;
-                decor.SetParent(_environment, false);
-                foreach (float x in new[] { -52f, -47f, -43f, -33f, -28f, -22f })
-                    Block(decor, $"Tombstone_{-x:0}", new Vector3(x, .5f, 1.6f), new Vector3(.8f, 1f, .3f), _materials.Stone);
-
-                _spawnPosition = new Vector3(-38, 1.2f, 0);
+            // 起点：猫站在大道左边，左侧一堵看不见的墙，不能走回空地
+            private void PlaceStart()
+            {
+                _spawnPosition = new Vector3(StartX, .5f, 1);
                 _spawn.position = _spawnPosition;
                 _player.position = _spawnPosition;
+                var terrain = Child(_collision, "Terrain");
+                var wall = new GameObject("Start_Wall");
+                wall.layer = Child(terrain, "Terrain_0_47").gameObject.layer;
+                wall.transform.SetParent(terrain, false);
+                wall.transform.position = new Vector3(StartWallX, 20, 1);
+                wall.AddComponent<BoxCollider>().size = new Vector3(1, 40, 40);
+                _named["Start_Wall"] = wall.transform;
+                RemoveStartPlaceholders();
+            }
+
+            // 起点右边白模留下的灰色方块（T1 的人群也不再有占位方片，只留对话）
+            private void RemoveStartPlaceholders()
+            {
+                foreach (var root in _scene.GetRootGameObjects())
+                    foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                        if (t && (t.name == "Background_0_46" || t.name == "Background_0_44" || t.name == "Background_3_46"))
+                            Object.DestroyImmediate(t.gameObject);
+            }
+
+            // 只重建开场时：接上已有的流程物体，删掉旧的墓园内容和开场演出
+            public void PrepareOpeningRebuild()
+            {
+                _flow = Child(_cutscenes, FlowRootName);
+                _actors = Child(_flow, "Actors");
+                _timelines = Child(_flow, "Timelines");
+                _overlay = _flow.GetComponentInChildren<DialogueOverlay>(true);
+                var terrain = Child(_collision, "Terrain");
+                var old = new List<Transform> { terrain.Find("Graveyard_Tombstone"), terrain.Find("Start_Wall"), _environment.Find("Graveyard"),
+                    Child(_gameplay, "Triggers").Find("Trigger_Opening"), _timelines.Find("TL_Ch01_Opening"), _actors.Find("Focus_Opening") };
+                foreach (Transform actor in _actors)
+                    if (actor.name.StartsWith("Crowd_", StringComparison.Ordinal) || actor.name.StartsWith("T1_Mourner_", StringComparison.Ordinal) || actor.name == "Teacher_Opening") old.Add(actor);
+                foreach (var t in old)
+                    if (t) Object.DestroyImmediate(t.gameObject);
+                AssetDatabase.DeleteAsset(OpeningAsset);
+                Person("Teacher_Opening", new Vector3(-9, 0, GhostZ), 1.7f, false);
+                PlaceStart();
             }
 
             private static void SetBlock(GameObject go, Vector3 center, Vector3 size)
@@ -370,22 +452,11 @@ namespace TeachersCat.Editor
 
             public void CreateActors()
             {
-                // 开场：墓碑前吊唁的人群（老夫妻、打伞的长发女子、牵着父母的小女孩、其他吊唁者）
-                foreach (var (name, x, h) in new[]
-                         {
-                             ("Crowd_OldMan", -35.6f, 1.65f), ("Crowd_OldWoman", -34.9f, 1.55f), ("Crowd_UmbrellaWoman", -33.9f, 1.75f),
-                             ("Crowd_Father", -31.4f, 1.8f), ("Crowd_Girl", -30.8f, 1.1f), ("Crowd_Mother", -30.2f, 1.65f),
-                             ("Crowd_Mourner_A", -27.8f, 1.7f), ("Crowd_Mourner_B", -26.6f, 1.75f), ("Crowd_Mourner_C", -24.9f, 1.6f),
-                         })
-                    Person(name, new Vector3(x, 0, ActorZ), h);
-                // 触发点 1：人群议论
-                foreach (var (name, x) in new[] { ("T1_Mourner_A", 3.5f), ("T1_Mourner_B", 5.3f), ("T1_Mourner_C", 8.4f), ("T1_Mourner_D", 10.2f) })
-                    Person(name, new Vector3(x, 0, ActorZ));
                 // 触发点 5：前方街道的两个 NPC
                 Person("T5_NPC_1", new Vector3(86.5f, 0, ActorZ));
                 Person("T5_NPC_2", new Vector3(87.4f, 0, ActorZ), 1.6f);
                 // 老师（灵魂）：各段演出各用一个，初始隐藏，由 Timeline 显示与渐隐
-                Person("Teacher_Opening", new Vector3(-16, 0, GhostZ), 1.7f, false);
+                Person("Teacher_Opening", new Vector3(-9, 0, GhostZ), 1.7f, false);
                 Person("Teacher_T2", new Vector3(30, 0, GhostZ), 1.7f, false);
                 Person("Teacher_T4", new Vector3(79.5f, 14, GhostZ), 1.7f, false);
                 Person("Teacher_T7", new Vector3(172.5f, 10, GhostZ), 1.7f, false);
@@ -408,7 +479,6 @@ namespace TeachersCat.Editor
                 _named["Window_T3"] = Block(_actors, "Window_T3", new Vector3(56.5f, 9f, 1.9f), new Vector3(1f, 1.2f, .1f), _materials.Window).transform;
                 _named["Window_T6"] = Block(_actors, "Window_T6", new Vector3(108.5f, 11.5f, 1.9f), new Vector3(1f, 1.2f, .1f), _materials.Window).transform;
                 // 镜头横摇与对话时的注视点（放在路径平面上，避免镜头前后移动）
-                Marker("Focus_Opening", new Vector3(-58, 1, 0));
                 Marker("Focus_T1", new Vector3(6.85f, 1, 0));
                 Marker("Focus_T3", new Vector3(56.5f, 8.5f, 0));
                 Marker("Focus_T5", new Vector3(86.95f, 1, 0));
@@ -426,6 +496,7 @@ namespace TeachersCat.Editor
                 private ScreenFadeTrack _fade;
                 private CameraFocusTrack _camera;
                 private PlayerCutsceneTrack _player;
+                private readonly Dictionary<string, ScreenLayerTrack> _layers = new();
                 private readonly Dictionary<Object, TrackAsset> _perObject = new();
 
                 public Builder(Context ctx, string name, DirectorWrapMode wrap)
@@ -474,6 +545,27 @@ namespace TeachersCat.Editor
                     clip.Offset = new Vector3(0, height, 0);
                     if (speaker) clip.Speaker = Expose(speaker);
                 }
+                // CG 图层：同一 layer 名的片段在一条轨道上，先后播放
+                public void Layer(string layer, Texture2D image, double start, double duration, Vector2 position, int order, float fadeIn = 0, float fadeOut = 0, Vector2 drift = default, float scale = 1, float opacity = 1, int steps = 0, float stepHeight = 0)
+                {
+                    if (!_layers.TryGetValue(layer, out var track))
+                    {
+                        track = Asset.CreateTrack<ScreenLayerTrack>(null, $"CG {layer}");
+                        Director.SetGenericBinding(track, _ctx._overlay);
+                        _layers[layer] = track;
+                    }
+                    Clip(track, start, duration, out ScreenLayerClip clip).displayName = image.name;
+                    clip.Image = image;
+                    clip.Position = position;
+                    clip.Drift = drift;
+                    clip.Steps = steps;
+                    clip.StepHeight = stepHeight;
+                    clip.FadeIn = fadeIn;
+                    clip.FadeOut = fadeOut;
+                    clip.Order = order;
+                    clip.Scale = scale;
+                    clip.Opacity = opacity;
+                }
 
                 public TimelineClip Fade(double start, double duration, float from, float to)
                 {
@@ -491,11 +583,15 @@ namespace TeachersCat.Editor
                     clip.Blend = blend;
                 }
 
-                public void Player(double start, double duration, float move)
+                public void Player(double start, double duration, float move, float? placeX = null, float? stopX = null)
                 {
                     Clip(Track(ref _player, "Player Cutscene", _ctx._playerController), start, duration, out PlayerCutsceneClip clip)
                         .displayName = move == 0 ? "Lock" : move > 0 ? "Walk →" : "Walk ←";
                     clip.Move = move;
+                    clip.Place = placeX.HasValue;
+                    clip.PlaceX = placeX ?? 0;
+                    clip.Stop = stopX.HasValue;
+                    clip.StopX = stopX ?? 0;
                 }
 
                 public void Show(Transform target, double start, double duration, ActivationTrack.PostPlaybackState after)
@@ -522,7 +618,7 @@ namespace TeachersCat.Editor
                     clip.To = to;
                 }
 
-                public void Move(Transform target, double start, double duration, Vector3 from, Vector3 to, bool ease = true)
+                public void Move(Transform target, double start, double duration, Vector3 from, Vector3 to, bool ease = true, bool physicsStep = false)
                 {
                     if (!_perObject.TryGetValue(target, out var track))
                     {
@@ -534,6 +630,7 @@ namespace TeachersCat.Editor
                     clip.From = from;
                     clip.To = to;
                     clip.Ease = ease;
+                    clip.PhysicsStep = physicsStep;
                 }
 
                 // 依次说出多句；返回结束时间
@@ -559,6 +656,69 @@ namespace TeachersCat.Editor
             }
 
             private Builder NewTimeline(string name, DirectorWrapMode wrap = DirectorWrapMode.None) => new(this, name, wrap);
+
+            private static Texture2D Cg(string name, bool pixelArt = true)
+            {
+                string path = $"{CgDir}/T_CG_Ch01_{name}.png";
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter ?? throw new InvalidOperationException($"[Ch01FlowBuilder] 缺少 CG {path}。");
+                importer.filterMode = pixelArt ? FilterMode.Point : FilterMode.Bilinear;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+                return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            }
+            // 开场：黑场（脚步声，留空）→ 钢琴 CG 渐入渐出（白底黑字占位，同名替换）→ 黑场（木板声、音乐，留空）与章节名 → 墓园 CG 渐显，猫睡在墓座前 → 龙套渐显，说完吊唁的话渐隐 → 老师的灵魂从猫身后飘过
+            // → 猫醒来、睁眼、叫了一声 → 黑场字幕 → 树林里猫追着老师的灵魂往右跑，老师跑出画面后在 StartX 交还操作
+            public void CreateOpening()
+            {
+                var catPosition = new Vector2(431, 278);   // 坐着的猫，脚底落在墓座前的石台上（y 400）
+                const double t = 8;   // 章节名之前的钢琴 CG 占的时长，后面的时间都从这里算起
+                var opening = NewTimeline("Opening");
+                opening.Player(0, t + 39, 0, ChaseStartX);
+                opening.Player(t + 39, 6.5, 1, null, StartX);
+                // 猫要跑过起点左边的墙：跑到之前墙不生效，演出结束或跳过后恢复
+                opening.Show(this["Start_Wall"], t + 45.2, .3, ActivationTrack.PostPlaybackState.Revert);
+                opening.Fade(0, t + 39, 1, 1);
+                opening.Fade(t + 39, 1.5, 1, 0);
+                opening.Layer("Piano", Cg("Piano", false), 2, 5.5, Vector2.zero, 0, 1.5f, 1.5f);
+                opening.Say(t + 1, 3.5, "ch01.title", DialogueStyle.Title, table: ChaptersTable);
+
+                opening.Layer("Grave", Cg("Grave"), t + 5, 26.5, Vector2.zero, 0, 2, 1);
+                opening.Layer("Cat", Cg("CatSleep"), t + 5, 21.5, new Vector2(427, 338), 2, 2);
+                opening.Layer("Cat", Cg("CatNarrow"), t + 26.5, 1.2, catPosition, 2);
+                opening.Layer("Cat", Cg("CatOpen"), t + 27.7, 1.8, catPosition, 2);
+                opening.Layer("Cat", Cg("CatMeow"), t + 29.5, 2, catPosition, 2, 0, 1);
+                // 龙套贴着屏幕底边，从屏幕外走到猫的两侧，不挡十字架和猫；第一句对话开始时淡出，之后由底部半身像代表说话者
+                // 图的底边是切开的（左图最后几行还不齐），往下沉到屏幕外，颠到最高也露不出来
+                var crowdLeft = new Vector2(160, 370);
+                var crowdRight = new Vector2(590, 376);
+                opening.Layer("Crowd Left", Cg("CrowdLeft"), t + 5.5, 2.6, new Vector2(-218, crowdLeft.y), 3, 0, 0, crowdLeft - new Vector2(-218, crowdLeft.y), 1, 1, 6, 4);
+                opening.Layer("Crowd Left", Cg("CrowdLeft"), t + 8.1, .7, crowdLeft, 3, 0, .3f);
+                opening.Layer("Crowd Right", Cg("CrowdRight"), t + 5.5, 2.6, new Vector2(960, crowdRight.y), 3, 0, 0, crowdRight - new Vector2(960, crowdRight.y), 1, 1, 6, 4);
+                opening.Layer("Crowd Right", Cg("CrowdRight"), t + 8.1, .7, crowdRight, 3, 0, .3f);
+                opening.Sequence(t + 8.5, 2.5, .1, DialogueStyle.Overhead, ("ch01.opening.crowd.01", null), ("ch01.opening.crowd.02", null),
+                    ("ch01.opening.crowd.03", null), ("ch01.opening.crowd.04", null));
+                // 老师的灵魂（高清图，已压暗、模糊并去掉白边）从墓碑飘向右边，盖在背景上、猫的后面
+                opening.Layer("Teacher", Cg("Teacher", false), t + 20, 6.5, new Vector2(399, 50), 1, 1.5f, 1.5f, new Vector2(430, -10), .33f, .75f);
+
+                opening.Sequence(t + 31.8, 2.2, .2, DialogueStyle.Subtitle, ("ch01.opening.sub.01", null), ("ch01.opening.sub.02", null), ("ch01.opening.sub.03", null));
+                // 进入实机：老师的灵魂跑在猫前面，每秒 10 米，是猫的两倍；约 4 秒就拉开 23 米跑出画面，猫跑到起点（约 6 秒）后交还操作
+                var teacher = this["Teacher_Opening"];
+                opening.Show(teacher, t + 38.5, 5.8, ActivationTrack.PostPlaybackState.Revert);
+                opening.Alpha(teacher, t + 39, 1.5, 0, 1);
+                opening.Move(teacher, t + 39.5, 4.7, new Vector3(-36, .85f, GhostZ), new Vector3(11, .85f, GhostZ), false, true);
+                opening.Save();
+
+
+                var point = NewTriggerPoint("Trigger_Opening", _spawnPosition);
+                Trigger(point, opening.Director, new Vector3(6, 8, 8), TriggerCenter);
+                var chapter = new SerializedObject(_chapter);
+                chapter.FindProperty("_opening").objectReferenceValue = point.GetComponent<ChapterTrigger>();
+                chapter.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             // 触发区：以触发点为中心的竖直盒子
             private void Trigger(Transform point, PlayableDirector director, Vector3 size, Vector3 center, bool requireGrounded = false)
@@ -619,37 +779,12 @@ namespace TeachersCat.Editor
             {
                 const DialogueStyle overhead = DialogueStyle.Overhead, sub = DialogueStyle.Subtitle;
                 var post = ActivationTrack.PostPlaybackState.Revert;
-
-                // 开场：黑场（CG 留空）→ 章节名 → 镜头从墓园左侧摇到墓碑 → 人群致哀 → 镜头右移，老师灵魂渐显并向右走
-                // → 黑场字幕 → 回到小猫，小猫起身走过人群后交还操作
-                var opening = NewTimeline("Opening");
-                opening.Player(0, 37, 0);
-                opening.Player(37, 2.2, 1);
-                opening.Fade(0, 6, 1, 1);
-                opening.Fade(6, 1.5, 1, 0);
-                opening.Say(2, 3.5, "ch01.title", DialogueStyle.Title, table: ChaptersTable);
-                opening.Focus(0, 20.5, this["Focus_Opening"], 1);
-                opening.Move(this["Focus_Opening"], 6, 6, new Vector3(-58, 1, 0), new Vector3(-38, 1, 0));
-                opening.Move(this["Focus_Opening"], 12, 1.5, new Vector3(-38, 1, 0), new Vector3(-32.5f, 1, 0));
-                opening.Sequence(12.5, 2, .1, overhead, ("ch01.opening.crowd.01", this["Crowd_OldMan"]),
-                    ("ch01.opening.crowd.02", this["Crowd_UmbrellaWoman"]), ("ch01.opening.crowd.03", this["Crowd_Mourner_A"]),
-                    ("ch01.opening.crowd.04", this["Crowd_Mother"]));
-                var teacher = this["Teacher_Opening"];
-                opening.Show(teacher, 20, 8.5, post);
-                opening.Alpha(teacher, 20.5, 2, 0, 1);
-                opening.Move(teacher, 22, 6, new Vector3(-16, .85f, GhostZ), new Vector3(-8, .85f, GhostZ), false);
-                opening.Focus(20, 8.5, teacher, 1.5f);
-                opening.Fade(27, 1, 0, 1);
-                opening.Fade(28, 7, 1, 1);
-                opening.Fade(35, 1.5f, 1, 0);
-                opening.Sequence(28.3, 2.2, .2, sub, ("ch01.opening.sub.01", null), ("ch01.opening.sub.02", null), ("ch01.opening.sub.03", null));
-                opening.Save();
-                Trigger(NewTriggerPoint("Trigger_Opening", _spawnPosition), opening.Director, new Vector3(6, 8, 8), TriggerCenter);
+                CreateOpening();
 
                 // 触发点 1：人群议论
                 Conversation("T1", this["Focus_T1"], TriggerPoint("Trigger_6_46"), overhead, SpeakerHeight,
-                    ("ch01.t1.01", this["T1_Mourner_A"]), ("ch01.t1.02", this["T1_Mourner_B"]),
-                    ("ch01.t1.03", this["T1_Mourner_C"]), ("ch01.t1.04", this["T1_Mourner_D"]));
+                    ("ch01.t1.01", null), ("ch01.t1.02", null),
+                    ("ch01.t1.03", null), ("ch01.t1.04", null));
 
                 // 触发点 2：镜头右移追上走路的老师，老师渐隐 → 黑场字幕 → 画面渐显
                 var t2 = NewTimeline("T2");
@@ -708,17 +843,34 @@ namespace TeachersCat.Editor
                 t7.Save();
                 Trigger(TriggerPoint("Trigger_170_36"), t7.Director, TriggerSize, TriggerCenter);
 
-                // 触发点 8（结尾）：老师在高处渐显，小猫走过去（抚摸、爱心留空）→ 黑场字幕 → 老师后退到楼边外渐隐，小猫跟到边缘
-                // → 黑场"再见"并保持（通关存档暂不实现）
+                CreateEnding();
+            }
+
+            // 只重建结尾：接上已有的流程物体，删掉旧的结尾演出和触发区组件
+            public void PrepareEndingRebuild()
+            {
+                _flow = Child(_cutscenes, FlowRootName);
+                _actors = Child(_flow, "Actors");
+                _timelines = Child(_flow, "Timelines");
+                _overlay = _flow.GetComponentInChildren<DialogueOverlay>(true);
+                _named["Teacher_T8"] = Child(_actors, "Teacher_T8");
+                var old = _timelines.Find("TL_Ch01_T8");
+                if (old) Object.DestroyImmediate(old.gameObject);
+                AssetDatabase.DeleteAsset($"{TimelineDir}/TL_Ch01_T8.playable");
+                var point = TriggerPoint("Trigger_207_32");
+                if (point.TryGetComponent(out ChapterTrigger trigger)) Object.DestroyImmediate(trigger);
+                if (point.TryGetComponent(out BoxCollider box)) Object.DestroyImmediate(box);
+            }
+
+            // 触发点 8（结尾）：猫已走到老师身边的固定位置（平台右端，Ch01TeacherSetup 的 Walk_T8），全程不再走动，往右就掉下楼了
+            // 老师在高处渐显（抚摸、爱心留空）→ 黑场字幕 → 老师后退到楼边外渐隐 → 黑场"再见"并保持（通关存档暂不实现）
+            public void CreateEnding()
+            {
+                const DialogueStyle overhead = DialogueStyle.Overhead, sub = DialogueStyle.Subtitle;
+                var post = ActivationTrack.PostPlaybackState.Revert;
                 var t8 = NewTimeline("T8", DirectorWrapMode.Hold);
                 var teacher8 = this["Teacher_T8"];
-                t8.Player(0, 1.5, 0);
-                t8.Player(1.5, .3, 1);
-                t8.Player(1.8, 11.7, 0);
-                t8.Player(13.5, .15, 1);
-                t8.Player(13.65, 1.35, 0);
-                t8.Player(15, .15, 1);
-                t8.Player(15.15, 10.85, 0);
+                t8.Player(0, 26, 0);
                 t8.Show(teacher8, 0, 21, post);
                 t8.Alpha(teacher8, 0, 1.5, 0, 1);
                 t8.Focus(0, 22, teacher8, 1.5f);

@@ -12,9 +12,11 @@ namespace TeachersCat.Narrative
     {
         public LocalizedString Line = new();
         public DialogueStyle Style = DialogueStyle.Overhead;
-        [Tooltip("说话者（文字浮现在其上方）；字幕、画外音、标题不使用")]
+        [Tooltip("说话的人的贴图，显示在对话文字左边；字幕、画外音、标题不使用")]
+        public Texture2D Portrait;
+        [Tooltip("说话者：浮现的文字跟着它；其他方式只用来标明是谁说的")]
         public ExposedReference<Transform> Speaker;
-        [Tooltip("文字底边相对说话者的位置（米）")]
+        [Tooltip("浮现的文字相对说话者的位置")]
         public Vector3 Offset = new(0, 2f, 0);
         [Min(0)] public float Fade = .4f;
 
@@ -26,6 +28,7 @@ namespace TeachersCat.Narrative
             var behaviour = playable.GetBehaviour();
             behaviour.Line = Line;
             behaviour.Style = Style;
+            behaviour.Portrait = Portrait;
             behaviour.Speaker = Speaker.Resolve(graph.GetResolver());
             behaviour.Offset = Offset;
             behaviour.Fade = Fade;
@@ -38,6 +41,7 @@ namespace TeachersCat.Narrative
     {
         public LocalizedString Line;
         public DialogueStyle Style;
+        public Texture2D Portrait;
         public Transform Speaker;
         public Vector3 Offset;
         public float Fade;

@@ -25,7 +25,7 @@ namespace TeachersCat.Gameplay
             {
                 if (playable.GetInputWeight(i) <= 0) continue;
                 var input = (ScriptPlayable<PlayerCutsceneBehaviour>)playable.GetInput(i);
-                player.SetCutsceneControl(true, input.GetBehaviour().Move);
+                player.SetCutsceneControl(true, input.GetBehaviour().Apply(player));
                 _active = true;
                 return;
             }

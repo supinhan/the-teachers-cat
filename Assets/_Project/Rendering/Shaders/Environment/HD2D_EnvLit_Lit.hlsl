@@ -5,6 +5,7 @@
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "../Includes/HD2D_PixelSampling.hlsl"
+#include "../Includes/HD2D_AreaLights.hlsl"
 
 #define HD2D_TEXELS_PER_METER 32.0
 
@@ -131,7 +132,7 @@ half3 EnvLitShade(Varyings input)
 
     half3 lit = albedo * (SampleSH(normalWS) + light.color * saturate(facing));
     half3 color = lit * lerp(_HD2D_ShadowColor.rgb, 1.0, visible);
-    half3 local = AdditionalLighting(input, normalWS) * (1.0 - _NoLocalLight);
+    half3 local = (AdditionalLighting(input, normalWS) + AreaLighting(input.positionWS, normalWS)) * (1.0 - _NoLocalLight);
     color += albedo * local + Sparkle(input.uv, local);
     return MixFog(color, input.fogFactor);
 }

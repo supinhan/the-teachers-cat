@@ -13,6 +13,10 @@ MonoBehaviour:
   m_Name: PlayerCutsceneClip
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
   Move: 0
+  Place: 0
+  PlaceX: 0
+  Stop: 0
+  StopX: 0
 --- !u!114 &-7934452990314203609
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -38,7 +42,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: -8463241536955468334}
-    m_Duration: 6.400000000000001
+    m_Duration: 6.200000000000001
     m_TimeScale: 1
     m_ParentTrack: {fileID: -7934452990314203609}
     m_EaseInDuration: 0
@@ -144,6 +148,7 @@ MonoBehaviour:
     exposedName: 113dd52d5b0495a4f84d7f16b405f85a
     defaultValue: {fileID: 0}
   Blend: 0.8
+  Zoom: 1.25
 --- !u!114 &749357101415965570
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -165,7 +170,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: d076e0e18149649468583098036b115e
     defaultValue: {fileID: 0}
@@ -195,7 +201,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: da58592917cbbb243a23c7626aa67172
     defaultValue: {fileID: 0}
@@ -229,7 +236,7 @@ MonoBehaviour:
     m_Start: 0.6
     m_ClipIn: 0
     m_Asset: {fileID: 2449420314981640923}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: 5437599538235528757}
     m_EaseInDuration: 0
@@ -295,10 +302,10 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t6.01
   - m_Version: 1
-    m_Start: 3.4000000000000004
+    m_Start: 3.3000000000000003
     m_ClipIn: 0
     m_Asset: {fileID: 749357101415965570}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: 5437599538235528757}
     m_EaseInDuration: 0
@@ -390,7 +397,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: 180284055252798941}
-    m_Duration: 6.800000000000001
+    m_Duration: 6.600000000000001
     m_TimeScale: 1
     m_ParentTrack: {fileID: 7198370966786112345}
     m_EaseInDuration: 0

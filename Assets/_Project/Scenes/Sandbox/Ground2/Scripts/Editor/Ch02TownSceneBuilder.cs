@@ -607,7 +607,6 @@ namespace TeachersCat.Sandbox
                 so.FindProperty("_pitch").floatValue = 10;
                 so.FindProperty("_yaw").floatValue = 5;
                 so.FindProperty("_lockAngle").boolValue = true;
-                so.FindProperty("_zoomRange").vector2Value = new Vector2(1.4f, 4f);
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 

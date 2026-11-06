@@ -12,6 +12,8 @@ namespace TeachersCat.Narrative
         public Vector3 From;
         public Vector3 To;
         public bool Ease = true;
+        [Tooltip("按物理步移动：镜头跟着猫走时打开。镜头和猫都按物理步前进，这个物体每帧移动的话，相对画面会一顿一顿、看起来有重影")]
+        public bool PhysicsStep;
 
         public ClipCaps clipCaps => ClipCaps.None;
 
@@ -22,6 +24,7 @@ namespace TeachersCat.Narrative
             behaviour.From = From;
             behaviour.To = To;
             behaviour.Ease = Ease;
+            behaviour.PhysicsStep = PhysicsStep;
             return playable;
         }
     }
@@ -32,6 +35,20 @@ namespace TeachersCat.Narrative
         public Vector3 From;
         public Vector3 To;
         public bool Ease;
+        public bool PhysicsStep;
+        private double _fixedStart;
+        private bool _started;
+
+        /// <summary>片段时间换成跟物理步走的时间：只在物理步时前进；时间被跳过（跳过对白）时重新对齐。</summary>
+        public double StepTime(double time)
+        {
+            if (!PhysicsStep) return time;
+            double stepped = Time.fixedTimeAsDouble - _fixedStart;
+            if (_started && System.Math.Abs(stepped - time) <= .1) return stepped;
+            _started = true;
+            _fixedStart = Time.fixedTimeAsDouble - time;
+            return time;
+        }
 
         public Vector3 Evaluate(double time, double duration)
         {

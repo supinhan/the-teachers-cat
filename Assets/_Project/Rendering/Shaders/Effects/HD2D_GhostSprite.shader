@@ -9,6 +9,9 @@ Shader "HD2D/GhostSprite"
         _BlurStart ("Blur Start (texture height, 0 is the feet)", Range(0, 1)) = .3
         _BlurRadius ("Blur Radius At Feet (texels)", Range(0, 8)) = 3.5
         _FeetAlpha ("Opacity At Feet", Range(0, 1)) = .15
+        _BlurMin ("Blur Radius Everywhere (texels)", Range(0, 4)) = 0
+        _Dim ("Brightness", Range(0, 1)) = 1
+        _Opacity ("Opacity", Range(0, 1)) = 1
     }
     SubShader
     {
@@ -34,6 +37,9 @@ Shader "HD2D/GhostSprite"
                 float _BlurStart;
                 float _BlurRadius;
                 float _FeetAlpha;
+                float _BlurMin;
+                float _Dim;
+                float _Opacity;
             CBUFFER_END
 
             struct Attributes
@@ -61,11 +67,11 @@ Shader "HD2D/GhostSprite"
                 // 每个贴图像素只取一个结果，模糊后仍然成格
                 float2 uv = (floor(input.uv * _BaseMap_TexelSize.zw) + .5) * _BaseMap_TexelSize.xy;
                 float t = saturate((_BlurStart - uv.y) / max(_BlurStart, 1e-3));
-                float2 radius = t * _BlurRadius * _BaseMap_TexelSize.xy;
+                float2 radius = (_BlurMin + t * _BlurRadius) * _BaseMap_TexelSize.xy;
                 half4 center = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_PointClamp, uv, 0);
                 float3 sum = center.rgb * center.a;
                 float alpha = center.a, weight = 1;
-                if (t > 0)
+                if (t > 0 || _BlurMin > 0)
                 {
                     // 两圈各 8 个方向取样，颜色按不透明度加权，透明处的黑色不会混进来
                     [unroll] for (int i = 0; i < 16; i++)
@@ -79,9 +85,9 @@ Shader "HD2D/GhostSprite"
                     }
                 }
                 float3 color = sum / max(alpha, 1e-3);
-                float a = alpha / weight * lerp(1, _FeetAlpha, t) * _BaseColor.a;
+                float a = alpha / weight * lerp(1, _FeetAlpha, t) * _BaseColor.a * _Opacity;
                 clip(a - .004);
-                return half4(color * _BaseColor.rgb, a);
+                return half4(color * _BaseColor.rgb * _Dim, a);
             }
             ENDHLSL
         }

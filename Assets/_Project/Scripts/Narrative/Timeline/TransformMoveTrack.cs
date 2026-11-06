@@ -21,7 +21,8 @@ namespace TeachersCat.Narrative
             {
                 if (playable.GetInputWeight(i) <= 0) continue;
                 var input = (ScriptPlayable<TransformMoveBehaviour>)playable.GetInput(i);
-                target.position = input.GetBehaviour().Evaluate(input.GetTime(), input.GetDuration());
+                var move = input.GetBehaviour();
+                target.position = move.Evaluate(move.StepTime(input.GetTime()), input.GetDuration());
                 return;
             }
         }

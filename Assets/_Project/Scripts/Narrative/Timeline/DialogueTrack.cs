@@ -23,7 +23,7 @@ namespace TeachersCat.Narrative
                 var input = (ScriptPlayable<DialogueBehaviour>)playable.GetInput(i);
                 var line = input.GetBehaviour();
                 float alpha = DialogueEnvelope.Alpha(input.GetTime(), input.GetDuration(), line.Fade);
-                overlay.SubmitLine(line.Style, line.Text, line.Speaker, line.Offset, alpha);
+                overlay.SubmitLine(line.Style, line.Text, alpha, line.Portrait, line.Speaker, line.Offset);
             }
         }
     }

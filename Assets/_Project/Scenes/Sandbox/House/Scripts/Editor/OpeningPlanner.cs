@@ -25,6 +25,7 @@ namespace TeachersCat.Sandbox
             public bool Right;
             public bool Bare;               // 仓库：墙内用粗木板
             public List<Piece> Pieces;      // 该侧的 Side* 分段
+            public HashSet<string> Excluded; // 不放的小平台（名字）
             public Vector2 Lane;             // 墙处猫走的那条路（z 范围）：平台与碰撞只占这一段
         }
 
@@ -92,6 +93,8 @@ namespace TeachersCat.Sandbox
                         foreach (bool outside in new[] { true, false })
                         {
                             float face = outside ? outer : inner, dir = outside ? sign : -sign;
+                            string ledgeName = $"Ledge_{side.House}_{(side.Right ? "R" : "L")}{y0:0.#}_{(outside ? "Out" : "In")}";
+                            if (side.Excluded != null && side.Excluded.Contains(ledgeName)) continue;
                             var center = new Vector3(face + dir * Reach / 2, y0 - CollisionThickness / 2, (cz0 + cz1) / 2);
                             var size = new Vector3(Reach, CollisionThickness, cz1 - cz0);
                             var probe = new Bounds(center, size - new Vector3(.04f, .02f, .02f));
@@ -103,7 +106,7 @@ namespace TeachersCat.Sandbox
 
                             ledges.Add(new Ledge
                             {
-                                Name = $"Ledge_{side.House}_{(side.Right ? "R" : "L")}{y0:0.#}_{(outside ? "Out" : "In")}",
+                                Name = ledgeName,
                                 Center = center, Size = size,
                             });
                             ledged = true;

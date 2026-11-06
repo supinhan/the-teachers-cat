@@ -22,6 +22,7 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 1
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 
     defaultValue: {fileID: 0}
@@ -138,6 +139,7 @@ MonoBehaviour:
   From: {x: 30, y: 1.09375, z: -10.2}
   To: {x: 35, y: 1.09375, z: -10.2}
   Ease: 0
+  PhysicsStep: 0
 --- !u!114 &-3263394310399894988
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -462,6 +464,10 @@ MonoBehaviour:
   m_Name: PlayerCutsceneClip
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
   Move: 0
+  Place: 0
+  PlaceX: 0
+  Stop: 0
+  StopX: 0
 --- !u!114 &1960536293107233479
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -765,6 +771,7 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 1
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 
     defaultValue: {fileID: 0}

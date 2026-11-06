@@ -330,12 +330,38 @@ namespace TeachersCat.Sandbox
         private static void Build(Transform house, TexelBlock body, TexelBlock roof, FacadePlanner.HouseInput input, HouseType type)
         {
             var parts = FacadePlanner.Plan(input, type);
-            Emit(ArtOf(house), $"{GeneratedName} ({type})", body.transform.position - new Vector3(0, body.Size.y / 2, 0), parts, house.name, input.Front,
+            var lit = !input.Front && body.transform.position.z - body.Size.z / 2 < FirstBackRowZ ? LightBackRowWindows(parts, input.Name) : new List<Vector3>();
+            var generated = Emit(ArtOf(house), $"{GeneratedName} ({type})", body.transform.position - new Vector3(0, body.Size.y / 2, 0), parts, house.name, input.Front,
                 _chapter && input.Front);
+            EmitLights(generated, lit, BackWindowIntensity, BackWindowRange);
+            backRowWindows += lit.Count;
 
             // 灰盒体量只关掉显示，保留尺寸供下次生成
             foreach (var r in new[] { body.GetComponent<Renderer>(), roof ? roof.GetComponent<Renderer>() : null })
                 if (r) r.enabled = false;
+        }
+
+        // 后景第一排（立面在雾层之前）：朝街的窗一部分亮起来，每扇窗前一盏小灯把窗框和窗下的墙照出来
+        private const float FirstBackRowZ = 29, BackWindowIntensity = 2f, BackWindowRange = 3f;
+        private const int BackWindowGlowPercent = 60;
+        private static int backRowWindows;
+
+        private static List<Vector3> LightBackRowWindows(List<FacadePlanner.Part> parts, string seed)
+        {
+            var lights = new List<Vector3>();
+            float face = parts.Count > 0 ? parts.Min(p => p.Center.z) : 0;
+            int hash = seed.Aggregate(17, (h, c) => h * 31 + c);
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                if (part.Key != "Window" || part.Size.x < .4f || part.Center.z > face + 1) continue;
+                lights.Add(part.Center + new Vector3(0, -.3f, -1.1f));
+                int roll = Mathf.Abs(hash + Mathf.RoundToInt(part.Center.x * 7) * 31 + Mathf.RoundToInt(part.Center.y * 13) * 131) % 100;
+                if (roll >= BackWindowGlowPercent) continue;
+                part.Key = "WindowGlow";
+                parts[i] = part;
+            }
+            return lights;
         }
 
         private static Transform ArtOf(Transform house)
@@ -461,6 +487,7 @@ namespace TeachersCat.Sandbox
         private const float RoofBrightness = 3.2f, RoofCueHeight = 2.4f, RoofCueSpacing = 2.2f;   // 可踩坡屋顶的泛光
         private static int mouthCount;
         private const float SideCueIntensity = 2.4f, SideCueRange = 1.7f;      // 平台侧面：范围够不到墙，墙上不留圆斑
+        private const float EndCueGap = .75f, EndCueIntensity = 1.6f, EndCueRange = 1.25f;   // 平台两端的面
         private const float EntranceIntensity = 1.3f, EntranceRange = 3.2f;    // 一楼入口：不是平台，比提示光淡
 
         // 猫走的那条路的进深：猫的 CharacterController 半径 0.28 米，第 1 章只有一条路径 P1、没有路径切换，
@@ -819,6 +846,7 @@ namespace TeachersCat.Sandbox
             var blocks = collision.GetComponentsInChildren<TexelBlock>(true).Where(b => b.BlockShape == TexelBlock.Shape.Box && b.GetComponent<BoxCollider>()).ToList();
             var positions = new List<Vector3>();
             var sides = new List<Vector3>();
+            var ends = new List<Vector3>();
             // 进入的房屋：路线在立面墙后面，侧面光不能放到立面外，否则立面上一片片圆光斑，看起来像室内灯透出来
             var enteredFronts = new List<(float X0, float X1, float Inner)>();
             var town = Root("[Environment]") ? Root("[Environment]").transform.Find("Town") : null;
@@ -831,6 +859,13 @@ namespace TeachersCat.Sandbox
                 Vector3 c = b.transform.position, s = b.Size;
                 float top = c.y + s.y / 2;
                 if (top < .5f || s.x < .5f) continue;   // 地面不算；竖平台站不上去
+                // 平台左右两端朝外的面：贴着别的方块就不用了；灯放在街这一侧，范围够不到身后的墙
+                foreach (float sign in new[] { -1f, 1f })
+                {
+                    var end = new Vector3(c.x + sign * (s.x / 2 + EndCueGap), top - .3f, c.z - .5f);
+                    if (!blocks.Any(o => o != b && Mathf.Abs(o.transform.position.x - end.x) < o.Size.x / 2 + .1f && Mathf.Abs(o.transform.position.y - end.y) < o.Size.y / 2 + .1f && Mathf.Abs(o.transform.position.z - c.z) < o.Size.z / 2 + .5f))
+                        ends.Add(end);
+                }
                 int n = Mathf.Max(1, Mathf.RoundToInt(s.x / 3f));
                 for (int i = 0; i < n; i++)
                 {
@@ -883,6 +918,11 @@ namespace TeachersCat.Sandbox
             var sideGroup = new GameObject("Sides").transform;
             sideGroup.SetParent(group, false);
             EmitLights(sideGroup, sides, SideCueIntensity, SideCueRange);
+            var endGroup = new GameObject("Ends").transform;
+            endGroup.SetParent(group, false);
+            EmitLights(endGroup, ends, EndCueIntensity, EndCueRange);
+            Debug.Log($"[HouseFacadeGenerator] 平台两端的侧面光 {ends.Count} 盏；后景第一排窗前灯 {backRowWindows} 盏");
+            backRowWindows = 0;
             return positions.Count + sides.Count;
         }
 
@@ -1036,6 +1076,9 @@ namespace TeachersCat.Sandbox
             house.Cast<Transform>().Where(t => t.name.StartsWith(prefix) && t.GetComponent<TexelBlock>())
                 .Select(t => new OpeningPlanner.Piece { Name = t.name, Center = t.position, Size = t.GetComponent<TexelBlock>().Size }).ToList();
 
+        // I 左墙室内的两块小平台会卡住猫，不放；洞口下沿本来就能站，路线不受影响
+        private static readonly HashSet<string> NoLedge = new() { "Ledge_House_08_I_L9_In", "Ledge_House_08_I_L11_In" };
+
         // 洞口两侧的小平台：重建 [Collision]/Ledges 下的碰撞块，返回每栋的外观部件（世界坐标）
         private static Dictionary<Transform, List<FacadePlanner.Part>> BuildLedges(List<Transform> houses, Transform collision, Vector3[] route,
             out int count, out List<string> bare, out Dictionary<Transform, List<FacadeLedgePlanner.Cone>> groundOpenings)
@@ -1063,6 +1106,7 @@ namespace TeachersCat.Sandbox
                     var side = new OpeningPlanner.Side
                     {
                         House = house.name, Right = right, Bare = TypeOf(house) == HouseType.Warehouse,
+                        Excluded = NoLedge,
                         Pieces = pieces, Lane = LaneOf(route, wallX - .5f - OpeningPlanner.Reach, wallX + .5f + OpeningPlanner.Reach),
                     };
                     var (p, ledges, openings) = OpeningPlanner.Plan(side, solid, shells);

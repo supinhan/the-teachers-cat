@@ -8,7 +8,8 @@ namespace TeachersCat.Rendering
     /// 目标进入某栋可穿过的房屋后，该栋正面墙与屋顶（HD2D/Graybox 勾选 See Through）最下面一排以上逐渐变为半透明，离开后恢复：
     /// 屋顶以下的室内算进入；高于屋顶时，所在那一列屋顶不可踩才算（站在可踩的屋顶上不算）。
     /// 镜头进入某栋游戏平面前方的房屋（HD2D/GrayboxOccluder）时，该栋逐渐消失；
-    /// 镜头到目标的视线穿过的前景房屋（最多 4 栋）离地若干米以上整面逐渐变为半透明。停用时关闭效果。
+    /// 镜头到目标的视线穿过的前景房屋（最多 4 栋）离地若干米以上整面逐渐变为半透明。
+    /// 可穿过的窗口、门口（_openings）：目标进了这栋屋后，镜头和洞口之间的墙也半透明；站上窗口的平台（门槛）也算进屋，挡在镜头和平台之间的墙和这面侧墙外面挂的水管、隅石同时半透明。停用时关闭效果。
     /// 在镜头跟随（PathOrbitCamera，执行顺序 100）之后执行，取本帧的镜头位置。
     /// </summary>
     [ExecuteAlways]
@@ -23,13 +24,26 @@ namespace TeachersCat.Rendering
             [Tooltip("屋顶可踩的 x 区间（世界坐标，x 起点、y 终点）")] public Vector2[] WalkableRoof;
         }
 
-        private const int MaxHouses = 4, MaxVeils = 4;
+        /// <summary>房屋侧墙上可穿过的洞口，由场景生成工具写入。</summary>
+        [Serializable]
+        public struct Opening
+        {
+            [Tooltip("透视范围（世界坐标）：洞口连同里面一段，目标进屋后镜头和它之间的墙透")] public Bounds Box;
+            [Tooltip("门槛（世界坐标）：窗口内外的平台一带，目标在这里算进了屋；门口没有，大小为 0")] public Bounds Sill;
+            [Tooltip("窗口平台上目标站的范围（世界坐标）：目标在门槛上时，镜头和它之间的墙透")] public Bounds Stand;
+            [Tooltip("这面侧墙外面挂的东西（水管、隅石）占的范围（世界坐标）：目标在门槛上时范围里的片元透")] public Bounds[] Mounted;
+            [Tooltip("所属房屋在 _houses 里的序号")] public int House;
+        }
+
+        private const int MaxHouses = 4, MaxVeils = 4, MaxOpenings = 8;   // MaxOpenings 与 HD2D_SeeThrough.hlsl 一致
 
         [SerializeField, Tooltip("猫判断所在房屋与视线时取的点相对本物体的偏移（米），取猫身体中心")] private Vector3 _offset = new(0, .45f, 0);
         [SerializeField, Tooltip("同样参与透视的老师与 NPC（取其位置，只在显示时参与）")] private Transform[] _actors = new Transform[0];
         [SerializeField, Tooltip("猫可穿过的房屋")] private HouseVolume[] _houses = new HouseVolume[0];
+        [SerializeField, Tooltip("可穿过的窗口、门口")] private Opening[] _openings = new Opening[0];
         [SerializeField, Min(0f), Tooltip("正面墙最下面不透的一排的高度（米）")] private float _solidBase = 1f;
         [SerializeField, Range(0f, 1f), Tooltip("目标在房屋内时正面墙与屋顶的不透明度")] private float _opacity = .2f;
+        [SerializeField, Min(0f), Tooltip("正面墙透的范围比室内左右各宽多少（米）：立面盖住侧墙的那一段也透")] private float _frontMargin;
         [SerializeField, Tooltip("渲染画面的镜头")] private Camera _camera;
         [SerializeField, Tooltip("游戏平面前方的房屋，镜头进入时消失")] private Transform[] _occluders = new Transform[0];
         [SerializeField, Min(0f), Tooltip("镜头离房屋外表面多近（米）就算进入")] private float _cameraMargin = .5f;
@@ -40,8 +54,11 @@ namespace TeachersCat.Rendering
         private readonly Region _hidden = new();
         private readonly Vector4[] _houseSlots = new Vector4[MaxHouses];
         private readonly Vector4[] _veilMin = new Vector4[MaxVeils], _veilMax = new Vector4[MaxVeils];
+        private readonly Vector4[] _openingMin = new Vector4[MaxOpenings], _openingMax = new Vector4[MaxOpenings];
         private float[] _houseFade = new float[0], _veilFade = new float[0];
         private bool[] _houseHit = new bool[0], _veilHit = new bool[0];
+        private float[] _sillFade = new float[0];
+        private bool[] _sillHit = new bool[0];
         private Bounds[] _occluderBounds;
 
         private void OnEnable()
@@ -56,6 +73,7 @@ namespace TeachersCat.Rendering
             if (_occluderBounds == null || _occluderBounds.Length != _occluders.Length) _occluderBounds = Collect(_occluders);
             Resize(ref _houseFade, ref _houseHit, _houses.Length);
             Resize(ref _veilFade, ref _veilHit, _occluderBounds.Length);
+            Resize(ref _sillFade, ref _sillHit, _openings.Length);
 
             Vector3 eye = _camera ? _camera.transform.position : Vector3.positiveInfinity;
             _hidden.Update(_occluderBounds, eye, _cameraMargin, step);
@@ -69,11 +87,13 @@ namespace TeachersCat.Rendering
 
             Array.Clear(_houseHit, 0, _houseHit.Length);
             Array.Clear(_veilHit, 0, _veilHit.Length);
+            Array.Clear(_sillHit, 0, _sillHit.Length);
             Mark(transform.position + _offset, eye);
             foreach (var actor in _actors)
                 if (actor && actor.gameObject.activeInHierarchy && OnScreen(actor.position)) Mark(actor.position, eye);
 
             bool any = WriteHouses(step);
+            WriteOpenings(step);
             WriteVeils(step);
             Shader.SetGlobalFloat(ShaderIds.SeeThroughActive, any ? 1 : 0);
         }
@@ -83,6 +103,12 @@ namespace TeachersCat.Rendering
         {
             for (int i = 0; i < _houses.Length; i++)
                 if (Inside(_houses[i], point)) _houseHit[i] = true;
+            for (int i = 0; i < _openings.Length; i++)
+            {
+                if (_openings[i].Sill.size == Vector3.zero || !_openings[i].Sill.Contains(point)) continue;
+                _sillHit[i] = true;
+                if (_openings[i].House < _houseHit.Length) _houseHit[_openings[i].House] = true;
+            }
             if (_camera == null) return;
             var ray = new Ray(eye, point - eye);
             float length = Vector3.Distance(eye, point);
@@ -97,6 +123,23 @@ namespace TeachersCat.Rendering
             if (!_camera) return false;
             var v = _camera.WorldToViewportPoint(point);
             return v.z > 0 && v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1;
+        }
+
+        private bool OnScreen(Bounds box)
+        {
+            if (!_camera) return false;
+            float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, up = float.MinValue;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3(i % 2 == 0 ? box.min.x : box.max.x, i / 2 % 2 == 0 ? box.min.y : box.max.y, i / 4 == 0 ? box.min.z : box.max.z);
+                var v = _camera.WorldToViewportPoint(corner);
+                if (v.z <= 0) return false;
+                left = Mathf.Min(left, v.x);
+                right = Mathf.Max(right, v.x);
+                bottom = Mathf.Min(bottom, v.y);
+                up = Mathf.Max(up, v.y);
+            }
+            return right >= 0 && left <= 1 && up >= 0 && bottom <= 1;
         }
 
         private static bool Inside(HouseVolume house, Vector3 point)
@@ -121,10 +164,38 @@ namespace TeachersCat.Rendering
                 _houseFade[i] = Mathf.MoveTowards(_houseFade[i], _houseHit[i] ? 1 : 0, step);
                 if (_houseFade[i] <= 0) continue;
                 var b = _houses[i].Interior;
-                any |= Insert(_houseSlots, null, new Vector4(b.min.x, b.max.x, b.min.y + _solidBase, (1 - _opacity) * _houseFade[i]), default);
+                any |= Insert(_houseSlots, null, new Vector4(b.min.x - _frontMargin, b.max.x + _frontMargin, b.min.y + _solidBase, (1 - _opacity) * _houseFade[i]), default);
             }
             Shader.SetGlobalVectorArray(ShaderIds.SeeThroughHouses, _houseSlots);
             return any;
+        }
+
+        // 目标所在房屋的洞口和目标脚下的窗口平台：挡在镜头和它们之间的片元透，淡入淡出跟着房屋和门槛。在 WriteHouses 之后调用，它们透的时候房屋一定也在透
+        private void WriteOpenings(float step)
+        {
+            int count = 0;
+            void Add(Bounds box, float fade, float inside)
+            {
+                if (count == MaxOpenings) return;
+                _openingMin[count] = new Vector4(box.min.x, box.min.y, box.min.z, (1 - _opacity) * fade);
+                _openingMax[count] = new Vector4(box.max.x, box.max.y, box.max.z, inside);
+                count++;
+            }
+            for (int i = 0; i < _openings.Length; i++)
+            {
+                _sillFade[i] = Mathf.MoveTowards(_sillFade[i], _sillHit[i] ? 1 : 0, step);
+                if (_sillFade[i] <= 0) continue;
+                Add(_openings[i].Stand, _sillFade[i], 0);
+                if (_openings[i].Mounted == null) continue;
+                foreach (var mounted in _openings[i].Mounted) Add(mounted, _sillFade[i], 1);
+            }
+            foreach (var opening in _openings)
+                if (opening.House < _houseFade.Length && _houseFade[opening.House] > 0 && OnScreen(opening.Box))
+                    Add(opening.Box, _houseFade[opening.House], 0);
+            Shader.SetGlobalFloat(ShaderIds.SeeThroughOpeningCount, count);
+            if (count == 0) return;
+            Shader.SetGlobalVectorArray(ShaderIds.SeeThroughOpeningMin, _openingMin);
+            Shader.SetGlobalVectorArray(ShaderIds.SeeThroughOpeningMax, _openingMax);
         }
 
         // 视线穿过的前景房屋：按渐变程度取前 MaxVeils 栋写入
@@ -174,9 +245,11 @@ namespace TeachersCat.Rendering
             Shader.SetGlobalVectorArray(ShaderIds.SeeThroughVeilMin, _veilMin);
             Shader.SetGlobalVectorArray(ShaderIds.SeeThroughVeilMax, _veilMax);
             Shader.SetGlobalVector(ShaderIds.SeeThroughHiddenMin, Vector4.zero);
+            Shader.SetGlobalFloat(ShaderIds.SeeThroughOpeningCount, 0);
             Shader.SetGlobalFloat(ShaderIds.SeeThroughActive, 0);
             Array.Clear(_houseFade, 0, _houseFade.Length);
             Array.Clear(_veilFade, 0, _veilFade.Length);
+            Array.Clear(_sillFade, 0, _sillFade.Length);
             _hidden.Reset();
         }
 

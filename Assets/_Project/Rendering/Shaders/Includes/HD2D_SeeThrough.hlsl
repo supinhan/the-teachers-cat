@@ -4,6 +4,8 @@
 //   侧墙与屋顶不透；生成场景时最下面一排的高度设为 0，整面正面墙都透。
 // - 游戏平面前方的房屋（遮挡物）：镜头进入某栋时，原点落在该栋范围内的物体（墙体、屋顶）一起淡出；
 //   镜头到猫的视线穿过的房屋（最多 4 栋），离地若干米以上整面半透明。阴影投射不调用。
+// - 目标所在房屋的窗口、门口：视线先穿过片元、再进入洞口的透视范围时，片元半透明（不分房屋和材质），洞口里面的东西不受影响。
+//   目标站在窗口的平台上时，挡在镜头和平台之间的片元、这面侧墙外面挂的水管和隅石也半透明。
 #ifndef HD2D_SEE_THROUGH_INCLUDED
 #define HD2D_SEE_THROUGH_INCLUDED
 
@@ -13,6 +15,36 @@ float4 _HD2D_SeeThroughHiddenMax; // xyz 范围最大点
 float4 _HD2D_SeeThroughVeilMin[4]; // 视线穿过的遮挡物房屋：xyz 范围最小点，w 半透明程度（0 为不生效）
 float4 _HD2D_SeeThroughVeilMax[4]; // xyz 范围最大点
 float4 _HD2D_SeeThroughVeilParams; // x 半透明时的不透明度，y 离地多高以下保持不透明（米）
+float _HD2D_SeeThroughOpeningCount;
+float4 _HD2D_SeeThroughOpeningMin[8]; // xyz 范围最小点，w 透明程度
+float4 _HD2D_SeeThroughOpeningMax[8]; // xyz 范围最大点；w 为 1 时范围里的片元透（侧墙外面挂的东西），为 0 时挡在镜头和范围之间的片元透（洞口、窗口平台）
+
+// 片元要透时的透明程度，否则为 0
+float HD2DOpeningCut(float3 positionWS)
+{
+    int count = (int)_HD2D_SeeThroughOpeningCount;
+    if (count <= 0) return 0.0;
+    // 视线参数：镜头处 t = 0，片元处 t = 1
+    float3 direction = positionWS - _WorldSpaceCameraPos;
+    float3 inverse = 1.0 / (direction + (abs(direction) < 1e-5) * 1e-5);
+    float amount = 0.0;
+    for (int i = 0; i < count; i++)
+    {
+        if (_HD2D_SeeThroughOpeningMax[i].w > 0.5)
+        {
+            if (all(positionWS >= _HD2D_SeeThroughOpeningMin[i].xyz) && all(positionWS <= _HD2D_SeeThroughOpeningMax[i].xyz))
+                amount = max(amount, _HD2D_SeeThroughOpeningMin[i].w);
+            continue;
+        }
+        float3 a = (_HD2D_SeeThroughOpeningMin[i].xyz - _WorldSpaceCameraPos) * inverse;
+        float3 b = (_HD2D_SeeThroughOpeningMax[i].xyz - _WorldSpaceCameraPos) * inverse;
+        float3 nearT = min(a, b), farT = max(a, b);
+        float enter = max(nearT.x, max(nearT.y, nearT.z)), leave = min(farT.x, min(farT.y, farT.z));
+        // 片元在进入点之前才算挡着；留一点余量，洞口边上的墙面（正好在范围表面上）不透
+        if (leave >= enter && enter > 1.0005) amount = max(amount, _HD2D_SeeThroughOpeningMin[i].w);
+    }
+    return amount;
+}
 
 // 片元所在房屋的透明程度：x 范围内为该栋的 w，front 为 true 时还须高于最下面一排；不在任何一栋内为 0
 float HD2DSeeThroughAmount(float3 positionWS, bool front)

@@ -75,5 +75,39 @@ Shader "HD2D/OccluderComposite"
             }
             ENDHLSL
         }
+
+        // 前景模糊（ForegroundBlur）：一个方向的高斯，叠回之前对预乘的颜色图层横竖各做一遍
+        Pass
+        {
+            Name "Blur"
+            Blend Off
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            TEXTURE2D(_HD2D_OccluderBlurSource);
+            float4 _HD2D_OccluderBlurStep;   // xy 方向，z 半径（像素）
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                int2 pixel = int2(input.positionCS.xy);
+                int2 last = int2(_ScaledScreenParams.xy) - 1;
+                int2 direction = int2(_HD2D_OccluderBlurStep.xy);
+                float radius = _HD2D_OccluderBlurStep.z;
+                float sigma = max(radius * .5, .5);
+                int reach = min((int)ceil(radius), 16);
+                half4 sum = 0;
+                float total = 0;
+                for (int i = -reach; i <= reach; i++)
+                {
+                    float weight = exp(-.5 * i * i / (sigma * sigma));
+                    sum += LOAD_TEXTURE2D(_HD2D_OccluderBlurSource, clamp(pixel + direction * i, int2(0, 0), last)) * weight;   // 画面边缘不透出空白
+                    total += weight;
+                }
+                return sum / total;
+            }
+            ENDHLSL
+        }
     }
 }

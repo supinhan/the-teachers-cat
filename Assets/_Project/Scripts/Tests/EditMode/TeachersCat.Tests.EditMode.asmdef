@@ -5,6 +5,7 @@
         "TeachersCat.Core",
         "TeachersCat.Gameplay",
         "TeachersCat.Narrative",
+        "TeachersCat.Rendering",
         "Unity.InputSystem",
         "Unity.Splines",
         "Unity.Mathematics",

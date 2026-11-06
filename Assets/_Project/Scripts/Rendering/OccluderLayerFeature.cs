@@ -14,6 +14,7 @@ namespace TeachersCat.Rendering
     ///    再像后处理一样叠回画面：场景更近处不叠，盖在模板标记 1（猫、上一步的半透明正面）上按不透明度半透明，其余不透明；
     ///    镜头进入的那栋在图层里已按淡出程度变透明。图层共两层（深度剥离）：第二层是第一层之后另一栋房子的最前面的表面，
     ///    先叠第二层、再叠第一层，前面那栋半透明时透出后面那栋。平面后方的房子是普通灰盒，透过前景房子能看到。
+    ///    叠回前两层各做一次高斯模糊（半径来自 Volume 的 ForegroundBlur，默认 0 不做）：图层是预乘的，边缘自然变软。
     /// </summary>
     public sealed class OccluderLayerFeature : ScriptableRendererFeature
     {
@@ -49,9 +50,11 @@ namespace TeachersCat.Rendering
         {
             private const int OverPlayPlanePass = 0;
             private const int ElsewherePass = 1;
+            private const int BlurPass = 2;
             private static readonly ShaderTagId LayerTag = new("HD2DOccluder");
             private static readonly ShaderTagId PeelTag = new("HD2DOccluderPeel");
             private static readonly ShaderTagId FrontTag = new("HD2DSeeThrough");
+            private static readonly ShaderTagId FrontDepthTag = new("HD2DSeeThroughDepth");
 
             public Material Material;
             public float OverPlayPlane;
@@ -78,6 +81,74 @@ namespace TeachersCat.Rendering
                 d.Block.SetTexture(ShaderIds.OccluderDepth, depth);
                 cmd.DrawProcedural(Matrix4x4.identity, d.Material, OverPlayPlanePass, MeshTopology.Triangles, 3, 1, d.Block);
                 cmd.DrawProcedural(Matrix4x4.identity, d.Material, ElsewherePass, MeshTopology.Triangles, 3, 1, d.Block);
+            }
+
+            private sealed class BlurData
+            {
+                public Material Material;
+                public MaterialPropertyBlock Block;
+                public TextureHandle Source;
+                public Vector4 Step;
+            }
+
+            // 可分离高斯：横一遍、竖一遍
+            private TextureHandle Blur(RenderGraph renderGraph, TextureHandle source, TextureDesc desc, float radius)
+            {
+                desc.msaaSamples = MSAASamples.None;
+                desc.clearBuffer = false;
+                desc.name = "_HD2D_OccluderBlurH";
+                TextureHandle horizontal = renderGraph.CreateTexture(desc);
+                desc.name = "_HD2D_OccluderBlurV";
+                TextureHandle vertical = renderGraph.CreateTexture(desc);
+                BlurStep(renderGraph, source, horizontal, new Vector4(1, 0, radius));
+                BlurStep(renderGraph, horizontal, vertical, new Vector4(0, 1, radius));
+                return vertical;
+            }
+
+            private void BlurStep(RenderGraph renderGraph, TextureHandle source, TextureHandle target, Vector4 step)
+            {
+                using var builder = renderGraph.AddRasterRenderPass<BlurData>("HD2D Occluder Blur", out var data);
+                data.Material = Material;
+                data.Block = _block;
+                data.Source = source;
+                data.Step = step;
+                builder.UseTexture(source);
+                builder.SetRenderAttachment(target, 0, AccessFlags.Write);
+                builder.SetRenderFunc((BlurData d, RasterGraphContext context) =>
+                {
+                    d.Block.SetTexture(ShaderIds.OccluderBlurSource, d.Source);
+                    d.Block.SetVector(ShaderIds.OccluderBlurStep, d.Step);
+                    context.cmd.DrawProcedural(Matrix4x4.identity, d.Material, BlurPass, MeshTopology.Triangles, 3, 1, d.Block);
+                });
+            }
+
+            // 透视立面最前面一层的线性深度：用单独的深度缓冲，场景深度不受影响，之后的透明物体照常画
+            private static void RecordNearest(RenderGraph renderGraph, UniversalRenderingData renderingData, UniversalCameraData cameraData, RenderTextureDescriptor target)
+            {
+                var nearestDesc = new TextureDesc(target.width, target.height)
+                {
+                    colorFormat = GraphicsFormat.R32_SFloat,
+                    clearBuffer = true,
+                    clearColor = Color.white,   // 1 是 1000 米，比任何立面都远
+                    name = "_HD2D_SeeThroughNearest",
+                };
+                TextureHandle nearest = renderGraph.CreateTexture(nearestDesc);
+                var nearestZ = nearestDesc;
+                nearestZ.colorFormat = GraphicsFormat.None;
+                nearestZ.depthBufferBits = DepthBits.Depth32;
+                nearestZ.name = "_HD2D_SeeThroughNearestZ";
+                var list = new RendererListDesc(FrontDepthTag, renderingData.cullResults, cameraData.camera)
+                {
+                    sortingCriteria = SortingCriteria.CommonOpaque,
+                    renderQueueRange = RenderQueueRange.all,
+                };
+                using var builder = renderGraph.AddRasterRenderPass<LayerData>("HD2D See-Through Nearest", out var data);
+                data.List = renderGraph.CreateRendererList(list);
+                builder.UseRendererList(data.List);
+                builder.SetRenderAttachment(nearest, 0, AccessFlags.Write);
+                builder.SetRenderAttachmentDepth(renderGraph.CreateTexture(nearestZ), AccessFlags.Write);
+                builder.SetGlobalTextureAfterPass(nearest, ShaderIds.SeeThroughNearest);
+                builder.SetRenderFunc((LayerData d, RasterGraphContext context) => context.cmd.DrawRendererList(d.List));
             }
 
             public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -117,6 +188,7 @@ namespace TeachersCat.Rendering
 
                 if (Shader.GetGlobalFloat(ShaderIds.SeeThroughActive) > .5f)
                 {
+                    RecordNearest(renderGraph, renderingData, cameraData, target);
                     var frontDesc = new RendererListDesc(FrontTag, renderingData.cullResults, cameraData.camera)
                     {
                         sortingCriteria = SortingCriteria.CommonTransparent,
@@ -164,6 +236,13 @@ namespace TeachersCat.Rendering
                     builder.SetRenderAttachmentDepth(backZ, AccessFlags.Write);
                     builder.UseAllGlobalTextures(true);
                     builder.SetRenderFunc((LayerData d, RasterGraphContext context) => context.cmd.DrawRendererList(d.List));
+                }
+
+                float blur = VolumeManager.instance.stack.GetComponent<ForegroundBlur>().radius.value * target.height / 1080f;
+                if (blur > 0 && cameraData.postProcessEnabled)
+                {
+                    color = Blur(renderGraph, color, colorDesc, blur);
+                    backColor = Blur(renderGraph, backColor, colorDesc, blur);
                 }
 
                 using (var builder = renderGraph.AddRasterRenderPass<CompositeData>("HD2D Occluder Composite", out var data))

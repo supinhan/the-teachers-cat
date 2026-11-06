@@ -13,6 +13,10 @@ MonoBehaviour:
   m_Name: PlayerCutsceneClip
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
   Move: 0
+  Place: 0
+  PlaceX: 0
+  Stop: 0
+  StopX: 0
 --- !u!114 &-4591182374491460474
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -38,7 +42,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: -5199282821674800451}
-    m_Duration: 6.400000000000001
+    m_Duration: 6.200000000000001
     m_TimeScale: 1
     m_ParentTrack: {fileID: -4591182374491460474}
     m_EaseInDuration: 0
@@ -126,7 +130,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: ed930a6c83558db4882c535fb6842030
     defaultValue: {fileID: 0}
@@ -160,7 +165,7 @@ MonoBehaviour:
     m_Start: 0.6
     m_ClipIn: 0
     m_Asset: {fileID: -2563926106542416886}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: -2515857877367189491}
     m_EaseInDuration: 0
@@ -226,10 +231,10 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch02.t2.01
   - m_Version: 1
-    m_Start: 3.4000000000000004
+    m_Start: 3.3000000000000003
     m_ClipIn: 0
     m_Asset: {fileID: 4595435149992970383}
-    m_Duration: 2.6
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: -2515857877367189491}
     m_EaseInDuration: 0
@@ -344,7 +349,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: 7782224609452912677}
-    m_Duration: 6.800000000000001
+    m_Duration: 6.600000000000001
     m_TimeScale: 1
     m_ParentTrack: {fileID: 2493097422787031460}
     m_EaseInDuration: 0
@@ -432,7 +437,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 412ecf4e72abe3c40ab14fbf2573949c
     defaultValue: {fileID: 0}

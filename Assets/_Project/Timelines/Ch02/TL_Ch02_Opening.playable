@@ -108,7 +108,7 @@ MonoBehaviour:
     m_Start: 7
     m_ClipIn: 0
     m_Asset: {fileID: -3181030163392506610}
-    m_Duration: 3
+    m_Duration: 2.5
     m_TimeScale: 1
     m_ParentTrack: {fileID: -7274144410464472509}
     m_EaseInDuration: 0
@@ -188,6 +188,10 @@ MonoBehaviour:
   m_Name: PlayerCutsceneClip
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
   Move: 1
+  Place: 0
+  PlaceX: 0
+  Stop: 0
+  StopX: 0
 --- !u!114 &-6317767685999060525
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -213,7 +217,7 @@ MonoBehaviour:
     m_Start: 6.6
     m_ClipIn: 0
     m_Asset: {fileID: 2032987695249045630}
-    m_Duration: 3.4
+    m_Duration: 2.9
     m_TimeScale: 1
     m_ParentTrack: {fileID: -6317767685999060525}
     m_EaseInDuration: 0
@@ -464,6 +468,7 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 3
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 
     defaultValue: {fileID: 0}
@@ -494,6 +499,7 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
+  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
   Speaker:
     exposedName: 675b952d81f43ee49858431809016b56
     defaultValue: {fileID: 0}
@@ -665,7 +671,7 @@ MonoBehaviour:
     m_Start: 6.1
     m_ClipIn: 0
     m_Asset: {fileID: 6681055967502848450}
-    m_Duration: 4.4
+    m_Duration: 3.9000000000000004
     m_TimeScale: 1
     m_ParentTrack: {fileID: -2810855579417987447}
     m_EaseInDuration: 0
@@ -757,7 +763,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: 8989910657016566540}
-    m_Duration: 10.8
+    m_Duration: 10.3
     m_TimeScale: 1
     m_ParentTrack: {fileID: -1028351955997188672}
     m_EaseInDuration: 0
@@ -969,6 +975,7 @@ MonoBehaviour:
   From: {x: 3.9, y: 4.6, z: -0.70000076}
   To: {x: 3.9, y: 1.5, z: -0.70000076}
   Ease: 0
+  PhysicsStep: 0
 --- !u!114 &6210477110575001343
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -982,6 +989,10 @@ MonoBehaviour:
   m_Name: PlayerCutsceneClip
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
   Move: 0
+  Place: 0
+  PlaceX: 0
+  Stop: 0
+  StopX: 0
 --- !u!114 &6681055967502848450
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -995,6 +1006,10 @@ MonoBehaviour:
   m_Name: PlayerCutsceneClip
   m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneClip
   Move: 0
+  Place: 0
+  PlaceX: 0
+  Stop: 0
+  StopX: 0
 --- !u!114 &7629740010790673512
 MonoBehaviour:
   m_ObjectHideFlags: 1

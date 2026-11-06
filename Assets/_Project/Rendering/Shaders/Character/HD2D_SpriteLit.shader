@@ -21,6 +21,8 @@ Shader "HD2D/SpriteLit"
         _RimThreshold ("Rim Light Side Threshold", Range(0, 1)) = 0
         _RimAlbedo ("Rim Albedo Tint", Range(0, 1)) = 0.5
         _RimFalloff ("Rim Distance Falloff", Range(0.25, 4)) = 1
+        _LocalLightMax ("Local Light Limit", Range(0.1, 4)) = 0.75
+        _RimMax ("Rim Limit", Range(0, 1)) = 0.4
     }
 
     SubShader
@@ -49,6 +51,8 @@ Shader "HD2D/SpriteLit"
             float _RimThreshold;
             float _RimAlbedo;
             float _RimFalloff;
+            float _LocalLightMax;
+            float _RimMax;
         CBUFFER_END
 
         struct Attributes
@@ -186,6 +190,7 @@ Shader "HD2D/SpriteLit"
                 rim.right = normalize(TransformObjectToWorldDir(float3(1, 0, 0)));
                 rim.up = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
                 rim.flip = sign(_BaseMap_ST.xy);
+                half3 localLight = 0;   // 小光源的漫反射，单独累计后再限亮
                 half3 rimLight = 0;   // 轮廓高光只来自小光源，且只在其范围内（太阳与其他平行光不产生）
 
                 // 小光源：在吸附到美术像素网格的位置上取光
@@ -196,18 +201,20 @@ Shader "HD2D/SpriteLit"
                     inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                     #if USE_CLUSTER_LIGHT_LOOP
                         for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
-                            lighting += AdditionalLight(GetAdditionalLight(lightIndex, pixelWS), normalWS);
+                            localLight += AdditionalLight(GetAdditionalLight(lightIndex, pixelWS), normalWS);
                     #endif
                     uint pixelLightCount = GetAdditionalLightsCount();
                     LIGHT_LOOP_BEGIN(pixelLightCount)
                         Light punctual = GetAdditionalLight(lightIndex, pixelWS);
-                        lighting += AdditionalLight(punctual, normalWS);
+                        localLight += AdditionalLight(punctual, normalWS);
                         rimLight += punctual.color * punctual.shadowAttenuation * RimDistanceFalloff(lightIndex, pixelWS) * RimMask(rim, punctual.direction);
                     LIGHT_LOOP_END
                 #endif
 
                 // 柔和饱和：强光下趋近 1 而不是直接截断，近处与远处仍分得出明暗
-                half3 rimColor = (1 - exp(-rimLight * _RimIntensity)) * _RimColor.rgb * lerp(1, albedo, _RimAlbedo);
+                // 限亮：离灯再近也只到上限，猫不会像镜子一样发白；上限内仍随距离变化
+                lighting += _LocalLightMax * (1 - exp(-localLight / _LocalLightMax));
+                half3 rimColor = _RimMax * (1 - exp(-rimLight * _RimIntensity)) * _RimColor.rgb * lerp(1, albedo, _RimAlbedo);
                 half3 color = MixFog(albedo * lighting + rimColor, input.fogFactor);
                 return half4(color, alpha);
             }
