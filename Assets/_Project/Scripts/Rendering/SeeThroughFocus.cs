@@ -8,7 +8,7 @@ namespace TeachersCat.Rendering
     /// 目标进入某栋可穿过的房屋后，该栋正面墙与屋顶（HD2D/Graybox 勾选 See Through）最下面一排以上逐渐变为半透明，离开后恢复：
     /// 屋顶以下的室内算进入；高于屋顶时，所在那一列屋顶不可踩才算（站在可踩的屋顶上不算）。
     /// 镜头进入某栋游戏平面前方的房屋（HD2D/GrayboxOccluder）时，该栋逐渐消失；
-    /// 镜头到目标的视线穿过的前景房屋（最多 4 栋）离地若干米以上整面逐渐变为半透明。停用时关闭效果。
+    /// 镜头到目标的视线穿过的前景房屋（最多 16 栋；视线取目标本身与周围 _veilRadius 米的四点，范围越大越多房子跟着透）离地若干米以上整面逐渐变为半透明。停用时关闭效果。
     /// 在镜头跟随（PathOrbitCamera，执行顺序 100）之后执行，取本帧的镜头位置。
     /// </summary>
     [ExecuteAlways]
@@ -23,7 +23,7 @@ namespace TeachersCat.Rendering
             [Tooltip("屋顶可踩的 x 区间（世界坐标，x 起点、y 终点）")] public Vector2[] WalkableRoof;
         }
 
-        private const int MaxHouses = 4, MaxVeils = 4;
+        private const int MaxHouses = 4, MaxVeils = 16;
 
         [SerializeField, Tooltip("猫判断所在房屋与视线时取的点相对本物体的偏移（米），取猫身体中心")] private Vector3 _offset = new(0, .45f, 0);
         [SerializeField, Tooltip("同样参与透视的老师与 NPC（取其位置，只在显示时参与）")] private Transform[] _actors = new Transform[0];
@@ -35,6 +35,7 @@ namespace TeachersCat.Rendering
         [SerializeField, Min(0f), Tooltip("镜头离房屋外表面多近（米）就算进入")] private float _cameraMargin = .5f;
         [SerializeField, Range(0f, 1f), Tooltip("挡住目标的前景房屋整面的不透明度")] private float _veilOpacity = .25f;
         [SerializeField, Min(0f), Tooltip("挡住目标的前景房屋离地多高（米）以下保持不透明")] private float _veilSolidBase = 1f;
+        [SerializeField, Min(0f), Tooltip("透视范围：除了到目标本身，再到目标周围这么远（米，沿镜头的左右与上下）的四点各取一条视线，穿过的前景房屋都半透明；0 为只看目标本身")] private float _veilRadius;
         [SerializeField, Min(.01f), Tooltip("透明度渐变的时长（秒）")] private float _fadeTime = .2f;
 
         private readonly Region _hidden = new();
@@ -84,6 +85,17 @@ namespace TeachersCat.Rendering
             for (int i = 0; i < _houses.Length; i++)
                 if (Inside(_houses[i], point)) _houseHit[i] = true;
             if (_camera == null) return;
+            Vector3 right = _camera.transform.right * _veilRadius, up = _camera.transform.up * _veilRadius;
+            Sight(eye, point);
+            if (_veilRadius <= 0) return;
+            Sight(eye, point + right);
+            Sight(eye, point - right);
+            Sight(eye, point + up);
+            Sight(eye, point - up);
+        }
+
+        private void Sight(Vector3 eye, Vector3 point)
+        {
             var ray = new Ray(eye, point - eye);
             float length = Vector3.Distance(eye, point);
             for (int i = 0; i < _occluderBounds.Length; i++)

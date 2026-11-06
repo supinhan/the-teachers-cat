@@ -10,8 +10,8 @@
 float4 _HD2D_SeeThroughHouses[4]; // 目标所在房屋：x、y 世界 x 范围，z 不透的最下面一排顶部高度，w 透明程度（1 − 不透明度，0 为不生效）
 float4 _HD2D_SeeThroughHiddenMin; // 镜头所在的遮挡物房屋：xyz 范围最小点，w 淡出程度（1 为完全消失，0 为不生效）
 float4 _HD2D_SeeThroughHiddenMax; // xyz 范围最大点
-float4 _HD2D_SeeThroughVeilMin[4]; // 视线穿过的遮挡物房屋：xyz 范围最小点，w 半透明程度（0 为不生效）
-float4 _HD2D_SeeThroughVeilMax[4]; // xyz 范围最大点
+float4 _HD2D_SeeThroughVeilMin[16]; // 视线穿过的遮挡物房屋：xyz 范围最小点，w 半透明程度（0 为不生效）
+float4 _HD2D_SeeThroughVeilMax[16]; // xyz 范围最大点
 float4 _HD2D_SeeThroughVeilParams; // x 半透明时的不透明度，y 离地多高以下保持不透明（米）
 
 // 片元所在房屋的透明程度：x 范围内为该栋的 w，front 为 true 时还须高于最下面一排；不在任何一栋内为 0
@@ -53,7 +53,7 @@ float HD2DOccluderVeil(float3 positionWS, float3 normalWS)
     float3 origin = UNITY_MATRIX_M._m03_m13_m23;
     float solidBase = abs(normalWS.x) >= 0.5 ? _HD2D_SeeThroughVeilParams.y : 0.0;
     float veil = 1.0;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 16; i++)
     {
         float4 lo = _HD2D_SeeThroughVeilMin[i];
         bool inside = lo.w > 0.0 && all(origin >= lo.xyz) && all(origin <= _HD2D_SeeThroughVeilMax[i].xyz)
