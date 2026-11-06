@@ -39,6 +39,9 @@ namespace TeachersCat.Sandbox
 
         // 当前输出位置与模式（章节模式只在 GenerateChapter 期间打开）
         private static string MaterialDir = SandboxMaterialDir, MeshDir = SandboxMeshDir;
+
+        /// <summary>EmitParts 用的 M_House_* 材质目录，供其他生成器生成到章节时临时改到章节目录。</summary>
+        internal static string StoneMaterialDir { get => MaterialDir; set => MaterialDir = value; }
         private static bool _chapter;
         private const string GeneratedName = "Generated";
 
@@ -378,6 +381,15 @@ namespace TeachersCat.Sandbox
         }
 
         // 部件按材质合并成网格，存为一个网格资源，挂到 parent 下名为 name、原点在 origin 的新物体上
+        /// <summary>供其他沙盒复用：把部件按材质合并后生成到 parent 下，网格写到 meshDir/assetName.asset，材质用本沙盒的 M_House_*（前景）。</summary>
+        internal static Transform EmitParts(Transform parent, string name, Vector3 origin, List<FacadePlanner.Part> parts, string meshDir, string assetName, bool front = true, bool occluder = false)
+        {
+            string previous = MeshDir;
+            MeshDir = meshDir;
+            try { return Emit(parent, name, origin, parts, assetName, front, occluder); }
+            finally { MeshDir = previous; }
+        }
+
         private static Transform Emit(Transform parent, string name, Vector3 origin, List<FacadePlanner.Part> parts, string assetName, bool front, bool occluder = false)
         {
             var generated = new GameObject(name).transform;
