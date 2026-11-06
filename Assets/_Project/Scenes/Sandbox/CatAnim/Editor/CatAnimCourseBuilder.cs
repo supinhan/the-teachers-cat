@@ -238,9 +238,6 @@ namespace TeachersCat.Sandbox
             testBulb.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             var testerData = new SerializedObject(tester.AddComponent<DraggableLightTester>());
             testerData.FindProperty("_sun").objectReferenceValue = sun;
-            var flipbook = player.GetComponentInChildren<PlayerSpriteFlipbook>(true);
-            if (flipbook)
-                testerData.FindProperty("_sprite").objectReferenceValue = new SerializedObject(flipbook).FindProperty("_renderer").objectReferenceValue;
             testerData.ApplyModifiedPropertiesWithoutUndo();
         }
 
