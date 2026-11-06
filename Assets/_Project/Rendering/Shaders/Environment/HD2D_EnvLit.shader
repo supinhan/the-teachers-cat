@@ -66,6 +66,7 @@ Shader "HD2D/EnvLit"
             float3 normalOS : NORMAL;
             float2 uv : TEXCOORD0;
             float2 shadowUV : TEXCOORD1;
+            float2 bakeUV : TEXCOORD2;     // 局部光源烘焙图集的纹素坐标（LocalLightBake）；没有这套 UV 的网格读到 0，按实时光源计算
         };
 
         // 片元在目标所在房屋的 x 范围内。只有立面部件用这个材质，壁柱、线脚等凸出结构朝左右的面也一起透

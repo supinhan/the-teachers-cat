@@ -12,6 +12,8 @@
 TEXTURE2D(_HD2D_StaticShadowAtlas);
 float4 _HD2D_StaticShadowParams;   // x 是否已烘焙，y 光源由 A 转向 B 的进度（0–1），z 碎点扩散范围（占过渡的比例）
 float4 _HD2D_ShadowColor;          // 影子中相对受光的颜色倍率
+TEXTURE2D(_HD2D_LocalLightAtlas);  // 局部光源烘焙：RGB 入射光（RGB9E5），左下角 (2..4, 0..2) 为黑色
+float4 _HD2D_LocalLightParams;     // x 是否有烘焙
 
 struct Varyings
 {
@@ -21,6 +23,7 @@ struct Varyings
     float3 positionWS : TEXCOORD2;
     float3 normalWS : TEXCOORD3;
     float fogFactor : TEXCOORD4;
+    float2 bakeUV : TEXCOORD5;
 };
 
 Varyings Vert(Attributes input)
@@ -32,6 +35,7 @@ Varyings Vert(Attributes input)
     output.normalWS = TransformObjectToWorldNormal(input.normalOS);
     output.uv = input.uv;
     output.shadowUV = input.shadowUV;
+    output.bakeUV = input.bakeUV;
     output.fogFactor = ComputeFogFactor(position.positionCS.z);
     return output;
 }
@@ -106,6 +110,28 @@ half3 AdditionalLighting(Varyings input, float3 normalWS)
     return sum;
 }
 
+// 烘焙的局部光源：每个美术像素一个纹素，像素交界处按 2×2 混合（与静态阴影相同）；烘焙器在每块外围留了 1 格延伸的边
+half4 BakedTexel(int2 texel)
+{
+    return LOAD_TEXTURE2D(_HD2D_LocalLightAtlas, texel);
+}
+
+half3 LocalLighting(Varyings input, float3 normalWS)
+{
+    // 没有第三套 UV 的网格（TexelBlock 等）读到 0：仍按实时光源算
+    if (_HD2D_LocalLightParams.x > 0.5 && any(input.bakeUV >= 1.0))
+    {
+        {
+            int2 t; float2 w;
+            HD2DTexelBlend(input.bakeUV, _PixelEdgeWidth, t, w);
+            half3 bottom = lerp(BakedTexel(t).rgb, BakedTexel(t + int2(1, 0)).rgb, w.x);
+            half3 top = lerp(BakedTexel(t + int2(0, 1)).rgb, BakedTexel(t + int2(1, 1)).rgb, w.x);
+            return lerp(bottom, top, w.y);
+        }
+    }
+    return AdditionalLighting(input, normalWS);
+}
+
 // 湿润闪点（勾选 Wet Sparkle）：遮罩里的像素只在局部光源照到时闪，每个像素各自的节奏，整格亮灭
 half3 Sparkle(float2 uv, half3 local)
 {
@@ -132,7 +158,7 @@ half3 EnvLitShade(Varyings input)
 
     half3 lit = albedo * (SampleSH(normalWS) + light.color * saturate(facing));
     half3 color = lit * lerp(_HD2D_ShadowColor.rgb, 1.0, visible);
-    half3 local = (AdditionalLighting(input, normalWS) + AreaLighting(input.positionWS, normalWS)) * (1.0 - _NoLocalLight);
+    half3 local = (LocalLighting(input, normalWS) + AreaLighting(input.positionWS, normalWS)) * (1.0 - _NoLocalLight);
     color += albedo * local + Sparkle(input.uv, local);
     return MixFog(color, input.fogFactor);
 }

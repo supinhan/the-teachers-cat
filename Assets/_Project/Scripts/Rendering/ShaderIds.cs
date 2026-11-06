@@ -30,6 +30,10 @@ namespace TeachersCat.Rendering
         public static readonly int StaticShadowParams = Shader.PropertyToID("_HD2D_StaticShadowParams");
         public static readonly int ShadowColor = Shader.PropertyToID("_HD2D_ShadowColor");
 
+        // 局部光源烘焙（LocalLightBake）
+        public static readonly int LocalLightAtlas = Shader.PropertyToID("_HD2D_LocalLightAtlas");
+        public static readonly int LocalLightParams = Shader.PropertyToID("_HD2D_LocalLightParams");
+
         // 遮挡透视（SeeThroughFocus）
         public static readonly int SeeThroughHiddenMin = Shader.PropertyToID("_HD2D_SeeThroughHiddenMin");
         public static readonly int SeeThroughHiddenMax = Shader.PropertyToID("_HD2D_SeeThroughHiddenMax");
