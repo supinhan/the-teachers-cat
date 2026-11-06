@@ -8,14 +8,19 @@ namespace TeachersCat.Rendering
     /// </summary>
     public static class GraphicsSettingsApplier
     {
-        /// <summary>默认开启垂直同步，帧率跟随显示器刷新率，避免帧率与刷新率不成整数比造成的抖动。</summary>
-        public const bool DefaultVSync = true;
+        /// <summary>设置页面接入前固定为 120 帧：关闭垂直同步，帧率不随显示器刷新率变化。</summary>
+        public const bool DefaultVSync = false;
 
-        /// <summary>关闭垂直同步时的默认帧率上限。</summary>
+        /// <summary>关闭垂直同步时的帧率上限。</summary>
         public const int DefaultTargetFrameRate = 120;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void ApplyDefaults() => SetFrameRateLimit(DefaultTargetFrameRate, DefaultVSync);
+        private static void ApplyDefaults()
+        {
+            SetFrameRateLimit(DefaultTargetFrameRate, DefaultVSync);
+            // 猫与镜头按物理步移动、没有插值：物理步与帧率相同，每帧正好走一步，镜头移动才不会一顿一顿（50 步对 120 帧时有的帧不动）
+            Time.fixedDeltaTime = 1f / DefaultTargetFrameRate;
+        }
 
         /// <summary>开启垂直同步时帧率跟随显示器，frameRate 不生效；关闭时 frameRate ≤ 0 表示不限。</summary>
         public static void SetFrameRateLimit(int frameRate, bool vSync)

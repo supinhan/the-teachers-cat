@@ -9,7 +9,7 @@ namespace TeachersCat.Rendering
     /// 调试用自由相机：跟随 PathFollower，俯角以水平面为 0°。
     /// 默认侧视方向固定（水平角以 _fixedSide 为 0°），路径倾斜或转弯时镜头朝向不变，只跟随位置；
     /// 勾选 _followPathDirection 后改为以当前路径的相机侧为 0°，并在 _sideBlendTime 内平滑过渡。
-    /// 相机距离由屏幕放大倍率（1 个角色像素对应的屏幕像素数）换算。
+    /// 相机距离由放大倍率（1080p 下 1 个角色像素对应的屏幕像素数）换算，与实际分辨率无关：其他分辨率按比例缩放画面，视野与 1080p 相同。
     /// 勾选 _dynamic 后是游玩镜头：跟随规则见 CameraFollowRig，各段构图见 CameraZone，再加轻微的手持晃动和随走向的水平角变化；放大倍率不低于 _magnification。
     /// 操作：默认锁定角度（_lockAngle），取消勾选后按住鼠标右键拖动旋转。左上角显示当前数值。
     /// </summary>
@@ -187,10 +187,17 @@ namespace TeachersCat.Rendering
             }
         }
 
+        // 放大倍率按 1920×1080 定义：任何分辨率下看到的世界范围都和 1080p 相同，画面整体缩放；
+        // 比 16:9 宽的屏幕左右多看一些，比 16:9 窄的（16:10、4:3）保持 16:9 的宽度、上下多看一些
         private float DistanceFor(float magnification)
         {
             float tanHalfFov = Mathf.Tan(_camera.fieldOfView * .5f * Mathf.Deg2Rad);
-            return Screen.height / (2 * tanHalfFov * _referencePpu * magnification);
+            float distance = ReferenceHeight / (2 * tanHalfFov * _referencePpu * magnification);
+            float aspect = _camera.aspect;
+            return aspect > 0 && aspect < ReferenceAspect ? distance * ReferenceAspect / aspect : distance;
         }
+
+        private const float ReferenceHeight = 1080;
+        private const float ReferenceAspect = 16f / 9f;
     }
 }
