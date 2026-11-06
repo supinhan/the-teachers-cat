@@ -36,14 +36,17 @@ Varyings Vert(Attributes input)
 Output Layer(Varyings input)
 {
     AlphaClip(input.uv);   // 裁切薄片（见 Shader 的 Alpha Clip）
-    float opacity = HD2DOccluderVisibility() * HD2DOccluderVeil(input.positionWS, input.normalWS);
+    float veil = HD2DOccluderVeil(input.positionWS, input.normalWS);
+    float opacity = HD2DOccluderVisibility() * veil;
     if (HD2DOpeningCut(input.positionWS) > 0.001) opacity = min(opacity, _HD2D_SeeThroughVeilParams.x);   // 挡住可穿过的洞口的那一块
     clip(opacity - 0.001);   // 完全淡出的房子不挡后面的房子
     float2 uv = TRANSFORM_TEX(input.uv, _BaseMap);
     half3 albedo = HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, uv, _PixelEdgeWidth).rgb * _BaseColor.rgb;
     float3 normalWS = normalize(input.normalWS);
     Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
-    half3 color = albedo * (SampleSH(normalWS) + light.color * saturate(dot(normalWS, light.direction)) * light.shadowAttenuation);
+    // 半透明时去掉太阳：太阳只照到朝向它的侧面和屋顶，照亮的面在暗处即使同样透明也显得实，整栋要透得一样
+    float sunKeep = saturate((veil - _HD2D_SeeThroughVeilParams.x) / max(1.0 - _HD2D_SeeThroughVeilParams.x, 1e-3));
+    half3 color = albedo * (SampleSH(normalWS) + light.color * saturate(dot(normalWS, light.direction)) * light.shadowAttenuation * sunKeep);
     color = MixFog(color, input.fogFactor);
 
     Output output;

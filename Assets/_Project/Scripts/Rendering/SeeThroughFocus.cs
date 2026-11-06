@@ -9,6 +9,7 @@ namespace TeachersCat.Rendering
     /// 屋顶以下的室内算进入；高于屋顶时，所在那一列屋顶不可踩才算（站在可踩的屋顶上不算）。
     /// 镜头进入某栋游戏平面前方的房屋（HD2D/GrayboxOccluder）时，该栋逐渐消失；
     /// 镜头到目标的视线穿过的前景房屋（最多 16 栋；视线取目标本身与周围 _veilRadius 米的四点，范围越大越多房子跟着透）离地若干米以上整面逐渐变为半透明。
+    /// 设了 _veilScreenMargin 时（第 2 章），前景房屋只要有一部分在画面左右各留出这个比例之内的范围里就半透明，只露在画面两边那一条里才不透明。
     /// 可穿过的窗口、门口（_openings）：目标进了这栋屋后，镜头和洞口之间的墙也半透明；站上窗口的平台（门槛）也算进屋，挡在镜头和平台之间的墙和这面侧墙外面挂的水管、隅石同时半透明。停用时关闭效果。
     /// 在镜头跟随（PathOrbitCamera，执行顺序 100）之后执行，取本帧的镜头位置。
     /// </summary>
@@ -50,6 +51,7 @@ namespace TeachersCat.Rendering
         [SerializeField, Range(0f, 1f), Tooltip("挡住目标的前景房屋整面的不透明度")] private float _veilOpacity = .25f;
         [SerializeField, Min(0f), Tooltip("挡住目标的前景房屋离地多高（米）以下保持不透明")] private float _veilSolidBase = 1f;
         [SerializeField, Min(0f), Tooltip("透视范围：除了到目标本身，再到目标周围这么远（米，沿镜头的左右与上下）的四点各取一条视线，穿过的前景房屋都半透明；0 为只看目标本身")] private float _veilRadius;
+        [SerializeField, Range(0f, .5f), Tooltip("前景房屋离画面左右边缘只剩这个比例（画面宽度）以内才不透明，比这更靠里的一律半透明；0 为只看视线")] private float _veilScreenMargin;
         [SerializeField, Min(.01f), Tooltip("透明度渐变的时长（秒）")] private float _fadeTime = .2f;
 
         private readonly Region _hidden = new();
@@ -92,6 +94,9 @@ namespace TeachersCat.Rendering
             Mark(transform.position + _offset, eye);
             foreach (var actor in _actors)
                 if (actor && actor.gameObject.activeInHierarchy && OnScreen(actor.position)) Mark(actor.position, eye);
+            if (_veilScreenMargin > 0 && _camera)
+                for (int i = 0; i < _occluderBounds.Length; i++)
+                    if (_occluderBounds[i].size != Vector3.zero && InScreenBand(_camera, _occluderBounds[i], _veilScreenMargin)) _veilHit[i] = true;
 
             bool any = WriteHouses(step);
             WriteOpenings(step);
@@ -154,6 +159,28 @@ namespace TeachersCat.Rendering
             return right >= 0 && left <= 1 && up >= 0 && bottom <= 1;
         }
 
+        /// <summary>范围有一部分落在画面上、并且伸进了左右各留出 margin 之内的那一段。镜头身后的角按它在左边还是右边算到无穷远，跨过镜头的房子也算得对。</summary>
+        public static bool InScreenBand(Camera camera, Bounds box, float margin)
+        {
+            float tanY = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad), tanX = tanY * camera.aspect;
+            float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, top = float.MinValue;
+            bool ahead = false;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3(i % 2 == 0 ? box.min.x : box.max.x, i / 2 % 2 == 0 ? box.min.y : box.max.y, i / 4 == 0 ? box.min.z : box.max.z);
+                var p = camera.transform.InverseTransformPoint(corner);
+                bool front = p.z > .1f;
+                ahead |= front;
+                float x = front ? .5f + .5f * p.x / (p.z * tanX) : p.x < 0 ? float.NegativeInfinity : float.PositiveInfinity;
+                float y = front ? .5f + .5f * p.y / (p.z * tanY) : p.y < 0 ? float.NegativeInfinity : float.PositiveInfinity;
+                left = Mathf.Min(left, x);
+                right = Mathf.Max(right, x);
+                bottom = Mathf.Min(bottom, y);
+                top = Mathf.Max(top, y);
+            }
+            return ahead && right >= margin && left <= 1 - margin && top >= 0 && bottom <= 1;
+        }
+
         private static bool Inside(HouseVolume house, Vector3 point)
         {
             var b = house.Interior;
@@ -214,16 +241,19 @@ namespace TeachersCat.Rendering
         private void WriteVeils(float step)
         {
             for (int i = 0; i < MaxVeils; i++) _veilMin[i] = _veilMax[i] = Vector4.zero;
+            bool any = _hidden.Current >= 0;
             for (int i = 0; i < _occluderBounds.Length; i++)
             {
                 _veilFade[i] = Mathf.MoveTowards(_veilFade[i], _veilHit[i] ? 1 : 0, step);
                 if (_veilFade[i] <= 0) continue;
+                any = true;
                 var b = _occluderBounds[i];
                 Insert(_veilMin, _veilMax, new Vector4(b.min.x, b.min.y, b.min.z, _veilFade[i]), b.max);
             }
             Shader.SetGlobalVectorArray(ShaderIds.SeeThroughVeilMin, _veilMin);
             Shader.SetGlobalVectorArray(ShaderIds.SeeThroughVeilMax, _veilMax);
             Shader.SetGlobalVector(ShaderIds.SeeThroughVeilParams, new Vector4(_veilOpacity, _veilSolidBase, 0, 0));
+            Shader.SetGlobalFloat(ShaderIds.SeeThroughVeilActive, any ? 1 : 0);
         }
 
         // 按 w 从大到小插入；放不下时丢弃 w 最小的
@@ -259,6 +289,7 @@ namespace TeachersCat.Rendering
             Shader.SetGlobalVector(ShaderIds.SeeThroughHiddenMin, Vector4.zero);
             Shader.SetGlobalFloat(ShaderIds.SeeThroughOpeningCount, 0);
             Shader.SetGlobalFloat(ShaderIds.SeeThroughActive, 0);
+            Shader.SetGlobalFloat(ShaderIds.SeeThroughVeilActive, 0);
             Array.Clear(_houseFade, 0, _houseFade.Length);
             Array.Clear(_veilFade, 0, _veilFade.Length);
             Array.Clear(_sillFade, 0, _sillFade.Length);

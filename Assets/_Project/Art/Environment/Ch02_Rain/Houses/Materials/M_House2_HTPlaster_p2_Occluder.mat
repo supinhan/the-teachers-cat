@@ -33,6 +33,6 @@ Material:
     - _Cutoff: 0.5
     - _PixelEdgeWidth: 1
     m_Colors:
-    - _BaseColor: {r: 0.78, g: 0.72, b: 0.62, a: 1}
+    - _BaseColor: {r: 0.4722795, g: 0.43439117, b: 0.37124392, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

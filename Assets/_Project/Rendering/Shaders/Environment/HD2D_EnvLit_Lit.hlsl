@@ -14,6 +14,7 @@ float4 _HD2D_StaticShadowParams;   // x 是否已烘焙，y 光源由 A 转向 B
 float4 _HD2D_ShadowColor;          // 影子中相对受光的颜色倍率
 TEXTURE2D(_HD2D_LocalLightAtlas);  // 局部光源烘焙：RGB 入射光（RGB9E5），左下角 (2..4, 0..2) 为黑色
 float4 _HD2D_LocalLightParams;     // x 是否有烘焙
+float _HD2D_LightsSpritesOnly;     // 1：实时局部光源只照精灵，环境只受盒状面光（第 2 章）
 
 struct Varyings
 {
@@ -97,6 +98,7 @@ float DynamicVisibility(float3 positionWS, float2 uv)
 half3 AdditionalLighting(Varyings input, float3 normalWS)
 {
     half3 sum = 0;
+    if (_HD2D_LightsSpritesOnly > 0.5) return sum;
     #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
         InputData inputData = (InputData)0;
         inputData.positionWS = input.positionWS;

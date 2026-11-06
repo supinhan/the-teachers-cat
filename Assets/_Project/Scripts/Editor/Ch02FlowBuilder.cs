@@ -37,6 +37,10 @@ namespace TeachersCat.Editor
         private const float ActorZ = .9f;
         private const float SpeakerHeight = 1.15f;
         private const float WindowHeight = .85f;
+        private const string NunTexture = "Assets/_Project/Art/Characters/Nun/T_Nun.png";
+        private const string NunMaterial = "Assets/_Project/Art/Characters/Nun/M_Nun.mat";
+        private const float SpritePixelsPerMeter = 32;
+        private const string ShutterMaterial = "Assets/_Project/Art/Environment/Ch02_Rain/Houses/Materials/M_House2_HTPost.mat";
 
         // 文案取自 Docs/chapter2 执行策划；狗吠的文字是音效到位前的占位
         private static readonly (string table, string key, string zh, string en)[] Lines =
@@ -121,7 +125,6 @@ namespace TeachersCat.Editor
         {
             private readonly Scene _scene;
             private readonly Material _actorMaterial = LoadMaterial("M_Placeholder_Actor");
-            private readonly Material _windowMaterial = LoadMaterial("M_Placeholder_Window");
             private readonly Material _stoneMaterial = LoadMaterial("M_Placeholder_Stone");
             private readonly Transform _system, _paths, _gameplay, _cutscenes;
             private readonly Transform _player, _spawn;
@@ -217,19 +220,49 @@ namespace TeachersCat.Editor
                 return go;
             }
 
+            // 修女：贴图面片（50×70 像素，和老师同一像素密度），和猫一样受光，脚底落在 feet
+            private Transform Nun(Vector3 feet)
+            {
+                AssetDatabase.ImportAsset(NunTexture);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(NunTexture);
+                importer.filterMode = FilterMode.Point;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(NunTexture);
+                var shader = Shader.Find("HD2D/SpriteLit");
+                var material = AssetDatabase.LoadAssetAtPath<Material>(NunMaterial);
+                if (!material)
+                {
+                    material = new Material(shader);
+                    AssetDatabase.CreateAsset(material, NunMaterial);
+                }
+                material.shader = shader;
+                material.SetTexture("_BaseMap", texture);
+                EditorUtility.SetDirty(material);
+
+                var go = new GameObject("Nun");
+                go.transform.SetParent(_actors, false);
+                float w = texture.width / SpritePixelsPerMeter, h = texture.height / SpritePixelsPerMeter;
+                go.transform.position = feet + new Vector3(0, h / 2, 0);
+                go.transform.localScale = new Vector3(w, h, 1);
+                go.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _named["Nun"] = go.transform;
+                return go.transform;
+            }
+
             private Transform Person(string name, Vector3 feet, float height = 1.7f, bool active = true)
             {
                 var go = Block(_actors, name, feet + new Vector3(0, height / 2, 0), new Vector3(.6f, height, .1f), _actorMaterial);
                 go.SetActive(active);
                 _named[name] = go.transform;
                 return go.transform;
-            }
-
-            private Transform Window(string name, float x, float y)
-            {
-                var t = Block(_actors, name, new Vector3(x, y, Z(x) + 1f), new Vector3(2f, 3f, .1f), _windowMaterial).transform;
-                _named[name] = t;
-                return t;
             }
 
             private Transform Marker(string name, Vector3 position)
@@ -251,20 +284,20 @@ namespace TeachersCat.Editor
                 Marker("Voice_Door", new Vector3(3.5f, 2.6f, doorZ));
                 Marker("Focus_Door", new Vector3(5.5f, 1, doorZ));
 
-                // 窗户：位置取自地图标注（第 33–34、48–49、99–100 列），挂在立面前，猫站在窗外
-                Window("Window_T1", 34, 8.5f);
-                Window("Window_T2", 49, 17.5f);
-                Window("Window_T3", 100, 12.5f);
-                // 触发点 3：两扇窗板，关着时盖住窗户，演出中拉开又合上
-                float shutterZ = Z(100) + .9f;
-                foreach (var (name, x) in new[] { ("Shutter_L", 99.5f), ("Shutter_R", 100.5f) })
-                    _named[name] = Block(_actors, name, new Vector3(x, 12.5f, shutterZ), new Vector3(1f, 3.1f, .1f), _stoneMaterial).transform;
+                // 窗户：只是说话的位置，对应沿街房屋模型上离地图标注最近的窗（B 矮楼亮灯的窗、C 屋顶小窗、G 有狗的人家），房屋重新生成后要核对
+                Marker("Window_T1", new Vector3(34, 8.83f, 1.36f));
+                Marker("Window_T2", new Vector3(50.4f, 17.65f, -.26f));
+                Marker("Window_T3", new Vector3(97.5f, 12.68f, 1.74f));
+                // 触发点 3：两扇木窗板，关着时盖住 G 的窗，演出中拉开又合上
+                var shutter = AssetDatabase.LoadAssetAtPath<Material>(ShutterMaterial) ?? throw new InvalidOperationException($"[Ch02FlowBuilder] 缺少 {ShutterMaterial}。");
+                foreach (var (name, x) in new[] { ("Shutter_L", 97.29f), ("Shutter_R", 97.71f) })
+                    _named[name] = Block(_actors, name, new Vector3(x, 12.68f, 1.7f), new Vector3(.42f, .86f, .04f), shutter).transform;
                 Marker("Focus_T1", new Vector3(31, 7, Z(31)));
                 Marker("Focus_T2", new Vector3(48, 17, Z(48)));
-                Marker("Focus_T3", new Vector3(99.5f, 12, Z(99.5f)));
+                Marker("Focus_T3", new Vector3(98.5f, 12, Z(98.5f)));
 
-                // 教堂：祭台前的神父（祭台平台顶面 y = 7）
-                Person("Priest", new Vector3(210.5f, 7, Z(210.5f) + ActorZ));
+                // 教堂：祭台前的修女（祭台平台顶面 y = 7）
+                Nun(new Vector3(210.5f, 7, Z(210.5f) + ActorZ));
                 Marker("Focus_T4", new Vector3(208, 8.5f, Z(208)));
 
                 // 结尾：老师撑伞从右边走来；地图第 220–222 列为门外平地（y = 3），往东每 3 列低 1 米
@@ -293,7 +326,7 @@ namespace TeachersCat.Editor
                 var so = new SerializedObject(focus);
                 var actors = so.FindProperty("_actors");
                 actors.arraySize = 2;
-                actors.GetArrayElementAtIndex(0).objectReferenceValue = this["Priest"];
+                actors.GetArrayElementAtIndex(0).objectReferenceValue = this["Nun"];
                 actors.GetArrayElementAtIndex(1).objectReferenceValue = teacher;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
@@ -618,7 +651,7 @@ namespace TeachersCat.Editor
                 double each = 2.6, gap = .2;
                 double t = t3.Sequence(.6, each, gap, overhead, WindowHeight + 1, ("ch02.t3.01", w3), ("ch02.t3.02", w3));
                 Transform shutterL = this["Shutter_L"], shutterR = this["Shutter_R"];
-                Vector3 closedL = shutterL.position, closedR = shutterR.position, openL = closedL + Vector3.left * 1.1f, openR = closedR + Vector3.right * 1.1f;
+                Vector3 closedL = shutterL.position, closedR = shutterR.position, openL = closedL + Vector3.left * .44f, openR = closedR + Vector3.right * .44f;
                 t3.Move(shutterL, t + .1, .35, closedL, openL);
                 t3.Move(shutterR, t + .1, .35, closedR, openR);
                 t3.Move(shutterL, t + 1.9, .25, openL, closedL);
@@ -629,10 +662,10 @@ namespace TeachersCat.Editor
                 t3.Save();
                 WindowTrigger(TriggerPoint("Trigger_99_12"), t3.Director, w3, 0, 14, 98, 101);
 
-                // 触发点 4：教堂祭台前的神父
-                var priest = this["Priest"];
+                // 触发点 4：教堂祭台前的修女
+                var nun = this["Nun"];
                 var t4 = NewTimeline("T4");
-                double t4End = t4.Sequence(.6, 3.2, .2, overhead, 2.2f, ("ch02.t4.01", priest), ("ch02.t4.02", priest), ("ch02.t4.03", priest), ("ch02.t4.04", priest));
+                double t4End = t4.Sequence(.6, 3.2, .2, overhead, 2.2f, ("ch02.t4.01", nun), ("ch02.t4.02", nun), ("ch02.t4.03", nun), ("ch02.t4.04", nun));
                 t4.Player(0, t4End + .4, 0);
                 t4.Focus(0, t4End + .8, this["Focus_T4"], .8f);
                 t4.Save();

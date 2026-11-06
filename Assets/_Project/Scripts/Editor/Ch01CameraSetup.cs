@@ -62,27 +62,7 @@ namespace TeachersCat.Editor
             var volume = all.Select(t => t.GetComponent<Volume>()).First(v => v && v.name == "SkyVolume");
             volume.sharedProfile = Profile();
             EditorUtility.SetDirty(volume);
-
-            var so = new SerializedObject(camera);
-            so.FindProperty("_magnification").floatValue = Magnification;
-            so.FindProperty("_targetOffset").vector3Value = new Vector3(0, 2.2f, 0);   // 猫在画面中线以下
-            so.FindProperty("_dynamic").boolValue = true;
-            so.FindProperty("_limitViewRight").boolValue = true;
-            so.FindProperty("_viewRight").floatValue = ViewRight;
-            so.FindProperty("_focusVolume").objectReferenceValue = volume;
-            so.FindProperty("_blurStart").floatValue = BlurStart;
-            so.FindProperty("_blurEnd").floatValue = BlurEnd;
-            so.FindProperty("_zoneBlendTime").floatValue = 1.6f;
-            so.FindProperty("_idleZoomIn").floatValue = .04f;
-            so.FindProperty("_moveYaw").floatValue = .6f;
-            so.FindProperty("_handheldShift").floatValue = .015f;
-            so.FindProperty("_handheldRoll").floatValue = .02f;
-            so.FindProperty("_handheldRate").floatValue = .12f;
-            var follow = new CameraFollowSettings();
-            var followData = so.FindProperty("_follow");
-            foreach (var field in typeof(CameraFollowSettings).GetFields())
-                followData.FindPropertyRelative(field.Name).floatValue = (float)field.GetValue(follow);
-            so.ApplyModifiedPropertiesWithoutUndo();
+            ApplyCamera(camera, volume, ViewRight);
 
             var old = all.FirstOrDefault(t => t.name == "CameraZones");
             if (old)
@@ -106,25 +86,56 @@ namespace TeachersCat.Editor
                     var renderers = root.GetComponentsInChildren<Renderer>(true);
                     range = new Vector2(renderers.Min(r => r.bounds.min.x), renderers.Max(r => r.bounds.max.x));
                 }
-                var zone = new GameObject(name).AddComponent<CameraZone>();
-                zone.transform.SetParent(parent, false);
-                zone.transform.position = new Vector3((range.x + range.y) / 2, 0, -7.15f);
-                var data = new SerializedObject(zone);
-                data.FindProperty("_xRange").vector2Value = range;
-                data.FindProperty("_yRange").vector2Value = new Vector2(yMin, 1000);
-                var c = data.FindProperty("_composition");
-                c.FindPropertyRelative("Offset").vector3Value = composition.Offset;
-                c.FindPropertyRelative("ZoomIn").floatValue = composition.ZoomIn;
-                c.FindPropertyRelative("Pitch").floatValue = composition.Pitch;
-                c.FindPropertyRelative("Yaw").floatValue = composition.Yaw;
-                c.FindPropertyRelative("Roll").floatValue = composition.Roll;
-                c.FindPropertyRelative("Lead").floatValue = composition.Lead;
-                data.ApplyModifiedPropertiesWithoutUndo();
+                AddZone(parent, name, range, yMin, -7.15f, composition);
                 Debug.Log($"[Ch01CameraSetup] {name} x {range.x:0.#}…{range.y:0.#} y≥{yMin:0.#}");
             }
         }
 
-        private static VolumeProfile Profile()
+        /// <summary>一段路上的构图（第 2 章也用）。</summary>
+        public static void AddZone(Transform parent, string name, Vector2 range, float yMin, float z, CameraComposition composition)
+        {
+            var zone = new GameObject(name).AddComponent<CameraZone>();
+            zone.transform.SetParent(parent, false);
+            zone.transform.position = new Vector3((range.x + range.y) / 2, 0, z);
+            var data = new SerializedObject(zone);
+            data.FindProperty("_xRange").vector2Value = range;
+            data.FindProperty("_yRange").vector2Value = new Vector2(yMin, 1000);
+            var c = data.FindProperty("_composition");
+            c.FindPropertyRelative("Offset").vector3Value = composition.Offset;
+            c.FindPropertyRelative("ZoomIn").floatValue = composition.ZoomIn;
+            c.FindPropertyRelative("Pitch").floatValue = composition.Pitch;
+            c.FindPropertyRelative("Yaw").floatValue = composition.Yaw;
+            c.FindPropertyRelative("Roll").floatValue = composition.Roll;
+            c.FindPropertyRelative("Lead").floatValue = composition.Lead;
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>放大倍率、动态跟随和景深（第 2 章也用）。viewRight：画面右边不超过这里。</summary>
+        public static void ApplyCamera(PathOrbitCamera camera, Volume volume, float viewRight)
+        {
+            var so = new SerializedObject(camera);
+            so.FindProperty("_magnification").floatValue = Magnification;
+            so.FindProperty("_targetOffset").vector3Value = new Vector3(0, 2.2f, 0);   // 猫在画面中线以下
+            so.FindProperty("_dynamic").boolValue = true;
+            so.FindProperty("_limitViewRight").boolValue = true;
+            so.FindProperty("_viewRight").floatValue = viewRight;
+            so.FindProperty("_focusVolume").objectReferenceValue = volume;
+            so.FindProperty("_blurStart").floatValue = BlurStart;
+            so.FindProperty("_blurEnd").floatValue = BlurEnd;
+            so.FindProperty("_zoneBlendTime").floatValue = 1.6f;
+            so.FindProperty("_idleZoomIn").floatValue = .04f;
+            so.FindProperty("_moveYaw").floatValue = .6f;
+            so.FindProperty("_handheldShift").floatValue = .015f;
+            so.FindProperty("_handheldRoll").floatValue = .02f;
+            so.FindProperty("_handheldRate").floatValue = .12f;
+            var follow = new CameraFollowSettings();
+            var followData = so.FindProperty("_follow");
+            foreach (var field in typeof(CameraFollowSettings).GetFields())
+                followData.FindPropertyRelative(field.Name).floatValue = (float)field.GetValue(follow);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        public static VolumeProfile Profile()
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProfilePath);
             if (!profile)

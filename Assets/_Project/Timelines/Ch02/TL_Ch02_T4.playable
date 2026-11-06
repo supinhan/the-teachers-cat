@@ -1,54 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-8869817515883164135
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
-  m_Name: DialogueClip
-  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
-  Line:
-    m_TableReference:
-      m_TableCollectionName: Dialogue
-    m_TableEntryReference:
-      m_KeyId: 0
-      m_Key: ch02.t4.02
-    m_FallbackState: 0
-    m_WaitForCompletion: 0
-    m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
-  Speaker:
-    exposedName: 5b4fe755af3e3684ba7f3894282d7c15
-    defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.2, z: 0}
-  Fade: 0.4
-  references:
-    version: 2
-    RefIds: []
---- !u!114 &-7537077160865375096
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: eb86197b9f4f46d78394415103331d2e, type: 3}
-  m_Name: CameraFocusClip
-  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.CameraFocusClip
-  Target:
-    exposedName: b3fb75bd050cf334baa2158b6b55156a
-    defaultValue: {fileID: 0}
-  Blend: 0.8
-  Zoom: 1.25
---- !u!114 &-4088647226125250684
+--- !u!114 &-7950363700641084941
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -65,7 +17,7 @@ MonoBehaviour:
   PlaceX: 0
   Stop: 0
   StopX: 0
---- !u!114 &-2440569849173488819
+--- !u!114 &-1130335147718893396
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -82,14 +34,14 @@ MonoBehaviour:
       m_TableCollectionName: Dialogue
     m_TableEntryReference:
       m_KeyId: 0
-      m_Key: ch02.t4.03
+      m_Key: ch02.t4.01
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
+  Portrait: {fileID: 2800000, guid: 5ad4bda0c6d35184e83f1e6441f6cf8c, type: 3}
   Speaker:
-    exposedName: 679e4bab67b8cef4abfaea2a2efc5592
+    exposedName: b016138b9d7b0d0418d7f39f44345113
     defaultValue: {fileID: 0}
   Offset: {x: 0, y: 2.2, z: 0}
   Fade: 0.4
@@ -110,139 +62,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.TimelineAsset
   m_Version: 0
   m_Tracks:
-  - {fileID: 6215644970467370261}
-  - {fileID: 2524773634981398367}
-  - {fileID: 7609146560499509166}
+  - {fileID: 502860567208858479}
+  - {fileID: 2234304097821680167}
+  - {fileID: 7228501060461565620}
   m_FixedDuration: 0
   m_EditorSettings:
     m_Framerate: 60
     m_ScenePreview: 1
   m_DurationMode: 0
   m_MarkerTrack: {fileID: 0}
---- !u!114 &1583925744516475162
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
-  m_Name: DialogueClip
-  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
-  Line:
-    m_TableReference:
-      m_TableCollectionName: Dialogue
-    m_TableEntryReference:
-      m_KeyId: 0
-      m_Key: ch02.t4.04
-    m_FallbackState: 0
-    m_WaitForCompletion: 0
-    m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
-  Speaker:
-    exposedName: 6e0f27ee3761d7846bf4976424daa6ca
-    defaultValue: {fileID: 0}
-  Offset: {x: 0, y: 2.2, z: 0}
-  Fade: 0.4
-  references:
-    version: 2
-    RefIds: []
---- !u!114 &2524773634981398367
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ea719a66cf68485399d770c5ffbb9823, type: 3}
-  m_Name: Player Cutscene
-  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneTrack
-  m_Version: 3
-  m_AnimClip: {fileID: 0}
-  m_Locked: 0
-  m_Muted: 0
-  m_CustomPlayableFullTypename: 
-  m_Curves: {fileID: 0}
-  m_Parent: {fileID: 11400000}
-  m_Children: []
-  m_Clips:
-  - m_Version: 1
-    m_Start: 0
-    m_ClipIn: 0
-    m_Asset: {fileID: -4088647226125250684}
-    m_Duration: 11.600000000000005
-    m_TimeScale: 1
-    m_ParentTrack: {fileID: 2524773634981398367}
-    m_EaseInDuration: 0
-    m_EaseOutDuration: 0
-    m_BlendInDuration: 0
-    m_BlendOutDuration: 0
-    m_MixInCurve:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 0
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 1
-        value: 1
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    m_MixOutCurve:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 1
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 1
-        value: 0
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    m_BlendInCurveMode: 0
-    m_BlendOutCurveMode: 0
-    m_ExposedParameterNames: []
-    m_AnimationCurves: {fileID: 0}
-    m_Recordable: 0
-    m_PostExtrapolationMode: 0
-    m_PreExtrapolationMode: 0
-    m_PostExtrapolationTime: 0
-    m_PreExtrapolationTime: 0
-    m_DisplayName: Lock
-  m_Markers:
-    m_Objects: []
---- !u!114 &6215644970467370261
+--- !u!114 &502860567208858479
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -266,10 +95,10 @@ MonoBehaviour:
   - m_Version: 1
     m_Start: 0.6
     m_ClipIn: 0
-    m_Asset: {fileID: 7753230044823102264}
+    m_Asset: {fileID: -1130335147718893396}
     m_Duration: 2.5
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 6215644970467370261}
+    m_ParentTrack: {fileID: 502860567208858479}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -335,10 +164,10 @@ MonoBehaviour:
   - m_Version: 1
     m_Start: 3.3
     m_ClipIn: 0
-    m_Asset: {fileID: -8869817515883164135}
+    m_Asset: {fileID: 6647694556283947430}
     m_Duration: 2.5
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 6215644970467370261}
+    m_ParentTrack: {fileID: 502860567208858479}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -404,10 +233,10 @@ MonoBehaviour:
   - m_Version: 1
     m_Start: 6
     m_ClipIn: 0
-    m_Asset: {fileID: -2440569849173488819}
+    m_Asset: {fileID: 6342569785556031205}
     m_Duration: 2.5
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 6215644970467370261}
+    m_ParentTrack: {fileID: 502860567208858479}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -473,10 +302,10 @@ MonoBehaviour:
   - m_Version: 1
     m_Start: 8.700000000000003
     m_ClipIn: 0
-    m_Asset: {fileID: 1583925744516475162}
+    m_Asset: {fileID: 8804768425527902159}
     m_Duration: 2.5
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 6215644970467370261}
+    m_ParentTrack: {fileID: 502860567208858479}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -541,7 +370,161 @@ MonoBehaviour:
     m_DisplayName: ch02.t4.04
   m_Markers:
     m_Objects: []
---- !u!114 &7609146560499509166
+--- !u!114 &2234304097821680167
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea719a66cf68485399d770c5ffbb9823, type: 3}
+  m_Name: Player Cutscene
+  m_EditorClassIdentifier: TeachersCat.Gameplay::TeachersCat.Gameplay.PlayerCutsceneTrack
+  m_Version: 3
+  m_AnimClip: {fileID: 0}
+  m_Locked: 0
+  m_Muted: 0
+  m_CustomPlayableFullTypename: 
+  m_Curves: {fileID: 0}
+  m_Parent: {fileID: 11400000}
+  m_Children: []
+  m_Clips:
+  - m_Version: 1
+    m_Start: 0
+    m_ClipIn: 0
+    m_Asset: {fileID: -7950363700641084941}
+    m_Duration: 11.600000000000005
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 2234304097821680167}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0
+    m_BlendInDuration: 0
+    m_BlendOutDuration: 0
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: Lock
+  m_Markers:
+    m_Objects: []
+--- !u!114 &6342569785556031205
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
+  m_Name: DialogueClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
+  Line:
+    m_TableReference:
+      m_TableCollectionName: Dialogue
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ch02.t4.03
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  Style: 0
+  Portrait: {fileID: 2800000, guid: 5ad4bda0c6d35184e83f1e6441f6cf8c, type: 3}
+  Speaker:
+    exposedName: d18791642d14ae8419b4193001f05109
+    defaultValue: {fileID: 0}
+  Offset: {x: 0, y: 2.2, z: 0}
+  Fade: 0.4
+  references:
+    version: 2
+    RefIds: []
+--- !u!114 &6647694556283947430
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
+  m_Name: DialogueClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
+  Line:
+    m_TableReference:
+      m_TableCollectionName: Dialogue
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ch02.t4.02
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  Style: 0
+  Portrait: {fileID: 2800000, guid: 5ad4bda0c6d35184e83f1e6441f6cf8c, type: 3}
+  Speaker:
+    exposedName: c847b69beacbbb64abce045802038403
+    defaultValue: {fileID: 0}
+  Offset: {x: 0, y: 2.2, z: 0}
+  Fade: 0.4
+  references:
+    version: 2
+    RefIds: []
+--- !u!114 &7228501060461565620
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -565,10 +548,10 @@ MonoBehaviour:
   - m_Version: 1
     m_Start: 0
     m_ClipIn: 0
-    m_Asset: {fileID: -7537077160865375096}
+    m_Asset: {fileID: 8433856104835455806}
     m_Duration: 12.000000000000004
     m_TimeScale: 1
-    m_ParentTrack: {fileID: 7609146560499509166}
+    m_ParentTrack: {fileID: 7228501060461565620}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: 0
@@ -633,7 +616,24 @@ MonoBehaviour:
     m_DisplayName: Focus_T4
   m_Markers:
     m_Objects: []
---- !u!114 &7753230044823102264
+--- !u!114 &8433856104835455806
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb86197b9f4f46d78394415103331d2e, type: 3}
+  m_Name: CameraFocusClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.CameraFocusClip
+  Target:
+    exposedName: 9a0ff6f8638c0e440bc1ee39fd41d28b
+    defaultValue: {fileID: 0}
+  Blend: 0.8
+  Zoom: 1.25
+--- !u!114 &8804768425527902159
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -650,14 +650,14 @@ MonoBehaviour:
       m_TableCollectionName: Dialogue
     m_TableEntryReference:
       m_KeyId: 0
-      m_Key: ch02.t4.01
+      m_Key: ch02.t4.04
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
+  Portrait: {fileID: 2800000, guid: 5ad4bda0c6d35184e83f1e6441f6cf8c, type: 3}
   Speaker:
-    exposedName: d5dc3eb7a0e54b14e9a8aad61a23a52a
+    exposedName: 697bdbdcdaba1bf44a585184ca3f043d
     defaultValue: {fileID: 0}
   Offset: {x: 0, y: 2.2, z: 0}
   Fade: 0.4

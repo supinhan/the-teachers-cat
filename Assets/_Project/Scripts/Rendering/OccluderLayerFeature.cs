@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -12,9 +13,9 @@ namespace TeachersCat.Rendering
     /// 1. 猫（及老师、NPC）所在房屋的正面墙与屋顶（HD2D/Graybox 的 "HD2DSeeThrough" 通道）半透明画回，并写模板标记 1；
     /// 2. 游戏平面前方的房子（HD2D/GrayboxOccluder）不进主场景，单独画成一张图（只有每栋最前面的表面，没有内部与地板），
     ///    再像后处理一样叠回画面：场景更近处不叠，盖在模板标记 1（猫、上一步的半透明正面）上按不透明度半透明，其余不透明；
-    ///    镜头进入的那栋在图层里已按淡出程度变透明。图层共两层（深度剥离）：第二层是第一层之后另一栋房子的最前面的表面，
-    ///    先叠第二层、再叠第一层，前面那栋半透明时透出后面那栋。平面后方的房子是普通灰盒，透过前景房子能看到。
-    ///    叠回前两层各做一次高斯模糊（半径来自 Volume 的 ForegroundBlur，默认 0 不做）：图层是预乘的，边缘自然变软。
+    ///    镜头进入的那栋在图层里已按淡出程度变透明。图层分层（深度剥离）：后一层是前一层半透明处、再往后另一栋房子的最前面的表面，
+    ///    由远到近叠回，前面那栋半透明时后面那栋照常显示：它自己没被视线穿过就不透明。有房子在透时多剥两层（前景房子最多排四排），否则只剥一层。平面后方的房子是普通灰盒，透过前景房子能看到。
+    ///    叠回前每层各做一次高斯模糊（半径来自 Volume 的 ForegroundBlur，默认 0 不做）：图层是预乘的，边缘自然变软。
     /// </summary>
     public sealed class OccluderLayerFeature : ScriptableRendererFeature
     {
@@ -22,7 +23,6 @@ namespace TeachersCat.Rendering
         [SerializeField] private RenderPassEvent _event = RenderPassEvent.AfterRenderingSkybox;
         [Tooltip("盖在透视标记（猫、猫所在房屋的半透明正面）上时的不透明度")]
         [SerializeField, Range(0, 1)] private float _overPlayPlane = .3f;
-        [SerializeField, Range(0, 1), Tooltip("第二层（前面那栋之后的另一栋）叠回时的不透明度倍率：多栋前景房子叠在一起时不至于把画面盖死")] private float _backLayerScale = .5f;
 
         private Material _material;
         private LayerPass _pass;
@@ -39,7 +39,6 @@ namespace TeachersCat.Rendering
             if (!_material) _material = CoreUtils.CreateEngineMaterial(_compositeShader);
             _pass.Material = _material;
             _pass.OverPlayPlane = _overPlayPlane;
-            _pass.BackLayerScale = _backLayerScale;
             _pass.renderPassEvent = _event;
             renderer.EnqueuePass(_pass);
         }
@@ -58,7 +57,8 @@ namespace TeachersCat.Rendering
 
             public Material Material;
             public float OverPlayPlane;
-            public float BackLayerScale;
+
+            private const int ExtraPeels = 2;   // 有房子在透时多剥的层数
 
             private readonly MaterialPropertyBlock _block = new();
 
@@ -71,8 +71,8 @@ namespace TeachersCat.Rendering
             {
                 public Material Material;
                 public MaterialPropertyBlock Block;
-                public TextureHandle Color, Depth, BackColor, BackDepth;
-                public float OverPlayPlane, BackLayerScale;
+                public readonly List<(TextureHandle Color, TextureHandle Depth)> Layers = new();   // 由近到远
+                public float OverPlayPlane;
             }
 
             private static void Composite(RasterCommandBuffer cmd, CompositeData d, TextureHandle color, TextureHandle depth)
@@ -179,12 +179,6 @@ namespace TeachersCat.Rendering
                 zDesc.depthBufferBits = DepthBits.Depth32;
                 zDesc.name = "_HD2D_OccluderZ";
                 TextureHandle z = renderGraph.CreateTexture(zDesc);
-                colorDesc.name = "_HD2D_OccluderBackColor";
-                depthDesc.name = "_HD2D_OccluderBackDepth";
-                zDesc.name = "_HD2D_OccluderBackZ";
-                TextureHandle backColor = renderGraph.CreateTexture(colorDesc);
-                TextureHandle backDepth = renderGraph.CreateTexture(depthDesc);
-                TextureHandle backZ = renderGraph.CreateTexture(zDesc);
 
                 if (Shader.GetGlobalFloat(ShaderIds.SeeThroughActive) > .5f)
                 {
@@ -218,6 +212,7 @@ namespace TeachersCat.Rendering
                     builder.SetRenderAttachmentDepth(z, AccessFlags.Write);
                     builder.UseAllGlobalTextures(true);   // 主光源阴影图
                     builder.SetGlobalTextureAfterPass(depth, ShaderIds.OccluderPeelDepth);
+                    builder.SetGlobalTextureAfterPass(color, ShaderIds.OccluderPeelColor);
                     builder.SetRenderFunc((LayerData d, RasterGraphContext context) => context.cmd.DrawRendererList(d.List));
                 }
 
@@ -226,50 +221,55 @@ namespace TeachersCat.Rendering
                     sortingCriteria = SortingCriteria.CommonOpaque,
                     renderQueueRange = RenderQueueRange.opaque,
                 };
-                using (var builder = renderGraph.AddRasterRenderPass<LayerData>("HD2D Occluder Back Layer", out var data))
+                var layers = new List<(TextureHandle Color, TextureHandle Depth)> { (color, depth) };
+                int peels = 1 + (Shader.GetGlobalFloat(ShaderIds.SeeThroughVeilActive) > .5f ? ExtraPeels : 0);
+                for (int i = 0; i < peels; i++)
                 {
+                    colorDesc.name = $"_HD2D_OccluderPeelColor{i}";
+                    depthDesc.name = $"_HD2D_OccluderPeelDepth{i}";
+                    zDesc.name = $"_HD2D_OccluderPeelZ{i}";
+                    TextureHandle peelColor = renderGraph.CreateTexture(colorDesc);
+                    TextureHandle peelDepth = renderGraph.CreateTexture(depthDesc);
+                    using var builder = renderGraph.AddRasterRenderPass<LayerData>("HD2D Occluder Peel", out var data);
                     data.List = renderGraph.CreateRendererList(peelDesc);
                     builder.UseRendererList(data.List);
-                    builder.UseTexture(depth);   // 第一层的深度与所属房子
-                    builder.SetRenderAttachment(backColor, 0, AccessFlags.Write);
-                    builder.SetRenderAttachment(backDepth, 1, AccessFlags.Write);
-                    builder.SetRenderAttachmentDepth(backZ, AccessFlags.Write);
+                    builder.UseTexture(layers[^1].Color);   // 前一层的不透明度
+                    builder.UseTexture(layers[^1].Depth);   // 前一层的深度与所属房子
+                    builder.SetRenderAttachment(peelColor, 0, AccessFlags.Write);
+                    builder.SetRenderAttachment(peelDepth, 1, AccessFlags.Write);
+                    builder.SetRenderAttachmentDepth(renderGraph.CreateTexture(zDesc), AccessFlags.Write);
                     builder.UseAllGlobalTextures(true);
+                    builder.SetGlobalTextureAfterPass(peelDepth, ShaderIds.OccluderPeelDepth);
+                    builder.SetGlobalTextureAfterPass(peelColor, ShaderIds.OccluderPeelColor);
                     builder.SetRenderFunc((LayerData d, RasterGraphContext context) => context.cmd.DrawRendererList(d.List));
+                    layers.Add((peelColor, peelDepth));
                 }
 
                 float blur = VolumeManager.instance.stack.GetComponent<ForegroundBlur>().radius.value * target.height / 1080f;
                 if (blur > 0 && cameraData.postProcessEnabled)
-                {
-                    color = Blur(renderGraph, color, colorDesc, blur);
-                    backColor = Blur(renderGraph, backColor, colorDesc, blur);
-                }
+                    for (int i = 0; i < layers.Count; i++)
+                        layers[i] = (Blur(renderGraph, layers[i].Color, colorDesc, blur), layers[i].Depth);
 
                 using (var builder = renderGraph.AddRasterRenderPass<CompositeData>("HD2D Occluder Composite", out var data))
                 {
                     data.Material = Material;
                     data.Block = _block;
-                    data.Color = color;
-                    data.Depth = depth;
-                    data.BackColor = backColor;
-                    data.BackDepth = backDepth;
                     data.OverPlayPlane = OverPlayPlane;
-                    data.BackLayerScale = BackLayerScale;
-                    builder.UseTexture(color);
-                    builder.UseTexture(depth);
-                    builder.UseTexture(backColor);
-                    builder.UseTexture(backDepth);
+                    data.Layers.Clear();
+                    foreach (var layer in layers)
+                    {
+                        data.Layers.Add(layer);
+                        builder.UseTexture(layer.Color);
+                        builder.UseTexture(layer.Depth);
+                    }
                     builder.UseTexture(resourceData.cameraDepthTexture);
                     builder.SetRenderAttachment(resourceData.activeColorTexture, 0, AccessFlags.ReadWrite);
                     builder.SetRenderAttachmentDepth(resourceData.activeDepthTexture, AccessFlags.Read);   // 模板
                     builder.SetRenderFunc((CompositeData d, RasterGraphContext context) =>
                     {
-                        // 由远到近：先叠第二层，再叠第一层
                         d.Block.SetFloat(ShaderIds.OccluderOverPlayPlane, d.OverPlayPlane);
-                        d.Block.SetFloat(ShaderIds.OccluderLayerScale, d.BackLayerScale);
-                        Composite(context.cmd, d, d.BackColor, d.BackDepth);
-                        d.Block.SetFloat(ShaderIds.OccluderLayerScale, 1);
-                        Composite(context.cmd, d, d.Color, d.Depth);
+                        for (int i = d.Layers.Count - 1; i >= 0; i--)   // 由远到近
+                            Composite(context.cmd, d, d.Layers[i].Color, d.Layers[i].Depth);
                     });
                 }
             }

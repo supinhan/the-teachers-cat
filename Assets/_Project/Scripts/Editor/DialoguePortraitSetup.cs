@@ -9,13 +9,13 @@ namespace TeachersCat.Editor
 {
     /// <summary>
     /// 给各章对话片段配说话者半身像（按字符串键），并把每句对话的时长统一成 LineSeconds。只改 Timeline 资源，可重复运行；重建流程后要再跑一次（Build 会自动跑）。
-    /// 目前只有 3 个龙套和老师的贴图，路人先复用龙套。窗内的声音（FloatingLines）不配贴图，改成浮现在窗户上方的文字。
+    /// 目前只有 3 个龙套、修女和老师的贴图，路人先复用龙套。窗内的声音（FloatingLines）不配贴图，改成浮现在窗户上方的文字。
     /// </summary>
     public static class DialoguePortraitSetup
     {
         private const string Dir = "Assets/_Project/Art/UI/Portraits";
         private const double LineSeconds = 2.5;
-        private const string Girl = "Girl", Woman = "Woman", Man = "Man", Teacher = "Teacher";
+        private const string Girl = "Girl", Woman = "Woman", Man = "Man", Nun = "Nun", Teacher = "Teacher";
 
         private static readonly Dictionary<string, string> Speakers = new()
         {
@@ -25,7 +25,7 @@ namespace TeachersCat.Editor
             ["ch01.t5.05"] = Woman, ["ch01.t5.06"] = Woman, ["ch01.t5.07"] = Man,
             ["ch01.t8.01"] = Teacher, ["ch01.t8.02"] = Teacher,
             ["ch02.opening.door"] = Man,
-            ["ch02.t4.01"] = Man, ["ch02.t4.02"] = Man, ["ch02.t4.03"] = Man, ["ch02.t4.04"] = Man,
+            ["ch02.t4.01"] = Nun, ["ch02.t4.02"] = Nun, ["ch02.t4.03"] = Nun, ["ch02.t4.04"] = Nun,
         };
 
         private static readonly HashSet<string> FloatingLines = new()
@@ -39,7 +39,7 @@ namespace TeachersCat.Editor
         public static void Apply()
         {
             var portraits = new Dictionary<string, Texture2D>();
-            foreach (string name in new[] { Girl, Woman, Man, Teacher }) portraits[name] = Load(name, name != Teacher);
+            foreach (string name in new[] { Girl, Woman, Man, Nun, Teacher }) portraits[name] = Load(name, name != Teacher);
             int set = 0, retimed = 0;
             foreach (string guid in AssetDatabase.FindAssets("t:TimelineAsset", new[] { "Assets/_Project/Timelines" }))
             {

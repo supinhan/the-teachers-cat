@@ -25,6 +25,11 @@ namespace TeachersCat.Rendering
         [SerializeField] private Color _color = new(1f, .72f, .42f);
         [SerializeField] private Camera _camera;
         [SerializeField, Min(1), Tooltip("只用镜头左右这么远（米）以内的盒子")] private float _reach = 40;
+        [SerializeField, Min(0), Tooltip("朝上的面在盒子后面还能多照这么远（米），墙不会被照到")] private float _topReach;
+        [SerializeField, Min(0), Tooltip("平台后面墙上光晕的亮度；0 为没有光晕")] private float _halo;
+        [SerializeField, Min(0), Tooltip("竖直的面从盒子顶面往下这么多米渐暗到打底亮度；0 为整面一样亮")] private float _wallFade;
+        [SerializeField, Min(0), Tooltip("低处平台下方地面上那片光的亮度；0 为没有")] private float _pool;
+        [SerializeField, Tooltip("实时局部光源只照精灵（猫、NPC），环境只受这些盒子照亮")] private bool _lightsSpritesOnly;
 
         private readonly Vector4[] _min = new Vector4[MaxActive], _max = new Vector4[MaxActive];
         private readonly List<int> _active = new();
@@ -58,8 +63,17 @@ namespace TeachersCat.Rendering
             Shader.SetGlobalVectorArray(ShaderIds.AreaMax, _max);
             Shader.SetGlobalColor(ShaderIds.AreaColor, _color.linear);
             Shader.SetGlobalFloat(ShaderIds.AreaCount, _active.Count);
+            Shader.SetGlobalFloat(ShaderIds.AreaTopReach, _topReach);
+            Shader.SetGlobalFloat(ShaderIds.AreaHalo, _halo);
+            Shader.SetGlobalFloat(ShaderIds.AreaWallFade, _wallFade);
+            Shader.SetGlobalFloat(ShaderIds.AreaPool, _pool);
+            Shader.SetGlobalFloat(ShaderIds.LightsSpritesOnly, _lightsSpritesOnly ? 1 : 0);
         }
 
-        private void OnDisable() => Shader.SetGlobalFloat(ShaderIds.AreaCount, 0);
+        private void OnDisable()
+        {
+            Shader.SetGlobalFloat(ShaderIds.AreaCount, 0);
+            Shader.SetGlobalFloat(ShaderIds.LightsSpritesOnly, 0);
+        }
     }
 }

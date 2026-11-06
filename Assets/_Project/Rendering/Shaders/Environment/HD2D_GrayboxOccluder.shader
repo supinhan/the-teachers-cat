@@ -1,7 +1,7 @@
 // 遮挡物灰盒：猫可穿过的房屋以外的房子。不进主场景（没有 UniversalForward、DepthOnly、DepthNormals 通道，深度图与 SSAO 中也没有它们），
 // 由 OccluderLayerFeature 画进两层遮挡物图层，再像后处理一样叠回画面（见 7.8）；照常投射阴影。
 // - "HD2DOccluder"：第一层，每个像素最前面的表面。
-// - "HD2DOccluderPeel"：第二层，第一层之后、属于另一栋房子的最前面的表面（同一栋的内部不画），前面那栋半透明时透出后面那栋。
+// - "HD2DOccluderPeel"：后面的层，前一层半透明处、再往后属于另一栋房子的最前面的表面（同一栋的内部不画），前面那栋半透明时透出后面那栋。
 // 图层输出：预乘颜色 + 不透明度（镜头进入该栋时按淡出程度降低，挡住猫时离地 2 米以上整面半透明），
 // 以及线性深度、覆盖、所属房子（物体原点的 x、z；墙体与屋顶共用同一中心）。
 // 勾选 Alpha Clip（关键字 _ALPHATEST_ON）时按贴图透明度在 _Cutoff 处裁切（图层与阴影一致），前景房子立面上的裁切薄片用它，随房子一起淡出。
@@ -81,15 +81,17 @@ Shader "HD2D/GrayboxOccluder"
             #pragma shader_feature_local _ALPHATEST_ON
             #include "HD2D_GrayboxOccluder_Layer.hlsl"
 
-            TEXTURE2D(_HD2D_OccluderPeelDepth);   // 第一层的深度、覆盖与所属房子
+            TEXTURE2D(_HD2D_OccluderPeelDepth);   // 前一层的深度、覆盖与所属房子
+            TEXTURE2D(_HD2D_OccluderPeelColor);   // 前一层的预乘颜色与不透明度
 
             Output Frag(Varyings input)
             {
                 float4 front = LOAD_TEXTURE2D(_HD2D_OccluderPeelDepth, int2(input.positionCS.xy));
-                clip(front.g - 0.001);   // 第一层这里没有房子，也就没有被它挡住的
+                clip(front.g - 0.001);   // 前一层这里没有房子，也就没有被它挡住的
+                clip(0.999 - LOAD_TEXTURE2D(_HD2D_OccluderPeelColor, int2(input.positionCS.xy)).a);   // 前一层不透明，看不到后面
                 float depth = -TransformWorldToView(input.positionWS).z;
-                clip(depth - front.r / front.g - 0.05);   // 只画第一层之后的表面
-                clip(distance(float2(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m23), front.ba / front.g) - 0.05);   // 不画第一层那栋自己的内部
+                clip(depth - front.r / front.g - 0.05);   // 只画前一层之后的表面
+                clip(distance(float2(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m23), front.ba / front.g) - 0.05);   // 不画前一层那栋自己的内部
                 return Layer(input);
             }
             ENDHLSL

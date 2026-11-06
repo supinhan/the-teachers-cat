@@ -42,6 +42,7 @@ namespace TeachersCat.Rendering
         public static readonly int SeeThroughVeilParams = Shader.PropertyToID("_HD2D_SeeThroughVeilParams");
         public static readonly int SeeThroughHouses = Shader.PropertyToID("_HD2D_SeeThroughHouses");
         public static readonly int SeeThroughActive = Shader.PropertyToID("_HD2D_SeeThroughActive");
+        public static readonly int SeeThroughVeilActive = Shader.PropertyToID("_HD2D_SeeThroughVeilActive");
         public static readonly int SeeThroughOpeningCount = Shader.PropertyToID("_HD2D_SeeThroughOpeningCount");
         public static readonly int SeeThroughOpeningMin = Shader.PropertyToID("_HD2D_SeeThroughOpeningMin");
         public static readonly int SeeThroughOpeningMax = Shader.PropertyToID("_HD2D_SeeThroughOpeningMax");
@@ -50,14 +51,19 @@ namespace TeachersCat.Rendering
         public static readonly int OccluderColor = Shader.PropertyToID("_HD2D_OccluderColor");
         public static readonly int OccluderDepth = Shader.PropertyToID("_HD2D_OccluderDepth");
         public static readonly int OccluderPeelDepth = Shader.PropertyToID("_HD2D_OccluderPeelDepth");
+        public static readonly int OccluderPeelColor = Shader.PropertyToID("_HD2D_OccluderPeelColor");
         public static readonly int SeeThroughNearest = Shader.PropertyToID("_HD2D_SeeThroughNearest");
         public static readonly int OccluderOverPlayPlane = Shader.PropertyToID("_HD2D_OccluderOverPlayPlane");
-        public static readonly int OccluderLayerScale = Shader.PropertyToID("_HD2D_OccluderLayerScale");
         public static readonly int OccluderBlurSource = Shader.PropertyToID("_HD2D_OccluderBlurSource");
         public static readonly int OccluderBlurStep = Shader.PropertyToID("_HD2D_OccluderBlurStep");
 
         // 盒状面光（AreaLightField）
         public static readonly int AreaCount = Shader.PropertyToID("_HD2D_AreaCount");
+        public static readonly int AreaTopReach = Shader.PropertyToID("_HD2D_AreaTopReach");
+        public static readonly int AreaHalo = Shader.PropertyToID("_HD2D_AreaHalo");
+        public static readonly int AreaWallFade = Shader.PropertyToID("_HD2D_AreaWallFade");
+        public static readonly int AreaPool = Shader.PropertyToID("_HD2D_AreaPool");
+        public static readonly int LightsSpritesOnly = Shader.PropertyToID("_HD2D_LightsSpritesOnly");
         public static readonly int AreaColor = Shader.PropertyToID("_HD2D_AreaColor");
         public static readonly int AreaMin = Shader.PropertyToID("_HD2D_AreaMin");
         public static readonly int AreaMax = Shader.PropertyToID("_HD2D_AreaMax");
