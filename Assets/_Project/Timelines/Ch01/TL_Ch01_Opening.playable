@@ -161,7 +161,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 5c1f3a7e9b2d4e608a4f1c2b3d4e5f61, type: 3}
   m_Name: CG Piano
   m_EditorClassIdentifier: TeachersCat.Narrative:TeachersCat.Narrative:ScreenLayerTrack
   m_Version: 3
@@ -492,7 +492,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 5c1f3a7e9b2d4e608a4f1c2b3d4e5f61, type: 3}
   m_Name: CG Crowd Left
   m_EditorClassIdentifier: TeachersCat.Narrative:TeachersCat.Narrative:ScreenLayerTrack
   m_Version: 3
@@ -1295,7 +1295,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 5c1f3a7e9b2d4e608a4f1c2b3d4e5f61, type: 3}
   m_Name: CG Crowd Right
   m_EditorClassIdentifier: TeachersCat.Narrative:TeachersCat.Narrative:ScreenLayerTrack
   m_Version: 3
@@ -1899,7 +1899,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 5c1f3a7e9b2d4e608a4f1c2b3d4e5f61, type: 3}
   m_Name: CG Teacher
   m_EditorClassIdentifier: TeachersCat.Narrative:TeachersCat.Narrative:ScreenLayerTrack
   m_Version: 3
@@ -2359,7 +2359,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 5c1f3a7e9b2d4e608a4f1c2b3d4e5f61, type: 3}
   m_Name: CG Grave
   m_EditorClassIdentifier: TeachersCat.Narrative:TeachersCat.Narrative:ScreenLayerTrack
   m_Version: 3
@@ -2513,7 +2513,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 5c1f3a7e9b2d4e608a4f1c2b3d4e5f61, type: 3}
   m_Name: CG Cat
   m_EditorClassIdentifier: TeachersCat.Narrative:TeachersCat.Narrative:ScreenLayerTrack
   m_Version: 3

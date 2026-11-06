@@ -1009,7 +1009,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 6d2e4b8f0c3e4f719b5a2d3c4e5f6a72, type: 3}
   m_Name: CG
   m_EditorClassIdentifier: TeachersCat.Narrative:TeachersCat.Narrative:ScreenImageTrack
   m_Version: 3
