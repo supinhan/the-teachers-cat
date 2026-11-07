@@ -9,6 +9,13 @@ namespace TeachersCat.Rendering
         public static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         public static readonly int Smoothness = Shader.PropertyToID("_Smoothness");
 
+        // 暴雨与闪光（StormController）
+        public static readonly int Storm = Shader.PropertyToID("_HD2D_Storm");
+        public static readonly int CatWet = Shader.PropertyToID("_HD2D_CatWet");
+        public static readonly int StormFlash = Shader.PropertyToID("_HD2D_StormFlash");
+        public static readonly int StormHaze = Shader.PropertyToID("_HD2D_StormHaze");
+        public static readonly int StormPlanes = Shader.PropertyToID("_HD2D_StormPlanes");
+
         // 天空与地平线（SkyController）
         public static readonly int SunDir = Shader.PropertyToID("_HD2D_SunDir");
         public static readonly int SkyZenith = Shader.PropertyToID("_HD2D_SkyZenith");
@@ -49,6 +56,7 @@ namespace TeachersCat.Rendering
 
         // 遮挡物图层（OccluderLayerFeature）
         public static readonly int OccluderColor = Shader.PropertyToID("_HD2D_OccluderColor");
+        public static readonly int OccluderFront = Shader.PropertyToID("_HD2D_OccluderFront");
         public static readonly int OccluderDepth = Shader.PropertyToID("_HD2D_OccluderDepth");
         public static readonly int OccluderPeelDepth = Shader.PropertyToID("_HD2D_OccluderPeelDepth");
         public static readonly int OccluderPeelColor = Shader.PropertyToID("_HD2D_OccluderPeelColor");

@@ -28,6 +28,8 @@ namespace TeachersCat.Gameplay
         private Vector3 _activeSpawnPosition;
 
         public int CurrentChapterId => _hasChapter && _setup ? _setup.CurrentChapterId : 0;
+        /// <summary>开场演出的触发区；没有开场的章节为空。</summary>
+        public ChapterTrigger Opening => _opening;
         /// <summary>重开成功后触发；章节触发器据此停止演出并重新待命。</summary>
         public event Action Restarted;
 

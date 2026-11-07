@@ -258,7 +258,7 @@ namespace TeachersCat.Rendering
         private float BlockAngle(Material sky)
         {
             float rows = sky.HasProperty(ShaderIds.PixelRows) ? sky.GetFloat(ShaderIds.PixelRows) : 360f;
-            float height = Mathf.Max(1, Screen.height);
+            float height = Mathf.Max(1, Application.isPlaying ? GraphicsSettingsApplier.RenderHeight : Screen.height);   // 4K 下按 1080p 渲染再放大，着色器的屏幕高度是渲染高度
             float block = Mathf.Max(1f, Mathf.Round(height / Mathf.Max(1f, rows)));
             return _camera.fieldOfView * Mathf.Deg2Rad * block / height;
         }

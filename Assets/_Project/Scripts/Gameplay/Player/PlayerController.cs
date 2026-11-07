@@ -78,6 +78,8 @@ namespace TeachersCat.Gameplay
             // 已有场景也需要显式补齐调度入口，不能依赖重新添加 PlayerController。
             if (!_passenger) _passenger = gameObject.AddComponent<PlatformPassenger>();
             if (!GetComponent<PlayerPlatformStepPreparation>()) gameObject.AddComponent<PlayerPlatformStepPreparation>();
+            // 猫按物理步移动，画面上的精灵与镜头按它插值（PlayerVisual 指定精灵、PathOrbitCamera 读位置）
+            if (!GetComponent<FixedStepInterpolation>()) gameObject.AddComponent<FixedStepInterpolation>();
         }
         /// <summary>通用角色入口：预检成功后一次性重建运动状态，不解析章节或配置资产。</summary>
         public bool TryInitialize(PlayerMotionConfig config, ChapterAbilitySet abilities,
@@ -230,8 +232,13 @@ namespace TeachersCat.Gameplay
             Vector3 target = transform.position;
             target.x = x;
             float s = path.Project(target);
+            PlaceOnPath(path, s, transform.position.y);
+        }
+
+        private void PlaceOnPath(GameplayPath path, float s, float y)
+        {
             Vector3 position = path.Evaluate(s);
-            position.y = transform.position.y;
+            position.y = y;
             StopLoopRail(false);
             SweptTriggerBox.ResetPlayer(this);
             _passenger.ClearSupport();
@@ -287,6 +294,9 @@ namespace TeachersCat.Gameplay
                         int dashDirection = _doubleTap.ObserveDirection(command.Direction,
                             command.Kind == GameplayInputCommandKind.DirectionPressed, command.Timestamp, command.Sequence);
                         if (dashDirection != 0) _rules.AcceptDash(dashDirection);
+                        break;
+                    case GameplayInputCommandKind.DashPressed:
+                        _rules.AcceptDash(command.Move > 0 ? 1 : command.Move < 0 ? -1 : _rules.Facing);
                         break;
                     case GameplayInputCommandKind.JumpPressed:
                         // 跳跃边沿打断旧方向手势；同批后续方向不能接地面首击变成空冲。
@@ -408,6 +418,7 @@ namespace TeachersCat.Gameplay
             if (_rules.DashEndedThisStep) { DashEnded?.Invoke(_rules.DashActionInstanceId); EmitPresentation(PlayerPresentationEventKind.DashEnded, _rules.DashActionInstanceId); }
             if (_rules.LandedThisStep) { Landed?.Invoke(); EmitPresentation(PlayerPresentationEventKind.Landed, _rules.ActionInstanceId); }
             if (_rules.IdleStretchStartedThisStep) { IdleStretchStarted?.Invoke(_rules.IdleStretchActionId); EmitPresentation(PlayerPresentationEventKind.IdleStretchStarted, _rules.IdleStretchActionId); }
+            StepVoidRecovery();
         }
         private void EmitPresentation(PlayerPresentationEventKind kind, long actionId)
         {

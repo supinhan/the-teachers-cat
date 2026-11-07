@@ -19,20 +19,23 @@ namespace TeachersCat.Editor
 
         private static readonly Dictionary<string, string> Speakers = new()
         {
-            ["ch01.opening.crowd.01"] = Man, ["ch01.opening.crowd.02"] = Woman, ["ch01.opening.crowd.03"] = Girl, ["ch01.opening.crowd.04"] = Man,
-            ["ch01.t1.01"] = Woman, ["ch01.t1.02"] = Girl, ["ch01.t1.03"] = Man, ["ch01.t1.04"] = Woman,
-            ["ch01.t5.01"] = Woman, ["ch01.t5.02"] = Man, ["ch01.t5.03"] = Woman, ["ch01.t5.04"] = Man,
-            ["ch01.t5.05"] = Woman, ["ch01.t5.06"] = Woman, ["ch01.t5.07"] = Man,
+            // 11-06 测试反馈：开场龙套的话改为浮在 CG 里说话人头顶（CanvasFloating，不配贴图）；T1 为男、男、小女孩、女、女
+            ["ch01.t1.01"] = Man, ["ch01.t1.02"] = Man, ["ch01.t1.05"] = Girl, ["ch01.t1.03"] = Woman, ["ch01.t1.04"] = Woman,
             ["ch01.t8.01"] = Teacher, ["ch01.t8.02"] = Teacher,
-            ["ch02.opening.door"] = Man,
             ["ch02.t4.01"] = Nun, ["ch02.t4.02"] = Nun, ["ch02.t4.03"] = Nun, ["ch02.t4.04"] = Nun,
         };
 
         private static readonly HashSet<string> FloatingLines = new()
         {
             "ch01.t3.01", "ch01.t3.02", "ch01.t3.03", "ch01.t3.04", "ch01.t6.01", "ch01.t6.02",
+            // 11-06 测试反馈：T5 巷子深处的路人不用底部立绘，话浮在背景里人影头顶
+            "ch01.t5.01", "ch01.t5.02", "ch01.t5.03", "ch01.t5.04", "ch01.t5.05", "ch01.t5.06", "ch01.t5.07",
+            // 11-07 测试反馈：开场门后的人只在屋里的方向冒出文字，不用立绘
+            "ch02.opening.door",
             "ch02.t1.01", "ch02.t1.02", "ch02.t2.01", "ch02.t2.02",
             "ch02.t3.01", "ch02.t3.02", "ch02.t3.03", "ch02.t3.04", "ch02.t3.05",
+            // 修女的话飘在她头上，不用底部对话框
+            "ch02.t4.01", "ch02.t4.02", "ch02.t4.03", "ch02.t4.04",
         };
 
         [MenuItem("Tools/TeachersCat/Setup Dialogue Portraits")]

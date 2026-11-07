@@ -1,0 +1,23 @@
+{
+    "name": "TeachersCat.Bootstrap",
+    "rootNamespace": "TeachersCat.Bootstrap",
+    "references": [
+        "TeachersCat.Core",
+        "TeachersCat.Gameplay",
+        "TeachersCat.UI",
+        "TeachersCat.Progress",
+        "TeachersCat.Save",
+        "TeachersCat.Audio",
+        "TeachersCat.Narrative",
+        "TeachersCat.Rendering"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

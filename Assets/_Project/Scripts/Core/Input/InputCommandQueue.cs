@@ -100,6 +100,9 @@ namespace TeachersCat.Core
             Record(pressed ? GameplayInputCommandKind.DirectionPressed : GameplayInputCommandKind.DirectionReleased, timestamp, direction);
         }
 
+        /// <summary>单键加速的按下边沿；方向由消费者按当时的移动方向和朝向决定。</summary>
+        public void RecordDash(double timestamp) => Record(GameplayInputCommandKind.DashPressed, timestamp);
+
         private void Record(GameplayInputCommandKind kind, double timestamp, int direction = 0)
         {
             if (!GameplayEnabled) return;

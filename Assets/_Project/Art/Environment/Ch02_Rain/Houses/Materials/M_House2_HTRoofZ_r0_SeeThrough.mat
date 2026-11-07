@@ -39,6 +39,7 @@ Material:
     - _NoLocalLight: 0
     - _PixelEdgeWidth: 1
     - _SeeThrough: 1
+    - _SeeThroughMaxZ: 100000
     - _Sparkle: 0
     - _SparkleStrength: 2.5
     m_Colors:

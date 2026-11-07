@@ -21,8 +21,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: c72e87269f840ad42889d300911eff11, type: 3}
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 4f941be359a80374eaee7d8f12179cc5
     defaultValue: {fileID: 0}
@@ -144,8 +144,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: c72e87269f840ad42889d300911eff11, type: 3}
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 57f8c4125620bf548b2222010b08c0ca
     defaultValue: {fileID: 0}
@@ -175,8 +175,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: c72e87269f840ad42889d300911eff11, type: 3}
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: a983e6baffb690643914b34f00759aa2
     defaultValue: {fileID: 0}
@@ -355,8 +355,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: c72e87269f840ad42889d300911eff11, type: 3}
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 81b87918258f59646baba6d3e60381fa
     defaultValue: {fileID: 0}
@@ -386,8 +386,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: 24705ca250ad8d94badef8e64c4dcf1d
     defaultValue: {fileID: 0}
@@ -417,8 +417,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: d5783ab6ab8418e4a849b02b18f1a262
     defaultValue: {fileID: 0}
@@ -954,8 +954,8 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
+  Style: 4
+  Portrait: {fileID: 0}
   Speaker:
     exposedName: a8ca97bdb6f115f41a749ad6f4d8d120
     defaultValue: {fileID: 0}

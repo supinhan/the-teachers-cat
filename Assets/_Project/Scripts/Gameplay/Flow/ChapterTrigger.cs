@@ -36,6 +36,7 @@ namespace TeachersCat.Gameplay
         private float _walkTime;
 
         public bool HasFired => _fired;
+        public bool IsPlaying => _walking || (_director && _director.state == PlayState.Playing);
 
         private void Awake()
         {

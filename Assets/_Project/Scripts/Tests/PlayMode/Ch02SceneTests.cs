@@ -1,8 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using TeachersCat.Core;
 using TeachersCat.Gameplay;
+using TeachersCat.Progress;
+using TeachersCat.Save;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
@@ -287,6 +290,37 @@ namespace TeachersCat.Tests
             yield return null;
             Assert.That(notes[0].position, Is.EqualTo(origin));
             Assert.That(field.Held, Is.Zero);
+        }
+
+        private sealed class MemorySaveStore : ISaveStore
+        {
+            private SaveData _data;
+
+            public SaveData Load() => _data;
+            public void Write(SaveData data) => _data = data;
+            public void Delete() => _data = null;
+        }
+
+        [UnityTest]
+        public IEnumerator EveryRunPutsAllNotesBackHoweverManyAreSaved()
+        {
+            yield return StartPlaying();
+            var field = Find<ChapterNoteField>();
+            field.CollectAll();
+            Assert.That(field.Held, Is.EqualTo(field.Total));
+
+            var ids = new List<string>();
+            field.CopyHeldIds(ids);
+            var progress = new ProgressService(new MemorySaveStore());
+            progress.CompleteChapter(_chapter.CurrentChapterId, ids);
+            Assert.That(progress.CollectedCount(_chapter.CurrentChapterId), Is.EqualTo(field.Total));
+
+            Assert.That(_chapter.RestartChapter(), Is.True);
+            yield return null;
+            Assert.That(field.Held, Is.Zero);
+            var notes = (Transform[])typeof(ChapterNoteField).GetField("_notes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(field);
+            foreach (var note in notes) Assert.That(note.gameObject.activeSelf, Is.True, note.name);
+            Assert.That(progress.CollectedCount(_chapter.CurrentChapterId), Is.EqualTo(field.Total), "归位不影响累计");
         }
 
         [UnityTest]

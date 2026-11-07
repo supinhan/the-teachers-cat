@@ -35,6 +35,15 @@ namespace TeachersCat.Editor
             public bool Spot;
             public Vector3 SpotDirection;
             public float A, B;
+            public float WallReach;   // 大于 0 时，朝镜头的面只照到光源前后这么远（米）以内，后面的墙不照
+        }
+
+        // 平台提示光（[Lighting]/PlatformCues 的 Sides、Ends）只照平台：Sides 在平台朝街面前方 1.1 米，Ends 在平台两端、比平台中线靠前 0.5 米
+        private static float WallReachFor(Light l)
+        {
+            var parent = l.transform.parent;
+            if (!parent || !parent.parent || parent.parent.name != "PlatformCues") return 0;
+            return parent.name switch { "Sides" => 1.25f, "Ends" => .3f, _ => 0 };
         }
 
         // 图集中的一块：平面基、块在平面纹素坐标里的范围（不含外围 1 格）与照到它的光源
@@ -68,6 +77,8 @@ namespace TeachersCat.Editor
         {
             var watch = Stopwatch.StartNew();
             var roots = scene.GetRootGameObjects();
+            _occlude = UsesOcclusion(scene);
+            _minDistanceSqr = _occlude ? .36f : 0;   // 灯贴着表面时不要照出一个刺眼的亮点：0.6 米以内亮度不再增加
             var lights = roots.SelectMany(r => r.GetComponentsInChildren<Light>(false))
                 .Where(l => l.enabled && l.intensity > 0 && (l.type == LightType.Point || l.type == LightType.Spot))
                 .Select(ToInfo).ToList();
@@ -127,6 +138,8 @@ namespace TeachersCat.Editor
                 return;
             }
 
+            var occluders = _occlude ? AddOccluders(renderers) : new List<GameObject>();
+
             // 计算光照
             // RGBAHalf：每纹素 4 个半精度，未用的纹素为 0（透明度 0 即"未烘焙"）
             var pixels = new ushort[AtlasWidth * height * 4];
@@ -153,13 +166,14 @@ namespace TeachersCat.Editor
                     float qx = a.Min.x + i - 1 + .5f, qy = a.Min.y + j - 1 + .5f;
                     Vector3 p = a.U * (qx / TexelsPerMeter) + a.V * (qy / TexelsPerMeter) + a.N * a.PlaneD;
                     Vector3 sum = Vector3.zero;
-                    foreach (var l in a.Lights) sum += Shade(l, p, a.N);
+                    foreach (var l in a.Lights) sum += ShadeOccluded(l, p, a.N);
                     Put(a.Position.x + i, a.Position.y + j, sum);
                 }
                 texels += w * h;
             }
 
             // 写回网格
+            foreach (var go in occluders) UnityEngine.Object.DestroyImmediate(go);
             int vertexCount = 0;
             foreach (var (mesh, source, vertices, _) in rebuilt) vertexCount += Apply(mesh, vertices, allocs);
 
@@ -192,6 +206,11 @@ namespace TeachersCat.Editor
             holder.SetParent(lighting, false);
             var bake = holder.GetComponent<LocalLightBake>() ?? holder.gameObject.AddComponent<LocalLightBake>();
             bake.Atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            // 运行时只点亮猫与 NPC 附近的实时光源：指向猫身上的 SeeThroughFocus
+            var focus = roots.SelectMany(r => r.GetComponentsInChildren<SeeThroughFocus>(true)).FirstOrDefault();
+            var so = new SerializedObject(bake);
+            so.FindProperty("_focus").objectReferenceValue = focus;
+            so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(bake);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -208,6 +227,7 @@ namespace TeachersCat.Editor
             {
                 Position = l.transform.position, Range = l.range, InvRangeSqr = 1f / Mathf.Max(l.range * l.range, 1e-4f),
                 Color = new Vector3(c.r, c.g, c.b), Spot = l.type == LightType.Spot, SpotDirection = -l.transform.forward,
+                WallReach = WallReachFor(l),
             };
             if (info.Spot)
             {
@@ -219,11 +239,48 @@ namespace TeachersCat.Editor
         }
 
         // 与 EnvLit 的实时局部光源相同：color × (URP 距离衰减 × 聚光角度衰减) × saturate(N·L)
+        // 挡光（第 2 章）：纹素到灯之间有不透明的模型就不算这盏灯，按美术像素成格。碰撞和裁切薄片（叶子、旗帜）不挡。
+        // 第 1 章的灯都按房屋摆好，不开：多几千万条射线
+        private const int OcclusionLayer = 31;
+        private const float OcclusionOffset = .03f;
+        private static bool _occlude;
+        private static float _minDistanceSqr;
+
+        private static bool UsesOcclusion(UnityEngine.SceneManagement.Scene scene) => scene.name == "Ch02_Rain";
+
+        private static List<GameObject> AddOccluders(IEnumerable<MeshRenderer> renderers)
+        {
+            var created = new List<GameObject>();
+            foreach (var r in renderers)
+            {
+                var filter = r.GetComponent<MeshFilter>();
+                if (!filter || !filter.sharedMesh || r.GetComponent<TexelBlock>() || r.sharedMaterials.Any(m => m && m.IsKeywordEnabled("_ALPHATEST_ON"))) continue;
+                var go = new GameObject("LocalLightOccluder") { hideFlags = HideFlags.HideAndDontSave, layer = OcclusionLayer };
+                go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation);
+                go.transform.localScale = r.transform.lossyScale;
+                go.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
+                created.Add(go);
+            }
+            Physics.SyncTransforms();
+            return created;
+        }
+
+        private static Vector3 ShadeOccluded(LightInfo l, Vector3 p, Vector3 n)
+        {
+            var color = Shade(l, p, n);
+            if (!_occlude || color.sqrMagnitude < 1e-5f) return color;
+            var from = p + n * OcclusionOffset;
+            var d = l.Position - from;
+            float distance = d.magnitude;
+            return distance > .06f && Physics.Raycast(from, d / distance, distance - .05f, 1 << OcclusionLayer, QueryTriggerInteraction.Ignore) ? Vector3.zero : color;
+        }
+
         private static Vector3 Shade(LightInfo l, Vector3 p, Vector3 n)
         {
             Vector3 d = l.Position - p;
             float distSqr = Mathf.Max(d.sqrMagnitude, 6.1e-5f);
             Vector3 dir = d / Mathf.Sqrt(distSqr);
+            distSqr = Mathf.Max(distSqr, _minDistanceSqr);
             float ndl = Vector3.Dot(n, dir);
             if (ndl <= 0) return Vector3.zero;
             float factor = distSqr * l.InvRangeSqr, smooth = Mathf.Clamp01(1 - factor * factor);
@@ -305,7 +362,8 @@ namespace TeachersCat.Editor
                 qMax = Vector2.Max(qMax, q);
                 bounds.Encapsulate(world[i]);
             }
-            List<LightInfo> Reaching(Bounds b) => lights.Where(l => b.SqrDistance(l.Position) < l.Range * l.Range && Vector3.Dot(n, l.Position) - planeD > 0).ToList();
+            List<LightInfo> Reaching(Bounds b) => lights.Where(l => b.SqrDistance(l.Position) < l.Range * l.Range && Vector3.Dot(n, l.Position) - planeD > 0
+                && !(l.WallReach > 0 && n.z < -.5f && -planeD > l.Position.z + l.WallReach)).ToList();   // 朝镜头的面 z = -planeD
 
             var chartLights = valid ? Reaching(bounds) : new List<LightInfo>();
             var min = new Vector2Int(Mathf.FloorToInt(qMin.x + 1e-3f), Mathf.FloorToInt(qMin.y + 1e-3f));

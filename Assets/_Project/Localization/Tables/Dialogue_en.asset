@@ -214,6 +214,10 @@ MonoBehaviour:
     m_Localized: Don't be afraid. This is your home now.
     m_Metadata:
       m_Items: []
+  - m_Id: 1551307608416256
+    m_Localized: ......
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

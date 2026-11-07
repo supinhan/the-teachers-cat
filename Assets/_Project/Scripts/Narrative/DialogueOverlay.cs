@@ -79,6 +79,9 @@ namespace TeachersCat.Narrative
 
         public Camera Camera => _camera;
 
+        /// <summary>本帧在显示 CG（图层或全屏图片）。Timeline 在 Update 之后提交，要在 LateUpdate 里读。</summary>
+        public bool ShowsCg => _frame == Time.frameCount && (_layers.Count > 0 || (_image && _imageAlpha > 0));
+
         /// <summary>本帧提交的 CG 图层数。</summary>
         public int LayerCount => _frame == Time.frameCount ? _layers.Count : 0;
 
@@ -147,6 +150,7 @@ namespace TeachersCat.Narrative
 
         private void OnGUI()
         {
+            if (TeachersCat.Core.GameServices.Time.IsPaused) return;   // ESC 菜单打开时不画，IMGUI 会盖在菜单上
             if (Event.current.type != EventType.Repaint) return;
             bool live = _frame == Time.frameCount;
             bool speaking = false;
@@ -191,6 +195,8 @@ namespace TeachersCat.Narrative
                         case DialogueStyle.Subtitle: DrawCentered(line, scale, _subtitleHeight); break;
                         case DialogueStyle.VoiceOver: DrawCentered(line, scale, _voiceOverHeight); break;
                         case DialogueStyle.Title: DrawCentered(line, scale * _titleScale, _titleHeight); break;
+                        // CG 里人物头顶的话：在 CG 图层之上
+                        case DialogueStyle.CanvasFloating: DrawFloatingAt(CanvasToScreen(new Vector2(line.Offset.x, line.Offset.y)), line, Mathf.Max(1, scale - 1)); break;
                     }
                 }
             }
@@ -265,9 +271,15 @@ namespace TeachersCat.Narrative
         {
             Vector3 screen = _camera.WorldToScreenPoint(line.Anchor.position + line.Offset);
             if (screen.z <= 0) return;
+            DrawFloatingAt(new Vector2(screen.x, Screen.height - screen.y), line, u);
+        }
+
+        // 文字底边中点对齐 point（GUI 坐标，y 向下），坐标按放大像素取整
+        private void DrawFloatingAt(Vector2 point, Line line, int u)
+        {
             Vector2 size = Measure(line.Text, u);
-            float x = Mathf.Round((screen.x - size.x / 2) / u) * u;
-            float y = Mathf.Round((Screen.height - screen.y - size.y) / u) * u;
+            float x = Mathf.Round((point.x - size.x / 2) / u) * u;
+            float y = Mathf.Round((point.y - size.y) / u) * u;
             Color outline = Fade(_floatingOutline, line.Alpha);
             foreach (var (dx, dy) in Outline)
                 DrawText(new Rect(x + dx * u, y + dy * u, size.x, size.y), line.Text, outline, u);

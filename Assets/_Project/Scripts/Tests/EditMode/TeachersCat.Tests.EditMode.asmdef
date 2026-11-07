@@ -10,7 +10,9 @@
         "Unity.Splines",
         "Unity.Mathematics",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "TeachersCat.Progress",
+        "TeachersCat.Save"
     ],
     "includePlatforms": [
         "Editor"

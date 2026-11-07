@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38578c9c1ad1445b992197d86acc23bc, type: 3}
+  m_Name: Melody_Ch01
+  m_EditorClassIdentifier: TeachersCat.Audio::TeachersCat.Audio.ChapterMelody
+  _steps:
+  - {fileID: 8300000, guid: 2ac28923f62224e4a81935ef32854b68, type: 3}
+  - {fileID: 8300000, guid: 6bfc4395421c626479d363a19649ff7f, type: 3}
+  - {fileID: 8300000, guid: 8d6aaa7f891ccc3459b7cbf8be8a0d4d, type: 3}
+  - {fileID: 8300000, guid: 129c043d198d80447888500e09a8194d, type: 3}
+  - {fileID: 8300000, guid: 17e98d2d2b21edd4790b42ad82db68f8, type: 3}
+  - {fileID: 8300000, guid: 285feeb3d491fc1458b505d5c9c4b85f, type: 3}
+  - {fileID: 8300000, guid: ab36280efebb2cb43bccdfa4da090f35, type: 3}
+  - {fileID: 8300000, guid: 6d035165fd7289c43a53e9bc42cf21d9, type: 3}
+  - {fileID: 8300000, guid: 331cfaeaed595a64493ef7950cec4798, type: 3}
+  - {fileID: 8300000, guid: cb1146ecac439874d9eabfdb9bbbb3d6, type: 3}
+  - {fileID: 8300000, guid: 6079054565458144fa594fefe70b8d3c, type: 3}
+  - {fileID: 8300000, guid: 0dbeaa1c19e45b54b9fdb3d1ae070c6d, type: 3}
+  - {fileID: 8300000, guid: 86481a7f8db640843a24429bc97e1178, type: 3}
+  - {fileID: 8300000, guid: 55d18af8790bfaa4d984ba984954a384, type: 3}
+  - {fileID: 8300000, guid: 76b17b4e1cb0b7c4a8721bc26284ceab, type: 3}
+  - {fileID: 8300000, guid: b386f3c6fe8765a4cabf5d7cdc0ea295, type: 3}
+  - {fileID: 8300000, guid: 78bb6047f2edc554691564f590ac397d, type: 3}
+  - {fileID: 8300000, guid: 3b9c4eaeb1e51944eb19115f145d61c9, type: 3}
+  - {fileID: 8300000, guid: 4d2ce91f10fbbea41b30ef9a8730e63b, type: 3}
+  _phrase: {fileID: 8300000, guid: 7ddd1d64dd112e74b822217a66a9e529, type: 3}

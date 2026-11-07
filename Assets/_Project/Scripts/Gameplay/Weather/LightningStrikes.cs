@@ -10,12 +10,18 @@ namespace TeachersCat.Gameplay
     [DisallowMultipleComponent]
     public sealed class LightningStrikes : MonoBehaviour
     {
+        /// <summary>预警出现（位置为预警柱）。</summary>
+        public event System.Action<Vector3> Warned;
+        /// <summary>劈下（位置为落雷；第二个参数为是否劈中猫）。</summary>
+        public event System.Action<Vector3, bool> Struck;
+
         [SerializeField] private PlayerController _player;
         [SerializeField] private PathFollower _follower;
         [SerializeField] private ChapterNoteField _notes;
         [SerializeField] private ChapterDirector _chapter;
         [SerializeField, Tooltip("预警：一列宽的半透明柱")] private GameObject _warning;
         [SerializeField, Tooltip("落雷：劈下时短暂显示")] private GameObject _bolt;
+        [SerializeField, Tooltip("落雷时闪光，照亮雨和场景；可为空")] private TeachersCat.Rendering.StormController _storm;
         [SerializeField, Min(0)] private int _minColumn;
         [SerializeField, Min(0)] private int _maxColumn = 236;
         [SerializeField, Min(0), Tooltip("命中后的眩晕时长（秒）")] private float _stunTime = 1f;
@@ -77,12 +83,15 @@ namespace TeachersCat.Gameplay
             {
                 Place(_warning, e.Column);
                 Show(_warning, true);
+                Warned?.Invoke(_warning ? _warning.transform.position : _player.transform.position);
             }
             if (!e.Struck) return;
             Show(_warning, false);
             Place(_bolt, e.Column);
             Show(_bolt, true);
             _boltLeft = _boltTime;
+            if (_storm && _bolt) _storm.Strike(_bolt.transform.position);
+            Struck?.Invoke(_bolt ? _bolt.transform.position : _player.transform.position, e.Hit);
             if (!e.Hit) return;
             _player.Stun(_stunTime);
             if (_notes) _notes.DropHeld(_random.NextDouble());

@@ -1,0 +1,11 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
+    <ui:VisualElement class="dev-panel">
+        <ui:Label text="ui.dev.title" class="dev-title" />
+        <ui:VisualElement name="rows" />
+        <ui:Button name="collect" text="ui.dev.collect" />
+        <ui:Button name="complete" text="ui.dev.complete" />
+        <ui:Button name="clear" text="ui.dev.clear" />
+        <ui:Label text="ui.dev.keys" class="dev-keys" />
+    </ui:VisualElement>
+</ui:UXML>

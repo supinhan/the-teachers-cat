@@ -22,6 +22,8 @@ namespace TeachersCat.Editor
     {
         private const string ScenePath = "Assets/_Project/Scenes/Chapters/Ch01_Funeral.unity";
         private const string TexturePath = "Assets/_Project/Art/Characters/Teacher/T_Teacher.png";
+        // 第 1 章的老师都往右飘（领着猫往右走），用左右镜像的贴图面朝右边（11-06 测试反馈）
+        private const string RightTexturePath = "Assets/_Project/Art/Characters/Teacher/T_Teacher_Right.png";
         private const string StudentTexturePath = "Assets/_Project/Art/Characters/Student/T_Student.png";
         private const string MaterialPath = "Assets/_Project/Art/Characters/Teacher/M_Teacher.mat";
         private const float SpriteMeters = 70f / 32f;   // 贴图 70 像素，32 px/m
@@ -226,6 +228,7 @@ namespace TeachersCat.Editor
         private static Material TeacherMaterial()
         {
             ImportPixelTexture(TexturePath);
+            ImportPixelTexture(RightTexturePath);
             var shader = Shader.Find("HD2D/GhostSprite");
             var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             if (!material)
@@ -234,7 +237,7 @@ namespace TeachersCat.Editor
                 AssetDatabase.CreateAsset(material, MaterialPath);
             }
             material.shader = shader;
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath));
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RightTexturePath));
             // 灵魂：暗淡、略透明，全身都有一点模糊
             material.SetFloat("_BlurMin", 1.2f);
             material.SetFloat("_Dim", .6f);

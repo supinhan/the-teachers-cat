@@ -74,6 +74,24 @@ namespace TeachersCat.Rendering
         private float _focusOverrideZoom = 1;
         private CameraFollowRig _rig;
         private CameraComposition _composition;
+        // 镜头按物理步推进；渲染时在上一步与这一步之间插值（与猫的精灵同一进度），帧率与物理步对不齐时也不顿
+        private struct StepState
+        {
+            public CameraComposition Composition;
+            public Vector3 Follow;
+            public float Lead, Idle;
+
+            public static StepState Lerp(in StepState a, in StepState b, float t) => new()
+            {
+                Composition = CameraComposition.Lerp(a.Composition, b.Composition, t),
+                Follow = Vector3.Lerp(a.Follow, b.Follow, t),
+                Lead = Mathf.Lerp(a.Lead, b.Lead, t),
+                Idle = Mathf.Lerp(a.Idle, b.Idle, t),
+            };
+        }
+
+        private StepState _previousStep, _currentStep, _view;
+        private FixedStepInterpolation _interpolation;
         private DepthOfField _depthOfField;
 
         /// <summary>
@@ -97,10 +115,13 @@ namespace TeachersCat.Rendering
         private void Start()
         {
             _side = TargetSide();
+            if (_follower) _interpolation = _follower.GetComponent<FixedStepInterpolation>();
             if (!_dynamic || !_follower) return;
             _rig = new CameraFollowRig(_follow);
             _rig.Reset(_follower.transform.position);
             _composition = CameraZone.Evaluate(_follower.transform.position);
+            Record();
+            _previousStep = _view = _currentStep;
         }
 
         // 猫按物理步移动（执行顺序在它之后），镜头同步推进，猫相对画面才稳定
@@ -111,7 +132,17 @@ namespace TeachersCat.Rendering
             float k = 1 - Mathf.Exp(-Time.fixedDeltaTime / _zoneBlendTime);
             _composition = CameraComposition.Lerp(_composition, CameraZone.Evaluate(target), k);
             _rig.Step(target, 1 + _composition.Lead, Time.fixedDeltaTime);
+            Record();
         }
+
+        private void Record()
+        {
+            _previousStep = _currentStep;
+            _currentStep = new StepState { Composition = _composition, Follow = _rig.Focus + _composition.Offset, Lead = _rig.Lead, Idle = _rig.Idle };
+        }
+
+        private static float StepProgress =>
+            Time.fixedDeltaTime > 0 ? Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime) : 1;
 
         private void LateUpdate()
         {
@@ -126,11 +157,12 @@ namespace TeachersCat.Rendering
             else _side = TargetSide();
 
             bool rig = _rig != null;
-            var follow = rig ? _rig.Focus + _composition.Offset : _follower.transform.position;
+            if (rig) _view = StepState.Lerp(_previousStep, _currentStep, StepProgress);
+            var follow = rig ? _view.Follow : _interpolation ? _interpolation.Position : _follower.transform.position;
             var focus = Vector3.Lerp(follow, _focusOverride, _focusOverrideWeight) + _targetOffset;
-            float yaw = _yaw + (rig ? _composition.Yaw + _rig.Lead * _moveYaw : 0);
+            float yaw = _yaw + (rig ? _view.Composition.Yaw + _view.Lead * _moveYaw : 0);
             var horizontal = Quaternion.AngleAxis(yaw, Vector3.up) * _side;
-            float pitch = (_pitch + (rig ? _composition.Pitch : 0)) * Mathf.Deg2Rad;
+            float pitch = (_pitch + (rig ? _view.Composition.Pitch : 0)) * Mathf.Deg2Rad;
             var direction = horizontal * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch);
 
             _distance = DistanceFor(EffectiveMagnification);
@@ -174,7 +206,7 @@ namespace TeachersCat.Rendering
             float t = Time.time * _handheldRate;
             float Wave(float seed) => (Mathf.PerlinNoise(t, seed) - .5f) * 2;
             transform.position += (transform.right * Wave(3.1f) + transform.up * Wave(7.7f)) * _handheldShift;
-            transform.Rotate(0, 0, _composition.Roll + Wave(11.3f) * _handheldRoll, Space.Self);
+            transform.Rotate(0, 0, _view.Composition.Roll + Wave(11.3f) * _handheldRoll, Space.Self);
         }
 
         // 构图和站定推近只放大；演出锁定镜头时再按权重乘以缩放系数。调试信息显示的也是这个实际倍率
@@ -182,7 +214,7 @@ namespace TeachersCat.Rendering
         {
             get
             {
-                float play = _rig != null ? 1 + _composition.ZoomIn + _rig.Idle * _idleZoomIn : 1;
+                float play = _rig != null ? 1 + _view.Composition.ZoomIn + _view.Idle * _idleZoomIn : 1;
                 return _magnification * play * Mathf.Lerp(1, _focusOverrideZoom, _focusOverrideWeight);
             }
         }

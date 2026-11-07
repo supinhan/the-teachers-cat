@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/MainMenu.unity
+    guid: bfffc346a2dc42a4d8c1091f95b78383
+  - enabled: 1
     path: Assets/_Project/Scenes/Chapters/Ch01_Funeral.unity
     guid: bcf78c933ba19c742915377e7cf5c240
   - enabled: 1

@@ -1,0 +1,307 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: UI_en
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: 06568abd93b28f84290001a7cc7758bd, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 485482496
+    m_Localized: The Teacher's Cat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425536
+    m_Localized: Begin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425537
+    m_Localized: Chapters
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425538
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425539
+    m_Localized: Quit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425540
+    m_Localized: Back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425541
+    m_Localized: Chapter 1  The Funeral
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425542
+    m_Localized: Chapter 2  The Storm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425543
+    m_Localized: Chapter 3  Cat Steps, Piano Keys
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425544
+    m_Localized: Chapter 4  A Night in the Classroom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425545
+    m_Localized: Chapter 5  Missing You from Afar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425546
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425547
+    m_Localized: Resume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425548
+    m_Localized: Restart Chapter
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425549
+    m_Localized: Back to Title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425550
+    m_Localized: Sound
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425551
+    m_Localized: Display
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425552
+    m_Localized: Keys
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425553
+    m_Localized: Language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425554
+    m_Localized: Master
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425555
+    m_Localized: Music
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425556
+    m_Localized: Effects
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425557
+    m_Localized: Ambience
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425558
+    m_Localized: Mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425559
+    m_Localized: Fullscreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425560
+    m_Localized: Borderless
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425561
+    m_Localized: Windowed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425562
+    m_Localized: Resolution
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425563
+    m_Localized: V-Sync
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425564
+    m_Localized: Frame Limit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425565
+    m_Localized: Unlimited
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425566
+    m_Localized: Reset to Default
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425567
+    m_Localized: Press a key...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425568
+    m_Localized: "\u7B80\u4F53\u4E2D\u6587"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425569
+    m_Localized: English
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425570
+    m_Localized: Left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425571
+    m_Localized: Right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425572
+    m_Localized: Up
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425573
+    m_Localized: Down
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425574
+    m_Localized: Move Left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425575
+    m_Localized: Move Right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425576
+    m_Localized: Jump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425577
+    m_Localized: Crouch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425578
+    m_Localized: Boost Key
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425579
+    m_Localized: Restart
+    m_Metadata:
+      m_Items: []
+  - m_Id: 153455950815232
+    m_Localized: The Teacher's
+    m_Metadata:
+      m_Items: []
+  - m_Id: 153455996952576
+    m_Localized: One melody, one farewell.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 153455996952577
+    m_Localized: Continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383285374976
+    m_Localized: Starting over replaces your saved progress.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318016
+    m_Localized: Replace and Begin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318017
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318018
+    m_Localized: Developer Mode (T to exit)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318019
+    m_Localized: M skip opening   F8 input log
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318020
+    m_Localized: Full
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318021
+    m_Localized: None
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318022
+    m_Localized: Collect All Notes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318023
+    m_Localized: Finish Chapter
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318024
+    m_Localized: Delete Save
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318025
+    m_Localized: Press Again to Confirm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854356258816
+    m_Localized: Advance Dialogue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854394007552
+    m_Localized: Boost Mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854394007553
+    m_Localized: Double-tap Direction
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854394007554
+    m_Localized: Single Key
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177546988609536
+    m_Localized: "\u2190 Back"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358272
+    m_Localized: Chapter 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358273
+    m_Localized: Chapter 2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358274
+    m_Localized: Chapter 3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358275
+    m_Localized: Chapter 4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358276
+    m_Localized: Chapter 5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 178595971457024
+    m_Localized: This key is already used for "{0}". Nothing changed.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 178596009205760
+    m_Localized: Developer Mode
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

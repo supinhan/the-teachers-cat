@@ -24,7 +24,7 @@ namespace TeachersCat.Gameplay
     /// </summary>
     public sealed class LightningSchedule
     {
-        public const float DefaultMinInterval = 3f, DefaultMaxInterval = 5f, DefaultWarningTime = 1.25f;
+        public const float DefaultMinInterval = 8f, DefaultMaxInterval = 10f, DefaultWarningTime = 1.25f;
         public const int DefaultRadius = 5;
 
         private readonly Func<double> _random;
@@ -93,10 +93,10 @@ namespace TeachersCat.Gameplay
         }
     }
 
-    /// <summary>被劈中时音符的掉落规则：掉落数量为 1 到当前收集数，散落位置在猫左右 Range 米内。</summary>
+    /// <summary>被劈中时音符的掉落规则：掉落数量为 1 到当前收集数，散落在猫所在的格子和左右各 Cells 格（共 7 格）里的某一格。</summary>
     public static class NoteDrop
     {
-        public const float Range = 2f;
+        public const int Cells = 3;
 
         /// <param name="roll">[0, 1) 的随机数</param>
         public static int Count(int held, double roll)
@@ -106,6 +106,7 @@ namespace TeachersCat.Gameplay
         }
 
         /// <param name="roll">[0, 1) 的随机数</param>
-        public static float Offset(double roll, float range = Range) => (float)((roll * 2 - 1) * range);
+        public static float Offset(double roll, int cells = Cells) =>
+            Math.Min(cells, (int)Math.Floor(roll * (2 * cells + 1)) - cells);
     }
 }

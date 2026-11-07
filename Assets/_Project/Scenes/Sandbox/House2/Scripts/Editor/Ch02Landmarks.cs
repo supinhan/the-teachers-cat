@@ -94,6 +94,8 @@ namespace TeachersCat.Sandbox
         /// 教堂：空心石砌外壳（前后墙与山墙、两侧墙在猫的路线前后各 2.5 米处开通高的口，与第 2 章外壳一致）加室内。
         /// blocks 为教堂里的碰撞方块（本地中心，z 相对正面）；cutaway 为 true 时去掉正面（墙、山墙与正面装饰），用来看室内。
         /// </summary>
+        private const float RouteGap = 2.6f;
+
         public static List<FacadePlanner.Part> Church(float width, float wall, float ridge, float depth, List<(Vector3 Center, Vector3 Size)> blocks, bool cutaway)
         {
             var parts = new List<FacadePlanner.Part>();
@@ -109,12 +111,15 @@ namespace TeachersCat.Sandbox
                     Shape = TexelBlock.Shape.Prism, Size = new Vector3(t, rise, w), Center = new Vector3(0, wall + rise / 2, z), Euler = new Vector3(0, 90, 0), Key = "Ashlar",
                 });
             }
-            float gapLo = Mathf.Max(t, lane - 2.5f), gapHi = Mathf.Min(d - t, lane + 2.5f);
+            // 侧墙只在路线那条留口（宽 RouteGap）；口里的墙由碰撞块砌（ChurchInterior），宽度和口一样，不留缝
+            float gapLo = Mathf.Max(t, lane - RouteGap / 2), gapHi = Mathf.Min(d - t, lane + RouteGap / 2);
             foreach (int side in new[] { -1, 1 })
             {
-                float x = side * (w / 2 - t / 2);
-                if (gapLo > t + .1f) Box(parts, "AshlarSide", new Vector3(t, wall, gapLo - t), new Vector3(x, wall / 2, (t + gapLo) / 2));
-                if (gapHi < d - t - .1f) Box(parts, "AshlarSide", new Vector3(t, wall, d - t - gapHi), new Vector3(x, wall / 2, (gapHi + d - t) / 2));
+                // 侧墙一格厚，与路线上的碰撞（x 201–202、219–220）同厚
+                const float sideThick = 1;
+                float x = side * (w / 2 - sideThick / 2);
+                if (gapLo > t + .1f) Box(parts, "AshlarSide", new Vector3(sideThick, wall, gapLo - t), new Vector3(x, wall / 2, (t + gapLo) / 2));
+                if (gapHi < d - t - .1f) Box(parts, "AshlarSide", new Vector3(sideThick, wall, d - t - gapHi), new Vector3(x, wall / 2, (gapHi + d - t) / 2));
             }
             ChurchInterior(parts, w, wall, d, t, lane, blocks);
             // 勒脚、檐线与山墙压顶
@@ -223,7 +228,7 @@ namespace TeachersCat.Sandbox
             foreach (var (c, s) in blocks)
             {
                 float top = c.y + s.y / 2, bottom = c.y - s.y / 2;
-                float dz = Mathf.Min(s.z, 2.4f), z0 = c.z - dz / 2;
+                float dz = Mathf.Min(s.z, RouteGap), z0 = c.z - dz / 2;
                 if (s.x <= .5f && s.y > .8f)   // 竖平台：木屏板，顶上压条
                 {
                     Box(parts, "WoodDark", new Vector3(s.x, s.y - .1f, dz), new Vector3(c.x, c.y - .05f, c.z));

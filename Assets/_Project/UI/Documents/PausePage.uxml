@@ -1,0 +1,10 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
+    <ui:VisualElement class="page">
+        <ui:Label text="ui.pause.title" class="heading" />
+        <ui:Button name="resume" text="ui.pause.resume" />
+        <ui:Button name="restart" text="ui.pause.restart" />
+        <ui:Button name="settings" text="ui.menu.settings" />
+        <ui:Button name="title" text="ui.pause.totitle" />
+    </ui:VisualElement>
+</ui:UXML>

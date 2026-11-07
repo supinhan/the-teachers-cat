@@ -5,7 +5,7 @@ namespace TeachersCat.Gameplay
 {
     /// <summary>
     /// 收集品（音符碎片）：显示部分 _visual 出现后，猫碰到即被吃掉并从画面消失。按距离判断，不依赖物理回调。
-    /// 章节重开时恢复为未收集并隐藏，等待演出再次显示。碎片计入 ChapterRun 与存档尚未实现，仅提供 Collected 事件。
+    /// 章节重开时恢复为未收集并隐藏，等待演出再次显示。计数由同一章的 ChapterNoteField 汇总。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class FragmentPickup : MonoBehaviour
@@ -36,8 +36,15 @@ namespace TeachersCat.Gameplay
             if (IsCollected || !_player || !_visual || !_visual.activeInHierarchy) return;
             Vector3 body = _player.position + Vector3.up * _bodyHeight;
             if ((body - _visual.transform.position).sqrMagnitude > _radius * _radius) return;
+            ForceCollect();
+        }
+
+        /// <summary>算作捡到（开发者模式捡满本局时，演出还没放出来的也算）。</summary>
+        public void ForceCollect()
+        {
+            if (IsCollected) return;
             IsCollected = true;
-            _visual.SetActive(false);
+            if (_visual) _visual.SetActive(false);
             Collected?.Invoke(this);
         }
 

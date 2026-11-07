@@ -1,4 +1,5 @@
 using System;
+using TeachersCat.Core;
 using TeachersCat.Rendering;
 using UnityEngine;
 
@@ -62,6 +63,13 @@ namespace TeachersCat.Gameplay
             if (!effect || transform.IsChildOf(effect.transform)) return;
             if (effect.activeSelf != active) effect.SetActive(active);
         }
+        private void Start()
+        {
+            // 精灵面片画在物理步之间的插值位置上，碰撞根不动
+            var interpolation = GetComponentInParent<FixedStepInterpolation>();
+            if (interpolation && _spriteRenderer) interpolation.SetTarget(_spriteRenderer.transform);
+        }
+
         private void OnEnable()
         {
             if (HasSnapshot) ApplySnapshot();

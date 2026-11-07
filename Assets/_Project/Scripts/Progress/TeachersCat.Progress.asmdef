@@ -1,0 +1,17 @@
+{
+    "name": "TeachersCat.Progress",
+    "rootNamespace": "TeachersCat.Progress",
+    "references": [
+        "TeachersCat.Core",
+        "TeachersCat.Save"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

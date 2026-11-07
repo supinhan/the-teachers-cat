@@ -1,0 +1,4 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
+    <ui:VisualElement name="staff" class="note-hud" picking-mode="Ignore" />
+</ui:UXML>

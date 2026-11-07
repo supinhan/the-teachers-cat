@@ -1,0 +1,21 @@
+{
+    "name": "TeachersCat.UI",
+    "rootNamespace": "TeachersCat.UI",
+    "references": [
+        "TeachersCat.Core",
+        "TeachersCat.Rendering",
+        "Unity.InputSystem",
+        "Unity.Localization",
+        "Unity.ResourceManager",
+        "TeachersCat.Progress"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

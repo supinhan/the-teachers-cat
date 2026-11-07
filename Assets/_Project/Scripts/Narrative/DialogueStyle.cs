@@ -13,5 +13,7 @@ namespace TeachersCat.Narrative
         Title,
         /// <summary>浮现在说话者（DialogueClip.Speaker + Offset）上方的文字，没有渐变和贴图：窗内的声音。</summary>
         Floating,
+        /// <summary>浮现在 CG 画布上某点上方的文字（DialogueClip.Offset 的 x、y 为 960×540 画布坐标，文字底边中点对齐），没有渐变和贴图：CG 里人物头顶的话。</summary>
+        CanvasFloating,
     }
 }

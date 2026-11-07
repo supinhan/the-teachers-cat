@@ -1,0 +1,312 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: UI Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: UI
+  m_TableCollectionNameGuidString: 06568abd93b28f84290001a7cc7758bd
+  m_Entries:
+  - m_Id: 485482496
+    m_Key: ui.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425536
+    m_Key: ui.menu.start
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425537
+    m_Key: ui.menu.chapters
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425538
+    m_Key: ui.menu.settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425539
+    m_Key: ui.menu.quit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425540
+    m_Key: ui.menu.back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425541
+    m_Key: ui.chapter.01
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425542
+    m_Key: ui.chapter.02
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425543
+    m_Key: ui.chapter.03
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425544
+    m_Key: ui.chapter.04
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425545
+    m_Key: ui.chapter.05
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425546
+    m_Key: ui.pause.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425547
+    m_Key: ui.pause.resume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425548
+    m_Key: ui.pause.restart
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425549
+    m_Key: ui.pause.totitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425550
+    m_Key: ui.settings.sound
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425551
+    m_Key: ui.settings.display
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425552
+    m_Key: ui.settings.keys
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425553
+    m_Key: ui.settings.language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425554
+    m_Key: ui.settings.master
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425555
+    m_Key: ui.settings.music
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425556
+    m_Key: ui.settings.sfx
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425557
+    m_Key: ui.settings.ambience
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425558
+    m_Key: ui.settings.mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425559
+    m_Key: ui.settings.fullscreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425560
+    m_Key: ui.settings.borderless
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425561
+    m_Key: ui.settings.windowed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425562
+    m_Key: ui.settings.resolution
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425563
+    m_Key: ui.settings.vsync
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425564
+    m_Key: ui.settings.framerate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425565
+    m_Key: ui.settings.unlimited
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425566
+    m_Key: ui.settings.reset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425567
+    m_Key: ui.settings.presskey
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425568
+    m_Key: ui.language.zh
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425569
+    m_Key: ui.language.en
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425570
+    m_Key: ui.key.move.left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425571
+    m_Key: ui.key.move.right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425572
+    m_Key: ui.key.move.up
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425573
+    m_Key: ui.key.move.down
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425574
+    m_Key: ui.key.move.negative
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425575
+    m_Key: ui.key.move.positive
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425576
+    m_Key: ui.key.jump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425577
+    m_Key: ui.key.crouch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425578
+    m_Key: ui.key.dash
+    m_Metadata:
+      m_Items: []
+  - m_Id: 527425579
+    m_Key: ui.key.restart
+    m_Metadata:
+      m_Items: []
+  - m_Id: 153455950815232
+    m_Key: ui.title.lead
+    m_Metadata:
+      m_Items: []
+  - m_Id: 153455996952576
+    m_Key: ui.title.sub
+    m_Metadata:
+      m_Items: []
+  - m_Id: 153455996952577
+    m_Key: ui.menu.continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383285374976
+    m_Key: ui.confirm.overwrite
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318016
+    m_Key: ui.confirm.yes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318017
+    m_Key: ui.confirm.no
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318018
+    m_Key: ui.dev.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318019
+    m_Key: ui.dev.keys
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318020
+    m_Key: ui.dev.fill
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318021
+    m_Key: ui.dev.empty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318022
+    m_Key: ui.dev.collect
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318023
+    m_Key: ui.dev.complete
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318024
+    m_Key: ui.dev.clear
+    m_Metadata:
+      m_Items: []
+  - m_Id: 163383327318025
+    m_Key: ui.dev.clear.confirm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854356258816
+    m_Key: ui.key.advance
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854394007552
+    m_Key: ui.settings.dashmode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854394007553
+    m_Key: ui.settings.dashmode.doubletap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 175854394007554
+    m_Key: ui.settings.dashmode.key
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177546988609536
+    m_Key: ui.chapters.back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358272
+    m_Key: ui.chapter.short.01
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358273
+    m_Key: ui.chapter.short.02
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358274
+    m_Key: ui.chapter.short.03
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358275
+    m_Key: ui.chapter.short.04
+    m_Metadata:
+      m_Items: []
+  - m_Id: 177547026358276
+    m_Key: ui.chapter.short.05
+    m_Metadata:
+      m_Items: []
+  - m_Id: 178595971457024
+    m_Key: ui.settings.conflict
+    m_Metadata:
+      m_Items: []
+  - m_Id: 178596009205760
+    m_Key: ui.settings.reservedkey
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 4726017787648540742
+  references:
+    version: 2
+    RefIds:
+    - rid: 4726017787648540742
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1793998136611

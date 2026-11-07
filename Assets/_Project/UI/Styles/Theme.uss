@@ -1,0 +1,475 @@
+/* 白底黑字：所有菜单页共用。字号是像素字体 12 的整数倍 */
+.page {
+    flex-grow: 1;
+    background-color: rgb(255, 255, 255);
+    color: rgb(0, 0, 0);
+    -unity-font-definition: url("project://database/Assets/_Project/Localization/Fonts/FusionPixel/FusionPixel12_zh_hans.ttf");
+    font-size: 36px;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+}
+
+.page Label,
+.page .unity-label {
+    color: rgb(0, 0, 0);
+    -unity-font-definition: url("project://database/Assets/_Project/Localization/Fonts/FusionPixel/FusionPixel12_zh_hans.ttf");
+}
+
+.title {
+    font-size: 96px;
+    margin-bottom: 72px;
+}
+
+.heading {
+    font-size: 60px;
+    margin-bottom: 48px;
+}
+
+.page Button {
+    background-color: rgb(255, 255, 255);
+    color: rgb(0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    font-size: 36px;
+    -unity-font-definition: url("project://database/Assets/_Project/Localization/Fonts/FusionPixel/FusionPixel12_zh_hans.ttf");
+    padding: 8px 36px;
+    margin: 6px;
+    min-width: 360px;
+}
+
+.page Button:hover,
+.keyboard-nav .page Button:focus {
+    background-color: rgb(0, 0, 0);
+    color: rgb(255, 255, 255);
+}
+
+.page Button:disabled,
+.page Button:disabled:hover {
+    background-color: rgb(255, 255, 255);
+    color: rgb(170, 170, 170);
+    opacity: 1;
+}
+
+.tabs {
+    flex-direction: row;
+    margin-bottom: 36px;
+}
+
+.tabs Button {
+    min-width: 180px;
+    border-bottom-width: 3px;
+    border-color: rgb(255, 255, 255);
+}
+
+.tabs Button.selected {
+    border-color: rgb(0, 0, 0);
+}
+
+.view {
+    width: 1080px;
+    flex-grow: 1;
+    align-items: stretch;
+}
+
+.row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.row Button {
+    border-width: 1px;
+    border-color: rgb(0, 0, 0);
+}
+
+.page .key-hint {
+    height: 54px;
+    flex-shrink: 0;
+    color: rgb(184, 88, 64);
+    -unity-text-align: middle-center;
+}
+
+.row-keys {
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+.row-keys Button {
+    min-width: 240px;
+}
+
+.view .unity-base-field {
+    margin: 12px 0;
+    font-size: 36px;
+    color: rgb(0, 0, 0);
+}
+
+.view .unity-base-field__label {
+    min-width: 360px;
+    font-size: 36px;
+}
+
+.view .unity-base-popup-field__input,
+.view .unity-toggle__checkmark {
+    background-color: rgb(255, 255, 255);
+    border-color: rgb(0, 0, 0);
+    border-width: 1px;
+    border-radius: 0;
+    color: rgb(0, 0, 0);
+}
+
+.view .unity-base-popup-field__text {
+    font-size: 36px;
+    color: rgb(0, 0, 0);
+    -unity-font-definition: url("project://database/Assets/_Project/Localization/Fonts/FusionPixel/FusionPixel12_zh_hans.ttf");
+}
+
+.view .unity-base-slider__tracker {
+    background-color: rgb(255, 255, 255);
+    border-color: rgb(0, 0, 0);
+    border-width: 1px;
+    border-radius: 0;
+}
+
+.view .unity-base-slider__dragger {
+    background-color: rgb(0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+}
+
+/* 主页面（UI 原型的标题 / 主菜单，按 1280 × 720 的线框放大 1.5 倍）：左边场景，右边标题和钢琴键按钮 */
+.title-page {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(245, 248, 222);
+    padding: 0;
+}
+
+/* 主页的画：平时是暗的那张（老师的虚影在暗处），开放的章节音符全部收集完才换成全亮的那张 */
+.title-scene {
+    width: 1110px;
+    height: 624px;
+    flex-shrink: 0;
+    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Dim.jpg");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.title-scene.title-scene-lit {
+    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Lit.jpg");
+}
+
+/* 设置页的底色和主页一样 */
+.page.settings-page {
+    background-color: rgb(245, 248, 222);
+}
+
+.title-side {
+    width: 540px;
+    height: 900px;
+    margin-left: 60px;
+    flex-shrink: 0;
+    align-items: stretch;
+    justify-content: center;
+}
+
+.page .title-lead {
+    font-size: 96px;
+    color: rgb(38, 55, 54);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.page .title-sub {
+    font-size: 36px;
+    color: rgb(123, 133, 128);
+    margin-top: 12px;
+    margin-bottom: 72px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.keys {
+    align-items: stretch;
+}
+
+/* 钢琴键：横放的白键一条条挨着，黑键从右边压在两条白键的缝上；按下去往左让一点 */
+.title-page .key {
+    height: 96px;
+    margin: -3px 0 0 0;
+    padding: 0 180px 0 36px;
+    background-color: rgb(255, 254, 250);
+    color: rgb(38, 55, 54);
+    border-width: 3px;
+    border-color: rgb(24, 22, 26);
+    border-top-left-radius: 12px;
+    border-bottom-left-radius: 12px;
+    -unity-text-align: middle-left;
+    overflow: visible;
+}
+
+.title-page .key:hover,
+.keyboard-nav .title-page .key:focus {
+    background-color: rgb(233, 230, 220);
+    color: rgb(184, 88, 64);
+    translate: 12px 0;
+}
+
+.key-black {
+    position: absolute;
+    right: -3px;
+    width: 180px;
+    height: 18px;
+    background-color: rgb(24, 22, 26);
+}
+
+.key-black-bottom {
+    bottom: -3px;
+}
+
+.key-black-top {
+    top: -3px;
+}
+
+/* 关卡里的音符进度：顶部居中（UI 原型的关卡主界面，1280 × 720 的线框放大 1.5 倍） */
+.note-hud {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 60px;
+    align-items: center;
+}
+
+.note-staff {
+    width: 1030px;
+    height: 160px;
+    flex-shrink: 0;
+}
+
+.note-staff-note {
+    position: absolute;
+    width: 36px;
+    height: 60px;
+    background-image: url("project://database/Assets/_Project/Art/UI/T_Hud_Note.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* 章节选择（UI 原型，1280x720 的坐标乘 1.5） */
+.chapter-page {
+    background-color: rgb(245, 243, 237);
+    padding: 0;
+}
+
+.chapter-stage {
+    width: 1920px;
+    height: 1080px;
+    flex-shrink: 0;
+}
+
+.page .chapter-title {
+    position: absolute;
+    left: 345px;
+    top: 67px;
+    width: 1230px;
+    height: 90px;
+    font-size: 54px;
+    color: rgb(38, 55, 54);
+    -unity-text-align: middle-center;
+}
+
+.chapter-list {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.chapter-page .chapter-button {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 33px;
+    color: rgb(52, 77, 64);
+    background-color: rgb(232, 238, 228);
+    border-width: 2px;
+    border-color: rgb(99, 120, 106);
+    border-radius: 10px;
+    -unity-text-align: middle-center;
+    transition-property: scale;
+    transition-duration: .12s;
+}
+
+.chapter-page .chapter-button:hover,
+.keyboard-nav .chapter-page .chapter-button:focus {
+    color: rgb(52, 77, 64);
+    background-color: rgb(232, 238, 228);
+    border-color: rgb(199, 117, 66);
+}
+
+.chapter-page .chapter-button:disabled,
+.chapter-page .chapter-button:disabled:hover {
+    color: rgb(170, 170, 170);
+    background-color: rgb(232, 232, 228);
+    border-color: rgb(200, 200, 196);
+    opacity: 1;
+}
+
+.chapter-page .chapter-back {
+    position: absolute;
+    left: 67px;
+    top: 67px;
+    width: 232px;
+    height: 75px;
+    font-size: 30px;
+}
+
+.chapter-overall {
+    position: absolute;
+    left: 277px;
+    top: 196px;
+    width: 1455px;
+    height: 102px;
+}
+
+.chapter-overall-line {
+    width: 100%;
+    height: 100%;
+}
+
+.chapter-overall-note {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    background-color: rgb(255, 254, 250);
+    border-width: 3px;
+    border-color: rgb(199, 117, 66);
+    border-radius: 17px;
+    align-items: center;
+    justify-content: center;
+}
+
+.page .chapter-overall-note Label {
+    font-size: 21px;
+    color: rgb(199, 117, 66);
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-center;
+}
+
+.chapter-card {
+    position: absolute;
+    width: 397px;
+    height: 210px;
+}
+
+.chapter-1 { left: 217px; top: 420px; }
+.chapter-2 { left: 796px; top: 427px; }
+.chapter-3 { left: 1381px; top: 421px; }
+.chapter-4 { left: 436px; top: 712px; }
+.chapter-5 { left: 1101px; top: 720px; }
+
+.chapter-glow {
+    position: absolute;
+    left: -16px;
+    top: -16px;
+    right: -16px;
+    bottom: -16px;
+    border-radius: 20px;
+    background-color: rgba(199, 117, 66, .3);
+    opacity: 0;
+    transition-property: opacity, scale;
+    transition-duration: .12s;
+}
+
+.chapter-selected .chapter-glow {
+    opacity: 1;
+    scale: 1.06 1.06;
+}
+
+.chapter-page .chapter-selected .chapter-button {
+    scale: 1.06 1.06;
+}
+
+/* 点下已解锁的章节：亮一下再放大，然后才进关 */
+.chapter-entering .chapter-glow {
+    opacity: 1;
+    background-color: rgba(199, 117, 66, .75);
+    scale: 1.14 1.14;
+}
+
+.chapter-page .chapter-entering .chapter-button {
+    scale: 1.12 1.12;
+}
+
+/* 猫贴图 320 格放大 5 倍，脚底在第 240 行：按 1080p 每美术像素 3 屏幕像素摆，脚踩在按钮上沿 */
+.chapter-cat {
+    position: absolute;
+    left: 102px;
+    top: -156px;
+    width: 192px;
+    height: 192px;
+    background-image: url("project://database/Assets/_Project/Art/Characters/Cat/Idle/T_Cat_Idle_01.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    display: none;
+}
+
+.chapter-has-cat .chapter-cat {
+    display: flex;
+}
+
+/* 开发者模式（T）的面板 */
+.dev-panel {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    width: 780px;
+    padding: 18px;
+    background-color: rgba(0, 0, 0, 0.85);
+}
+
+.dev-panel Label,
+.dev-panel Button {
+    font-size: 24px;
+    color: rgb(255, 255, 255);
+    -unity-font-definition: url("project://database/Assets/_Project/Localization/Fonts/FusionPixel/FusionPixel12_zh_hans.ttf");
+}
+
+.dev-panel .dev-title {
+    color: rgb(242, 193, 78);
+    margin-bottom: 12px;
+}
+
+.dev-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.dev-name {
+    flex-grow: 1;
+}
+
+.dev-count {
+    width: 120px;
+}
+
+.dev-panel Button {
+    background-color: rgb(60, 60, 66);
+    border-width: 0;
+    border-radius: 0;
+    margin: 3px;
+    padding: 3px 12px;
+    min-width: 48px;
+}
+
+.dev-panel Button:hover {
+    background-color: rgb(110, 110, 120);
+}
+
+.dev-panel .dev-keys {
+    margin-top: 12px;
+    color: rgb(170, 170, 170);
+}

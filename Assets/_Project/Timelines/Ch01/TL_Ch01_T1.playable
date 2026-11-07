@@ -17,6 +17,37 @@ MonoBehaviour:
   PlaceX: 0
   Stop: 0
   StopX: 0
+--- !u!114 &-6074028762008400214
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbef9da1aa2c4842a59455413add31c1, type: 3}
+  m_Name: DialogueClip
+  m_EditorClassIdentifier: TeachersCat.Narrative::TeachersCat.Narrative.DialogueClip
+  Line:
+    m_TableReference:
+      m_TableCollectionName: Dialogue
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ch01.t1.05
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  Style: 0
+  Portrait: {fileID: 2800000, guid: 68a5f2a373576ab449cd43bcea8bc230, type: 3}
+  Speaker:
+    exposedName: 
+    defaultValue: {fileID: 0}
+  Offset: {x: 0, y: 1.15, z: 0}
+  Fade: 0.4
+  references:
+    version: 2
+    RefIds: []
 --- !u!114 &-5300058706485053123
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -42,7 +73,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: -9010437083219627674}
-    m_Duration: 11.600000000000005
+    m_Duration: 14.300000000000006
     m_TimeScale: 1
     m_ParentTrack: {fileID: -5300058706485053123}
     m_EaseInDuration: 0
@@ -131,7 +162,7 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
-  Portrait: {fileID: 2800000, guid: c72e87269f840ad42889d300911eff11, type: 3}
+  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
   Speaker:
     exposedName: c7d00ec38e03ce64f894b03c8100ed84
     defaultValue: {fileID: 0}
@@ -193,7 +224,7 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
-  Portrait: {fileID: 2800000, guid: 68a5f2a373576ab449cd43bcea8bc230, type: 3}
+  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
   Speaker:
     exposedName: b0fe32e9a14c6d74ba2997fbb3ef1678
     defaultValue: {fileID: 0}
@@ -247,7 +278,7 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   Style: 0
-  Portrait: {fileID: 2800000, guid: 18fed39098f0b734ebd2472b4070622d, type: 3}
+  Portrait: {fileID: 2800000, guid: c72e87269f840ad42889d300911eff11, type: 3}
   Speaker:
     exposedName: 1bfa5e92a5c8df24d8521c7da187a7e8
     defaultValue: {fileID: 0}
@@ -298,7 +329,7 @@ MonoBehaviour:
     m_Start: 0
     m_ClipIn: 0
     m_Asset: {fileID: 4003283729531248246}
-    m_Duration: 12.000000000000005
+    m_Duration: 14.700000000000006
     m_TimeScale: 1
     m_ParentTrack: {fileID: 6738456448725100167}
     m_EaseInDuration: 0
@@ -525,7 +556,7 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t1.02
   - m_Version: 1
-    m_Start: 6.000000000000002
+    m_Start: 8.700000000000003
     m_ClipIn: 0
     m_Asset: {fileID: 2540791674034825057}
     m_Duration: 2.5
@@ -594,7 +625,7 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t1.03
   - m_Version: 1
-    m_Start: 8.700000000000003
+    m_Start: 11.400000000000004
     m_ClipIn: 0
     m_Asset: {fileID: -2008759830369887239}
     m_Duration: 2.5
@@ -662,5 +693,74 @@ MonoBehaviour:
     m_PostExtrapolationTime: 0
     m_PreExtrapolationTime: 0
     m_DisplayName: ch01.t1.04
+  - m_Version: 1
+    m_Start: 6.000000000000002
+    m_ClipIn: 0
+    m_Asset: {fileID: -6074028762008400214}
+    m_Duration: 2.5
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 8938747535486862516}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0
+    m_BlendInDuration: 0
+    m_BlendOutDuration: 0
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: ch01.t1.05
   m_Markers:
     m_Objects: []

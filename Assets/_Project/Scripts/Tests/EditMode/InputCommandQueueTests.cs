@@ -131,6 +131,18 @@ namespace TeachersCat.Tests
         }
 
         [Test]
+        public void DashKey_CarriesHeldMove()
+        {
+            var queue = new InputCommandQueue();
+            queue.RecordMove(-1, 1);
+            queue.RecordDash(2);
+            Assert.That(queue.TryDequeue(out _), Is.True);
+            Assert.That(queue.TryDequeue(out var dash), Is.True);
+            Assert.That(dash.Kind, Is.EqualTo(GameplayInputCommandKind.DashPressed));
+            Assert.That(dash.Move, Is.EqualTo(-1));
+        }
+
+        [Test]
         public void LateCallbacks_AreMonotonicAndConsumedOnce()
         {
             var queue = new InputCommandQueue();

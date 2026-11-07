@@ -45,6 +45,7 @@ namespace TeachersCat.Sandbox
             public List<InteriorPlanner.Block> Blocks;
             public List<float> Levels;           // 各层地面高度（含 0）与立面墙顶，见 FacadePlanner.PassableLevels
             public System.Func<float, float> RoofAt;   // 可踩坡屋顶在本地 x 处的高度（没有坡屋顶为 null）：屋面上的竖平台只画到屋面
+            public bool NoBelt;                  // 不做楼层腰线（第 2 章：薄石带从镜头看不出是能站的平台，策划 11-07 说没做贴图），改按挑台、花槽等选
         }
 
         /// <summary>一块平台或墙占的实体。First、Last 为它自己的部件在 Parts 里的范围；Solid 为厚块（别的平台的部件也要让开）。</summary>
@@ -403,7 +404,7 @@ namespace TeachersCat.Sandbox
 
                 bool onLevel = false;
                 for (int k = 1; k < levels.Count - 1; k++) onLevel |= Mathf.Abs(levels[k] - top) <= LevelReach;
-                if (onLevel && (width >= BeltWidth || width >= input.Width * .5f)) return Purpose.Belt;
+                if (!input.NoBelt && onLevel && (width >= BeltWidth || width >= input.Width * .5f)) return Purpose.Belt;
                 int storey = Mathf.Clamp(levels.FindLastIndex(l => l <= top + LevelReach), 0, levels.Count - 2);
                 if (shop && storey == 1 && !signUsed) return Purpose.SignShelf;
                 if (input.Type == HouseType.Warehouse) return Purpose.Hoist;

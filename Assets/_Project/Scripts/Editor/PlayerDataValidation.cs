@@ -32,6 +32,7 @@ namespace TeachersCat.Editor
             foreach (string guid in AssetDatabase.FindAssets("t:ChapterDatabase", new[] { "Assets/_Project" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.Contains("/Scenes/Sandbox/")) continue;   // 试验场景的数据不进正式包，不校验
                 var database = AssetDatabase.LoadAssetAtPath<ChapterDatabase>(path);
                 IReadOnlyList<string> errors = database.Validate();
                 foreach (string error in errors) { Debug.LogError("[PlayerDataValidation] " + path + "：" + error, database); failures++; }
@@ -39,6 +40,7 @@ namespace TeachersCat.Editor
             foreach (string guid in AssetDatabase.FindAssets("t:GameConfig", new[] { "Assets/_Project" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.Contains("/Scenes/Sandbox/")) continue;
                 var config = AssetDatabase.LoadAssetAtPath<GameConfig>(path);
                 try { config.CreateMotionConfig(); }
                 catch (ArgumentException error) { Debug.LogError("[PlayerDataValidation] " + path + "：" + error.Message, config); failures++; }

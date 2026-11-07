@@ -38,9 +38,12 @@ Material:
     - _NoLocalLight: 0
     - _PixelEdgeWidth: 1
     - _SeeThrough: 0
+    - _SeeThroughMaxZ: 100000
+    - _SeeThroughOpacity: 0
     - _Sparkle: 0
     - _SparkleStrength: 2.5
+    - _Wave: 0
     m_Colors:
-    - _BaseColor: {r: 0.4722795, g: 0.43439117, b: 0.37124392, a: 1}
+    - _BaseColor: {r: 0.47227955, g: 0.4343912, b: 0.37124395, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

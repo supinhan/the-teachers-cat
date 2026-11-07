@@ -150,8 +150,8 @@ half3 Sparkle(float2 uv, half3 local)
 
 half3 EnvLitShade(Varyings input)
 {
-    float2 uv = TRANSFORM_TEX(input.uv, _BaseMap);
-    half3 albedo = HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, uv, _PixelEdgeWidth).rgb * _BaseColor.rgb;
+    float2 uv = TRANSFORM_TEX(WindWaveUV(input.uv), _BaseMap);
+    half3 albedo = HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, uv, _PixelEdgeWidth).rgb * _BaseColor.rgb * WindWaveShade(input.uv);
 
     float3 normalWS = normalize(input.normalWS);
     Light light = GetMainLight();

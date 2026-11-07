@@ -10,6 +10,7 @@ Shader "HD2D/SpriteLit"
     {
         _BaseMap ("Sprite", 2D) = "white" {}
         _BaseColor ("Color", Color) = (1, 1, 1, 1)
+        _WetResponse ("Wet Response (cat only)", Range(0, 1)) = 0
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
         _PixelEdgeWidth ("Pixel Edge Width (screen px)", Range(0, 2)) = 1
         _LightWrap ("Light Wrap", Range(0, 1)) = 0.5
@@ -53,6 +54,7 @@ Shader "HD2D/SpriteLit"
             float _RimFalloff;
             float _LocalLightMax;
             float _RimMax;
+            float _WetResponse;
         CBUFFER_END
 
         struct Attributes
@@ -169,6 +171,8 @@ Shader "HD2D/SpriteLit"
                 return pow(saturate(1 - distance(lightPosition.xyz, pixelWS) / range), _RimFalloff);
             }
 
+            float _HD2D_CatWet;   // CatWetness 写，没有这个组件的章节是 0
+
             half4 Frag(Varyings input) : SV_Target
             {
                 half4 sprite = SampleSprite(input.uv);
@@ -176,6 +180,14 @@ Shader "HD2D/SpriteLit"
                 half alpha = saturate((sprite.a - _Cutoff) / max(fwidth(sprite.a), 1e-4) + 0.5);
                 float3 normalWS = normalize(input.normalWS);
                 half3 albedo = sprite.rgb * _BaseColor.rgb;
+                // 淋湿：毛色压暗、偏冷、饱和度降低，毛贴成一缕一缕（竖着的暗条）；水光在最后按自发光加，不看光源
+                // 猫贴图是 5 倍图（PPU 160），1 美术像素 = 5 纹素
+                half wet = _HD2D_CatWet * _WetResponse * (1 - smoothstep(.1, .25, sprite.r - sprite.b));   // 毛是黑白灰，彩色的眼睛不算毛
+                float2 wetCell = floor(TRANSFORM_TEX(input.uv, _BaseMap) * _BaseMap_TexelSize.zw / 5);
+                float wetColumn = frac(sin(wetCell.x * 12.9898) * 43758.5453);
+                half wetStrand = step(.45, wetColumn) * step(.3, frac((wetCell.y + wetColumn * 23) / (3 + floor(wetColumn * 5))));
+                albedo = lerp(albedo, dot(albedo, half3(.3, .59, .11)) * half3(.62, .68, .78), wet * .75);
+                albedo *= 1 - wet * wetStrand * .4;
 
                 // 主光源：阴影在精灵中心（沿光线方向略抬起，避开自身投影）取一次
                 float3 centerWS = TransformObjectToWorld(float3(0, 0, 0));
@@ -215,7 +227,15 @@ Shader "HD2D/SpriteLit"
                 // 限亮：离灯再近也只到上限，猫不会像镜子一样发白；上限内仍随距离变化
                 lighting += _LocalLightMax * (1 - exp(-localLight / _LocalLightMax));
                 half3 rimColor = _RimMax * (1 - exp(-rimLight * _RimIntensity)) * _RimColor.rgb * lerp(1, albedo, _RimAlbedo);
+                rimColor *= 1 - wet * lerp(.55, .9, wetStrand);   // 湿了之后灯的轮廓光退下去，并跟着毛缕断开
                 half3 color = MixFog(albedo * lighting + rimColor, input.fogFactor);
+                if (wet > 0)
+                {
+                    // 水痕：暗淡的竖条沿毛缕慢慢往下流，按美术像素走（每秒 3 步）
+                    float runColumn = frac(sin((wetCell.x + 17) * 12.9898) * 43758.5453);
+                    half run = step(.4, runColumn) * step(frac((wetCell.y + floor(_Time.y * 3) + runColumn * 31) / 7), .55);
+                    color += half3(.3, .38, .5) * wet * run * .11;
+                }
                 return half4(color, alpha);
             }
             ENDHLSL

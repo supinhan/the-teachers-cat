@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38578c9c1ad1445b992197d86acc23bc, type: 3}
+  m_Name: Melody_Ch05
+  m_EditorClassIdentifier: TeachersCat.Audio::TeachersCat.Audio.ChapterMelody
+  _steps:
+  - {fileID: 8300000, guid: 9474178a295bfe141aaf9fda96cea9b5, type: 3}
+  - {fileID: 8300000, guid: d5d2c1b60b68cc34b95eea1c14958a32, type: 3}
+  - {fileID: 8300000, guid: fc3e9632ec047c841a1e6981acf5e929, type: 3}
+  - {fileID: 8300000, guid: 599b74a9bab31ca45a48f2b5289dff20, type: 3}
+  - {fileID: 8300000, guid: f91da4711dec2aa43a54dfc9a50d84c4, type: 3}
+  - {fileID: 8300000, guid: c3524f9b34c757f4d9d939ec37838237, type: 3}
+  - {fileID: 8300000, guid: efdcc81697450cf4885d277660257967, type: 3}
+  - {fileID: 8300000, guid: d7e94f05ec8c0fb47ae1e97903983836, type: 3}
+  - {fileID: 8300000, guid: b07fee668235db14ab4e2dca69d252b9, type: 3}
+  - {fileID: 8300000, guid: 5591bac24f003cb4a9d71bd0325c0041, type: 3}
+  - {fileID: 8300000, guid: 17bc4dfa13c6fb54ba2a15c724b1571c, type: 3}
+  - {fileID: 8300000, guid: d030761c71c8de045aebe26a7b8fcaba, type: 3}
+  - {fileID: 8300000, guid: 1d42063ee59aaac408082659b9654033, type: 3}
+  - {fileID: 8300000, guid: c8b092cd0cfe6d24aa76b0d78044e6bb, type: 3}
+  - {fileID: 8300000, guid: 5e6dc7ec7d3a6e44fa3322a933642258, type: 3}
+  - {fileID: 8300000, guid: 860f0dae896da854ca6728e6fb0013a6, type: 3}
+  - {fileID: 8300000, guid: 9aa9a2e869865514da98c111cb400f4b, type: 3}
+  - {fileID: 8300000, guid: 4f8865a0428a88240acb8fffaec57bd4, type: 3}
+  - {fileID: 8300000, guid: 1e889efd4c023b84ea4b10ce2730aace, type: 3}
+  - {fileID: 8300000, guid: 10283493649f4804ea6fbe51b60676e8, type: 3}
+  - {fileID: 8300000, guid: 3a43001dc32018947bac6ec6d82d539d, type: 3}
+  - {fileID: 8300000, guid: 528d3d04e95f3c34197b68761f9ac0eb, type: 3}
+  - {fileID: 8300000, guid: efcdd4dbbb4954e428d6bba92cf905c2, type: 3}
+  _phrase: {fileID: 8300000, guid: f8637980fef333b43b40eb88a39172ee, type: 3}

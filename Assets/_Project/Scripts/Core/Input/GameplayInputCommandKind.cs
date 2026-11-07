@@ -9,6 +9,7 @@ namespace TeachersCat.Core
         CrouchReleased,
         Reset,
         DirectionPressed,
-        DirectionReleased
+        DirectionReleased,
+        DashPressed
     }
 }

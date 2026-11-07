@@ -90,7 +90,7 @@ namespace TeachersCat.Sandbox
                             BigTree(parts, cx, top, face);
                             break;
                         }
-                        if (!atEdge && !grounded && purpose != Purpose.Pier && pick != 2) { Banner(parts, cx, Mathf.Clamp(s.x, 1.2f, 2.2f), bottom, top, face, (Mathf.RoundToInt(top) + spec.Seed) % 2); break; }
+                        if (!atEdge && !grounded && purpose != Purpose.Pier && pick != 2) { Banner(parts, cx, s.x, bottom, top, face, (Mathf.RoundToInt(top) + spec.Seed) % 2); break; }
                         float body0 = grounded ? .45f : bottom;
                         // 墙身比碰撞宽 4 厘米：在房屋两端时侧面不与房屋侧墙共面
                         float mw = s.x + .04f;
@@ -103,6 +103,8 @@ namespace TeachersCat.Sandbox
                         foreach (float y in rails.Take(rails.Count - 1)) Box(parts, "HTBeam", new Vector3(mw - .04f, HalfTimberPlanner.Beam, .08f), new Vector3(cx, y, fz));
                         // 檐板顶面高出墙身 2 厘米，立柱顶到檐板下沿：顶面不共面
                         Box(parts, "HTFascia", new Vector3(mw + .1f, HalfTimberPlanner.Fascia, depth + .1f), new Vector3(cx, top - HalfTimberPlanner.Fascia / 2 + .02f, zc - .05f));
+                        // 檐板的颜色压得很暗，顶面照不亮：能踩的顶面另铺一层和木平台同样的木板
+                        Box(parts, "HTBeam", new Vector3(mw + .1f, .04f, depth + .1f), new Vector3(cx, top + .04f, zc - .05f));
                         float postTop = top - HalfTimberPlanner.Fascia + .02f;
                         foreach (int side in new[] { -1, 1 })
                             Box(parts, "HTPost", new Vector3(HalfTimberPlanner.Post * 1.5f, postTop - body0, .075f), new Vector3(cx + side * (mw / 2 + .005f - HalfTimberPlanner.Post * .75f), (body0 + postTop) / 2, fz + .0025f));
@@ -209,14 +211,19 @@ namespace TeachersCat.Sandbox
         private static List<(Vector3 Center, Vector3 Size, float Protrude)> Arrange(HalfTimberPlanner.Spec spec, List<(Vector3 Center, Vector3 Size, float Protrude)> blocks) => blocks.ToList();
 
         // 立在平台正面的斜撑（绕 z 转），z 为构件中心
-        // 巨大旗帜：墙上两根挑臂架一根横杆，旗面（燕尾下摆，裁切贴图）挂在横杆下，宽高比约 1:3
-        private static void Banner(List<FacadePlanner.Part> parts, float cx, float width, float bottom, float top, float face, int kind)
+        private const float BannerYaw = 50;
+
+        // 巨大旗帜：竖着挂，旗面从墙边斜着伸向街上（绕竖轴转 50°，与墙面的夹角），左边那头靠墙。一根横杆架在顶上，一根挑臂接到墙。
+        // 碰撞不变；旗面转过之后屏幕上的宽度要盖住碰撞
+        private static void Banner(List<FacadePlanner.Part> parts, float cx, float blockWidth, float bottom, float top, float face, int kind)
         {
-            float z = face - .55f, rod = top - .1f, h = Mathf.Min(width * 3, rod - .1f - Mathf.Max(bottom, 2.6f));   // 下摆不低于 2.6 米，不挡底层的门窗
-            Box(parts, "HTBeam", new Vector3(width + .3f, .12f, .12f), new Vector3(cx, rod, z));
-            foreach (int sd in new[] { -1, 1 })
-                Box(parts, "HTBeam", new Vector3(.1f, .1f, face - z - .06f), new Vector3(cx + sd * (width / 2 + .1f), rod, (face + z + .06f) / 2));
-            Box(parts, kind == 0 ? "HTBanner1" : "HTBanner2", new Vector3(width, h, .02f), new Vector3(cx, rod - .06f - h / 2, z + .02f));
+            float rad = BannerYaw * Mathf.Deg2Rad, rod = top - .1f, h = rod - .06f - bottom;
+            float width = Mathf.Max(1.2f, Mathf.Min(blockWidth / Mathf.Cos(rad), h * .75f));
+            float z = face - .12f - width * Mathf.Sin(rad) / 2;
+            var yaw = new Vector3(0, BannerYaw, 0);
+            parts.Add(new FacadePlanner.Part { Shape = TexelBlock.Shape.Box, Key = kind == 0 ? "HTBanner1" : "HTBanner2", Size = new Vector3(width, h, .02f), Center = new Vector3(cx, rod - .06f - h / 2, z), Euler = yaw });
+            parts.Add(new FacadePlanner.Part { Shape = TexelBlock.Shape.Box, Key = "HTBeam", Size = new Vector3(width + .1f, .12f, .12f), Center = new Vector3(cx, rod, z), Euler = yaw });
+            Box(parts, "HTBeam", new Vector3(.12f, .12f, .2f), new Vector3(cx - width * Mathf.Cos(rad) / 2, rod, face - .1f));
         }
 
         public const float TreeTrunk = 2f;

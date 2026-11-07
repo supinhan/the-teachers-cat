@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
+    <ui:VisualElement class="page">
+        <ui:Label text="ui.confirm.overwrite" class="heading" />
+        <ui:Button name="no" text="ui.confirm.no" />
+        <ui:Button name="yes" text="ui.confirm.yes" />
+    </ui:VisualElement>
+</ui:UXML>

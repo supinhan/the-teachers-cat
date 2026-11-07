@@ -16,6 +16,9 @@ Shader "HD2D/EnvLit"
         _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _PixelEdgeWidth ("Pixel Edge Width (screen px)", Range(0, 2)) = 1
         [Toggle] _SeeThrough ("See Through", Float) = 0
+        _SeeThroughMaxZ ("See Through Max World Z", Float) = 100000
+        _SeeThroughOpacity ("See Through Min Opacity", Range(0, 1)) = 0
+        _Wave ("Wind Wave (banner)", Float) = 0
         [Toggle] _NoLocalLight ("Ignore Local Lights", Float) = 0
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha Clip", Float) = 0
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
@@ -44,6 +47,9 @@ Shader "HD2D/EnvLit"
             float4 _BaseColor;
             float _PixelEdgeWidth;
             float _SeeThrough;
+            float _SeeThroughMaxZ;
+            float _SeeThroughOpacity;
+            float _Wave;
             float _NoLocalLight;
             float _AlphaClip;
             float _Cutoff;
@@ -52,11 +58,39 @@ Shader "HD2D/EnvLit"
             float _SparkleStrength;
         CBUFFER_END
 
+        // 旗帜被风吹：面片不动，贴图按正弦左右摆，顶上挂住不动、越往下摆得越大。按行取整（贴图的一行），保持像素感。
+        // 贴图左右各让出一点给摆动
+        float2 WindWaveUV(float2 uv)
+        {
+            #if defined(_ALPHATEST_ON)
+            if (_Wave > 0)
+            {
+                float row = floor(uv.y * _BaseMap_TexelSize.w) * _BaseMap_TexelSize.y;
+                float hang = 1 - row;
+                float swing = sin(row * 11.0 - _Time.y * 2.6) * .55 + sin(row * 23.0 - _Time.y * 4.1) * .25;
+                uv.x = (uv.x - .5) * 1.14 + .5 + swing * .07 * hang * _Wave;
+            }
+            #endif
+            return uv;
+        }
+
+        // 旗面的褶皱：竖着的明暗条跟着风走
+        half WindWaveShade(float2 uv)
+        {
+            #if defined(_ALPHATEST_ON)
+            if (_Wave > 0)
+                return 1 + .16 * _Wave * sin(uv.x * 15.0 + uv.y * 5.0 - _Time.y * 2.6) * (1.15 - uv.y);
+            #endif
+            return 1;
+        }
+
         // 裁切：与受光同样的平滑像素采样取透明度，轮廓落在美术像素交界上
         void AlphaClip(float2 rawUV)
         {
             #if defined(_ALPHATEST_ON)
-                clip(HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, TRANSFORM_TEX(rawUV, _BaseMap), _PixelEdgeWidth).a - _Cutoff);
+                float2 uv = WindWaveUV(rawUV);
+                clip(min(uv.x, 1 - uv.x) + (_Wave > 0 ? 0 : 1));   // 飘动的旗帜摆出贴图的部分裁掉，轮廓才跟着摆
+                clip(HD2D_SAMPLE_PIXEL(_BaseMap, sampler_BaseMap, TRANSFORM_TEX(uv, _BaseMap), _PixelEdgeWidth).a - _Cutoff);
             #endif
         }
 
@@ -73,13 +107,13 @@ Shader "HD2D/EnvLit"
         // 挡在镜头和洞口之间的片元不管勾没勾 See Through 都透
         bool InSeeThroughHouse(float3 positionWS, float3 normalWS)
         {
-            return (_SeeThrough > 0.5 && HD2DInSeeThroughHouse(positionWS)) || HD2DOpeningCut(positionWS) > 0.001;
+            return (_SeeThrough > 0.5 && positionWS.z < _SeeThroughMaxZ && HD2DInSeeThroughHouse(positionWS)) || HD2DOpeningCut(positionWS) > 0.001;
         }
 
         // 片元属于半透明的部分（最下面一排以上）
         bool InSeeThroughFront(float3 positionWS, float3 normalWS)
         {
-            return (_SeeThrough > 0.5 && HD2DInSeeThroughFront(positionWS)) || HD2DOpeningCut(positionWS) > 0.001;
+            return (_SeeThrough > 0.5 && positionWS.z < _SeeThroughMaxZ && HD2DInSeeThroughFront(positionWS)) || HD2DOpeningCut(positionWS) > 0.001;
         }
         ENDHLSL
 
@@ -137,8 +171,8 @@ Shader "HD2D/EnvLit"
                 // 只画最前面一层：凸出结构和身后的墙不叠加，整面透明度一致
                 float nearest = LOAD_TEXTURE2D(_HD2D_SeeThroughNearest, int2(input.positionCS.xy)).r;
                 clip(nearest + 0.00003 - LinearEyeDepth(input.positionCS.z, _ZBufferParams) / 1000.0);
-                float amount = max(_SeeThrough > 0.5 ? HD2DSeeThroughAmount(input.positionWS, true) : 0.0, HD2DOpeningCut(input.positionWS));
-                return half4(EnvLitShade(input), 1.0 - amount);
+                float amount = max(_SeeThrough > 0.5 && input.positionWS.z < _SeeThroughMaxZ ? HD2DSeeThroughAmount(input.positionWS, true) : 0.0, HD2DOpeningCut(input.positionWS));
+                return half4(EnvLitShade(input), max(1.0 - amount, _SeeThroughOpacity));
             }
             ENDHLSL
         }

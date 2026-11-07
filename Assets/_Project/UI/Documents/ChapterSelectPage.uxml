@@ -1,0 +1,11 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
+    <ui:VisualElement class="page chapter-page">
+        <ui:VisualElement class="chapter-stage">
+            <ui:Label text="ui.menu.chapters" class="chapter-title" />
+            <ui:VisualElement name="overall" class="chapter-overall" picking-mode="Ignore" />
+            <ui:VisualElement name="list" class="chapter-list" picking-mode="Ignore" />
+            <ui:Button name="back" text="ui.chapters.back" class="chapter-button chapter-back" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

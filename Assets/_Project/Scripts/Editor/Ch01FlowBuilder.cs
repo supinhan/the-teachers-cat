@@ -62,6 +62,7 @@ namespace TeachersCat.Editor
             (DialogueTable, "ch01.t1.02", "真可怜啊...", "Oh. Poor thing..."),
             (DialogueTable, "ch01.t1.03", "好像本来是一只流浪猫", "It used to be a stray, I remember."),
             (DialogueTable, "ch01.t1.04", "它应该也很舍不得...", "It must miss her so much too..."),
+            (DialogueTable, "ch01.t1.05", "......", "......"),   // 小女孩，在 t1.02 之后
             (DialogueTable, "ch01.t2.01", "老师...你想去什么地方？", "Miss... where do you wanna go?"),
             (DialogueTable, "ch01.t2.02", "等等我", "Wait for me."),
             (DialogueTable, "ch01.t3.01", "你听说了吗，那个音乐老师刚去世了", "Have you heard? The music teacher just passed away."),
@@ -545,6 +546,15 @@ namespace TeachersCat.Editor
                     clip.Offset = new Vector3(0, height, 0);
                     if (speaker) clip.Speaker = Expose(speaker);
                 }
+
+                // CG 里人物头顶的话：文字底边中点对齐画布上的 point（960×540）
+                public void SayOnCanvas(double start, double duration, string key, Vector2 point)
+                {
+                    Clip(Track(ref _dialogue, "Dialogue", _ctx._overlay), start, duration, out DialogueClip clip).displayName = key;
+                    clip.Line = new LocalizedString(DialogueTable, key);
+                    clip.Style = DialogueStyle.CanvasFloating;
+                    clip.Offset = new Vector3(point.x, point.y, 0);
+                }
                 // CG 图层：同一 layer 名的片段在一条轨道上，先后播放
                 public void Layer(string layer, Texture2D image, double start, double duration, Vector2 position, int order, float fadeIn = 0, float fadeOut = 0, Vector2 drift = default, float scale = 1, float opacity = 1, int steps = 0, float stepHeight = 0)
                 {
@@ -686,25 +696,30 @@ namespace TeachersCat.Editor
                 opening.Layer("Piano", Cg("Piano", false), 2, 5.5, Vector2.zero, 0, 1.5f, 1.5f);
                 opening.Say(t + 1, 3.5, "ch01.title", DialogueStyle.Title, table: ChaptersTable);
 
-                opening.Layer("Grave", Cg("Grave"), t + 5, 26.5, Vector2.zero, 0, 2, 1);
-                opening.Layer("Cat", Cg("CatSleep"), t + 5, 21.5, new Vector2(427, 338), 2, 2);
+                // 11-06 测试反馈：龙套三人一起从左边走进来，话浮在说话人头顶；老师在猫旁边渐显、一会儿后渐隐，不再飘；猫睁眼后不进黑场，字幕直接叠在 CG 中间；删去张嘴的那一帧
+                opening.Layer("Grave", Cg("Grave"), t + 5, 33.5, Vector2.zero, 0, 2, 1.5f);
+                opening.Layer("Cat", Cg("CatSleep"), t + 5, 21.5, new Vector2(427, 343), 2, 2);
                 opening.Layer("Cat", Cg("CatNarrow"), t + 26.5, 1.2, catPosition, 2);
-                opening.Layer("Cat", Cg("CatOpen"), t + 27.7, 1.8, catPosition, 2);
-                opening.Layer("Cat", Cg("CatMeow"), t + 29.5, 2, catPosition, 2, 0, 1);
-                // 龙套贴着屏幕底边，从屏幕外走到猫的两侧，不挡十字架和猫；第一句对话开始时淡出，之后由底部半身像代表说话者
+                opening.Layer("Cat", Cg("CatOpen"), t + 27.7, 10.8, catPosition, 2, 0, 1.5f);
+                // 龙套贴着屏幕底边，三人（左图两人、男人跟在后面）从屏幕外左边走到墓座左侧；说完话后渐隐
                 // 图的底边是切开的（左图最后几行还不齐），往下沉到屏幕外，颠到最高也露不出来
                 var crowdLeft = new Vector2(160, 370);
-                var crowdRight = new Vector2(590, 376);
+                var crowdMan = new Vector2(15, 376);
                 opening.Layer("Crowd Left", Cg("CrowdLeft"), t + 5.5, 2.6, new Vector2(-218, crowdLeft.y), 3, 0, 0, crowdLeft - new Vector2(-218, crowdLeft.y), 1, 1, 6, 4);
-                opening.Layer("Crowd Left", Cg("CrowdLeft"), t + 8.1, .7, crowdLeft, 3, 0, .3f);
-                opening.Layer("Crowd Right", Cg("CrowdRight"), t + 5.5, 2.6, new Vector2(960, crowdRight.y), 3, 0, 0, crowdRight - new Vector2(960, crowdRight.y), 1, 1, 6, 4);
-                opening.Layer("Crowd Right", Cg("CrowdRight"), t + 8.1, .7, crowdRight, 3, 0, .3f);
-                opening.Sequence(t + 8.5, 2.5, .1, DialogueStyle.Overhead, ("ch01.opening.crowd.01", null), ("ch01.opening.crowd.02", null),
-                    ("ch01.opening.crowd.03", null), ("ch01.opening.crowd.04", null));
-                // 老师的灵魂（高清图，已压暗、模糊并去掉白边）从墓碑飘向右边，盖在背景上、猫的后面
-                opening.Layer("Teacher", Cg("Teacher", false), t + 20, 6.5, new Vector2(399, 50), 1, 1.5f, 1.5f, new Vector2(430, -10), .33f, .75f);
+                opening.Layer("Crowd Left", Cg("CrowdLeft"), t + 8.1, 11, crowdLeft, 3, 0, 1);
+                opening.Layer("Crowd Right", Cg("CrowdRight"), t + 5.5, 2.6, new Vector2(-360, crowdMan.y), 3, 0, 0, crowdMan - new Vector2(-360, crowdMan.y), 1, 1, 6, 4);
+                opening.Layer("Crowd Right", Cg("CrowdRight"), t + 8.1, 11, crowdMan, 3, 0, 1);
+                // 女人（左图右边那位）头顶在画布 (316, 370)，男人在 (87, 376)；文字底边再往上留 6 像素
+                var woman = new Vector2(316, 364);
+                var man = new Vector2(87, 370);
+                opening.SayOnCanvas(t + 8.5, 2.5, "ch01.opening.crowd.01", woman);
+                opening.SayOnCanvas(t + 11.1, 2.5, "ch01.opening.crowd.02", woman);
+                opening.SayOnCanvas(t + 13.7, 2.5, "ch01.opening.crowd.03", man);
+                opening.SayOnCanvas(t + 16.3, 2.5, "ch01.opening.crowd.04", man);
+                // 老师的灵魂（高清图，已压暗、模糊并去掉白边）站在猫右边的石台上，盖在背景上、猫的后面
+                opening.Layer("Teacher", Cg("Teacher", false), t + 19.5, 6, new Vector2(545, 95), 1, 1.5f, 1.5f, default, .3f, .75f);
 
-                opening.Sequence(t + 31.8, 2.2, .2, DialogueStyle.Subtitle, ("ch01.opening.sub.01", null), ("ch01.opening.sub.02", null), ("ch01.opening.sub.03", null));
+                opening.Sequence(t + 29.5, 2.2, .3, DialogueStyle.Subtitle, ("ch01.opening.sub.01", null), ("ch01.opening.sub.02", null), ("ch01.opening.sub.03", null));
                 // 进入实机：老师的灵魂跑在猫前面，每秒 10 米，是猫的两倍；约 4 秒就拉开 23 米跑出画面，猫跑到起点（约 6 秒）后交还操作
                 var teacher = this["Teacher_Opening"];
                 opening.Show(teacher, t + 38.5, 5.8, ActivationTrack.PostPlaybackState.Revert);
@@ -783,7 +798,7 @@ namespace TeachersCat.Editor
 
                 // 触发点 1：人群议论
                 Conversation("T1", this["Focus_T1"], TriggerPoint("Trigger_6_46"), overhead, SpeakerHeight,
-                    ("ch01.t1.01", null), ("ch01.t1.02", null),
+                    ("ch01.t1.01", null), ("ch01.t1.02", null), ("ch01.t1.05", null),
                     ("ch01.t1.03", null), ("ch01.t1.04", null));
 
                 // 触发点 2：镜头右移追上走路的老师，老师渐隐 → 黑场字幕 → 画面渐显

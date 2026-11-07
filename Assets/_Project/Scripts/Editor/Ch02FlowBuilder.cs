@@ -26,6 +26,9 @@ namespace TeachersCat.Editor
     /// </summary>
     public static class Ch02FlowBuilder
     {
+        /// <summary>湿地满速松键后多滑的距离（米）。11-07 测试反馈：原来 0.5 米，改为 1 格。</summary>
+        internal const float SlideDistance = 1f;
+
         private const string ScenePath = "Assets/_Project/Scenes/Chapters/Ch02_Rain.unity";
         private const string TimelineDir = "Assets/_Project/Timelines/Ch02";
         private const string MaterialDir = "Assets/_Project/Rendering/Materials/Placeholders";
@@ -334,7 +337,6 @@ namespace TeachersCat.Editor
             // ---------- 玩法机制：湿滑、落雷、音符 ----------
 
             private const string ShockDir = "Assets/_Project/Art/Characters/Cat/Shock";
-            private const float SlideDistance = .5f;
 
             public void CreateMechanics()
             {
@@ -363,7 +365,6 @@ namespace TeachersCat.Editor
                 notes.FindProperty("_player").objectReferenceValue = _playerController;
                 notes.FindProperty("_follower").objectReferenceValue = follower;
                 notes.FindProperty("_chapter").objectReferenceValue = _chapter;
-                notes.FindProperty("_font").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
                 notes.ApplyModifiedPropertiesWithoutUndo();
 
                 // 落雷：预警柱和雷柱都是一列宽的占位方块
@@ -622,13 +623,14 @@ namespace TeachersCat.Editor
                 opening.Fade(0, 5, 1, 1);
                 opening.Fade(5, 1.5, 1, 0);
                 opening.Say(1, 3.5, "ch02.title", DialogueStyle.Title, table: ChaptersTable);
-                opening.Player(0, 5.5, 0);
-                opening.Player(5.5, .6, 1);
-                opening.Player(6.1, 4.4, 0);
-                opening.Move(door, 6, .2, door.position, new Vector3(door.position.x, 1.5f, door.position.z), false);
-                opening.Say(7, 3, "ch02.opening.door", overhead, this["Voice_Door"], WindowHeight);
-                opening.Show(this["Bubble_Annoyed"], 6.6, 3.4, post);
-                opening.Focus(0, 10.8, this["Focus_Door"], .8f);
+                // 门后的人先开口，1 秒后猫才往外走，出去了门才关
+                opening.Player(0, 7.5, 0);
+                opening.Player(7.5, .6, 1);
+                opening.Player(8.1, 2.9, 0);
+                opening.Move(door, 8.1, .2, door.position, new Vector3(door.position.x, 1.5f, door.position.z), false);
+                opening.Say(6.5, 3, "ch02.opening.door", overhead, this["Voice_Door"], WindowHeight);
+                opening.Show(this["Bubble_Annoyed"], 8.7, 2.3, post);
+                opening.Focus(0, 11.3, this["Focus_Door"], .8f);
                 opening.Save();
                 var openingTrigger = Trigger(NewTriggerPoint("Trigger_Opening", _spawn.position), opening.Director, new Vector3(6, 8, 8), new Vector3(0, 2, 0), false);
                 var director = new SerializedObject(_chapter);

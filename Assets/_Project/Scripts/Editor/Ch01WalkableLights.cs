@@ -41,8 +41,8 @@ namespace TeachersCat.Editor
         private const float GroundSpan = 20;                   // 地面一个盒子多长，路线弯的地方也贴得住
         private const float RoofLift = .6f;
         // 第 2 章：环境不受锥形灯，只靠盒子，亮度取第 1 章量出来的：顶面是锥形灯中心加打底，竖直的面顶上是提示光加打底（往下由 AreaLightField 的 wallFade 渐暗）
-        private const float WholeTop = 3f, WholeWall = 1.9f;
-        private const float WholeBackInset = .65f;             // 立面在碰撞后沿前 0.55 米；盒子停在它前面，加上淡出也照不到立面
+        private const float WholeTop = 1.4f, WholeWall = .8f;
+        private const float WholeBackInset = 1.4f;             // 立面在碰撞后沿前 0.55 米，楼上挑出的立面还要再靠前 0.7 米；盒子停在它们前面，加上淡出也照不到立面
 
         [MenuItem("Tools/TeachersCat/Setup Ch01 Walkable Lights")]
         private static void FromMenu()
@@ -148,7 +148,7 @@ namespace TeachersCat.Editor
                 boxes.Add(new AreaLightField.Box
                 {
                     Min = new Vector3(x0 - pad, embedded ? top - Margin : blocking ? GroundClear : solid ? bottom - CorbelDrop : bottom - (wholeFront ? PlatformDrop : Margin), blocking ? lane - BlockingFront : front - pad),
-                    Max = new Vector3(x1 + pad, top + (roof ? RoofLift : wholeFront ? .01f : pad), wholeFront ? c.z + s.z / 2 - WholeBackInset : lane + LaneBack),
+                    Max = new Vector3(x1 + pad, top + (roof ? RoofLift : wholeFront ? .06f : pad), wholeFront ? c.z + s.z / 2 - WholeBackInset : lane + LaneBack),
                     Top = wholeFront ? WholeTop : TopLevel,
                     Wall = roof || embedded ? 0 : wholeFront ? WholeWall : WallLevel,
                 });

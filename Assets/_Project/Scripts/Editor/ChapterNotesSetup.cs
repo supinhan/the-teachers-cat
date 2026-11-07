@@ -16,7 +16,6 @@ namespace TeachersCat.Editor
     public static class ChapterNotesSetup
     {
         private const string Dir = "Assets/_Project/Art/Collectibles/Notes/";
-        private const string FontPath = "Assets/_Project/Localization/Fonts/FusionPixel/FusionPixel12_zh_hans.ttf";
         private const float PixelsPerMeter = 32;
         private static readonly string[] Textures = { "T_Note_Quaver", "T_Note_Beamed", "T_Note_Semiquaver" };
 
@@ -106,7 +105,7 @@ namespace TeachersCat.Editor
             importer.SaveAndReimport();
 
             string path = Dir + "M_" + textureName.Substring(2) + ".mat";
-            var shader = Shader.Find("HD2D/CutoutSprite");   // 和不透明物体一起画：前景房子不透明时盖住音符，半透明时才透出来
+            var shader = Shader.Find("HD2D/NoteSprite");   // 景深之后才画（NoteOverlayFeature）；前景房子不透明时盖住音符，半透明时才透出来
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (!material)
             {
@@ -115,7 +114,7 @@ namespace TeachersCat.Editor
             }
             material.shader = shader;
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
-            material.SetColor("_BaseColor", new Color(1.5f, 1.5f, 1.5f, 1));   // 高于 1：黑暗里也看得见，并带一点光晕
+            material.SetColor("_BaseColor", Color.white);
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -137,7 +136,6 @@ namespace TeachersCat.Editor
             so.FindProperty("_player").objectReferenceValue = player;
             so.FindProperty("_follower").objectReferenceValue = player.GetComponent<PathFollower>();
             so.FindProperty("_chapter").objectReferenceValue = chapter;
-            so.FindProperty("_font").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
     }

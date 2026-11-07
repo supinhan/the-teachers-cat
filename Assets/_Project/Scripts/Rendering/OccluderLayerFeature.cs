@@ -213,6 +213,7 @@ namespace TeachersCat.Rendering
                     builder.UseAllGlobalTextures(true);   // 主光源阴影图
                     builder.SetGlobalTextureAfterPass(depth, ShaderIds.OccluderPeelDepth);
                     builder.SetGlobalTextureAfterPass(color, ShaderIds.OccluderPeelColor);
+                    builder.SetGlobalTextureAfterPass(color, ShaderIds.OccluderFront);   // 音符在后处理之后画，靠它被前景房子盖住
                     builder.SetRenderFunc((LayerData d, RasterGraphContext context) => context.cmd.DrawRendererList(d.List));
                 }
 

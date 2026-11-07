@@ -295,7 +295,7 @@ namespace TeachersCat.Sandbox
                         var origin = row.position + new Vector3(at + width / 2f, 0, 0);
                         landmark.position = origin;
                         // 章节里的教堂是猫进入的外壳：正面（含贴在正面前的部件）与墙顶以上用 See Through 材质
-                        System.Func<FacadePlanner.Part, bool> seeThrough = inChapter && b.Style == Ch02Style.Church ? p => p.Center.z < .6f || p.Center.y > b.Height : null;
+                        System.Func<FacadePlanner.Part, bool> seeThrough = inChapter && b.Style == Ch02Style.Church ? p => p.Center.z < .6f || (p.Key == "AshlarSide" && p.Center.z + p.Size.z / 2 < 7) : null;   // 正面（含山墙）和路线前面那段侧墙透，屋顶、钟楼不透
                         EmitMixed(landmark, origin, parts, id, default, seeThrough);
                     }
                     x += width + 2;
@@ -387,6 +387,7 @@ namespace TeachersCat.Sandbox
             var ledgeInput = new FacadeLedgePlanner.Input
             {
                 Name = name, Type = type, Width = width, Face = face, LaneFront = face - reach, LaneBack = Mathf.Min(face, face - reach + 1.6f), Top = height, Blocks = blocks,
+                NoBelt = true,
             };
             input.FloorTargets = FacadeLedgePlanner.Targets(ledgeInput);
             ledgeInput.Levels = FacadePlanner.PassableLevels(ref input, type);
@@ -415,6 +416,11 @@ namespace TeachersCat.Sandbox
             finally { EditorSceneManager.CloseScene(scene, true); }
         }
 
+        private const string TreeUpperSuffix = "_TreeUpper";
+
+        // 棚架的碰撞（Ch02AlleyBuilder）和大树上半段不是立面构件，外观各有来处
+        private static bool NotALedge(TexelBlock block) => block.name.StartsWith("Shed_") || block.name.EndsWith(TreeUpperSuffix);
+
         // info、hide 不为空时（生成到章节）另记下每栋的正面线与 X0，并收集要关掉显示的白模体量与离地碰撞方块
         private static Dictionary<int, List<(Vector3 Local, Vector3 Size, float Protrude)>> Ch02Blocks(UnityEngine.SceneManagement.Scene scene, Dictionary<int, (float Facade, float X0, float Depth, Transform Body)> info, List<Renderer> hide, List<TexelBlock> loose = null)
         {
@@ -423,7 +429,7 @@ namespace TeachersCat.Sandbox
             {
                 var roots = scene.GetRootGameObjects();
                 var collision = roots.First(g => g.name == "[Collision]").GetComponentsInChildren<TexelBlock>(true)
-                    .Where(t => t.GetComponent<BoxCollider>()).ToList();
+                    .Where(t => t.GetComponent<BoxCollider>() && !NotALedge(t)).ToList();
                 var street = roots.First(g => g.name == "[Environment]").transform.Find("Town/Street");
                 for (int k = 0; k < Ch02Plane.Buildings.Length; k++)
                 {
@@ -447,7 +453,15 @@ namespace TeachersCat.Sandbox
                         bool tree = b.Name.StartsWith("F ");
                         if (p.x < b.X0 - (tree ? 4 : 0) || p.x > b.X1 + 1 + (tree ? 7 : 0) || p.y + t.Size.y / 2 <= .01f) continue;
                         claimed?.Add(t);
-                        list.Add((new Vector3(p.x - b.X0, p.y, p.z - facade), t.Size, Mathf.Max(.1f, facade - (p.z - t.Size.z / 2))));
+                        var size = t.Size;
+                        // 大树的碰撞被 Ch02LookSetup.FitTreeCollision 按美术改过：这里还原成地图上 1 格宽的通高墙，种树的判断不变
+                        if (t.transform.parent.Find(t.name + TreeUpperSuffix) is { } upper)
+                        {
+                            float bottom = p.y - size.y / 2, top = upper.position.y + upper.GetComponent<TexelBlock>().Size.y / 2;
+                            size = new Vector3(1, top - bottom, size.z);
+                            p.y = (bottom + top) / 2;
+                        }
+                        list.Add((new Vector3(p.x - b.X0, p.y, p.z - facade), size, Mathf.Max(.1f, facade - (p.z - size.z / 2))));
                         if (hide != null && t.TryGetComponent<Renderer>(out var r)) hide.Add(r);
                     }
                     result[k] = list;
@@ -456,13 +470,35 @@ namespace TeachersCat.Sandbox
             // 不属于任何一栋的离地薄平台（楼与楼之间、教堂两侧）：交给 GapPlatforms 装成木平台
             if (loose != null)
             {
-                var all = scene.GetRootGameObjects().First(g => g.name == "[Collision]").GetComponentsInChildren<TexelBlock>(true).Where(t => t.GetComponent<BoxCollider>());
+                var all = scene.GetRootGameObjects().First(g => g.name == "[Collision]").GetComponentsInChildren<TexelBlock>(true).Where(t => t.GetComponent<BoxCollider>() && !NotALedge(t));
                 loose.AddRange(all.Where(t => !claimed.Contains(t) && t.transform.position.y - t.Size.y / 2 > .05f && t.Size.y <= .5f && t.Size.x > .5f && !t.GetComponentsInParent<Transform>(true).Any(a => a.name.Contains("Moving"))));
             }
             return result;
         }
 
         // 楼间的木平台：与沿街房屋前的平台同一种（木板台面、前沿檐板、同样进深，从碰撞前沿往后），四角木柱落地，高的柱间每 3 米一道横档
+        /// <summary>第 2 章的小巷等：HT 键走木构，其余走石屋；网格写到 Houses/Alleys（Build House2 不会清掉），材质与章节房屋共用。</summary>
+        internal static void EmitIntoChapter(Transform root, Vector3 origin, List<FacadePlanner.Part> parts, string name)
+        {
+            string stoneDir = HouseFacadeGenerator.StoneMaterialDir;
+            MaterialDir = ChapterDir + "Materials/";
+            MeshDir = ChapterDir + "Alleys";
+            HouseFacadeGenerator.StoneMaterialDir = MaterialDir;
+            try
+            {
+                EnsureFolder(MaterialDir.TrimEnd('/'));
+                EnsureFolder(MeshDir);
+                HouseFacadeGenerator.EmitParts(root, "Stone", origin, parts.Where(p => !p.Key.StartsWith("HT")).ToList(), MeshDir, name);
+                EmitTimber(root, origin, parts.Where(p => p.Key.StartsWith("HT")).ToList(), name);
+            }
+            finally
+            {
+                MaterialDir = SandboxMaterialDir;
+                MeshDir = SandboxMeshDir;
+                HouseFacadeGenerator.StoneMaterialDir = stoneDir;
+            }
+        }
+
         private static void GapPlatforms(Transform houses, List<TexelBlock> blocks, List<Renderer> hide)
         {
             if (blocks.Count == 0) return;
@@ -501,17 +537,40 @@ namespace TeachersCat.Sandbox
             float w = size.x, h = size.y, d = size.z, wall0 = .45f, wall1 = h - .3f, mid = (wall0 + wall1) / 2;
             var parts = new List<FacadePlanner.Part>();
             void Add(string key, Vector3 sz, Vector3 c) => parts.Add(new FacadePlanner.Part { Shape = TexelBlock.Shape.Box, Size = sz, Center = c, Key = key });
-            Add("Rubble", new Vector3(w + .06f, wall0, d + .06f), new Vector3(0, wall0 / 2, 0));
-            Add("HTPlaster", new Vector3(w, wall1 - wall0, d), new Vector3(0, mid, 0));
+            // 开局猫在屋里，所以是空心的：四面墙，东墙（朝路线前进方向）开门。门洞在世界 z -1.7–0.3，高 3 米
+            const float t = .25f, doorTop = 3;
+            float door0 = -1.7f - body.position.z, door1 = .3f - body.position.z, wallH = wall1 - wall0;
+            foreach (float z in new[] { -d / 2 + t / 2, d / 2 - t / 2 })
+            {
+                Add("Rubble", new Vector3(w + .06f, wall0, t + .06f), new Vector3(0, wall0 / 2, z));
+                Add("HTPlaster", new Vector3(w, wallH, t), new Vector3(0, mid, z));
+            }
+            Add("Rubble", new Vector3(t + .06f, wall0, d), new Vector3(-w / 2 + t / 2, wall0 / 2, 0));
+            Add("HTPlaster", new Vector3(t, wallH, d), new Vector3(-w / 2 + t / 2, mid, 0));
+            // 东墙：门洞前后两段，门洞上面一段
+            foreach (var (z0, z1) in new[] { (-d / 2, door0), (door1, d / 2) })
+            {
+                if (z1 - z0 < .05f) continue;
+                Add("Rubble", new Vector3(t + .06f, wall0, z1 - z0), new Vector3(w / 2 - t / 2, wall0 / 2, (z0 + z1) / 2));
+                Add("HTPlaster", new Vector3(t, wallH, z1 - z0), new Vector3(w / 2 - t / 2, mid, (z0 + z1) / 2));
+            }
+            Add("HTPlaster", new Vector3(t, wall1 - doorTop, door1 - door0), new Vector3(w / 2 - t / 2, (doorTop + wall1) / 2, (door0 + door1) / 2));
             Add("HTFascia", new Vector3(w + .12f, .3f, d + .12f), new Vector3(0, h - .15f, 0));
             Add("HTBeam", new Vector3(w + .16f, .1f, d + .16f), new Vector3(0, h - .05f, 0));
             foreach (int sx in new[] { -1, 1 })
             foreach (int sz in new[] { -1, 1 })
-                Add("HTPost", new Vector3(.22f, wall1 - wall0, .22f), new Vector3(sx * (w / 2 - .09f), mid, sz * (d / 2 - .09f)));
+                if (sx < 0 || sz < 0 || door1 < d / 2 - .3f) Add("HTPost", new Vector3(.22f, wallH, .22f), new Vector3(sx * (w / 2 - .09f), mid, sz * (d / 2 - .09f)));
             Add("HTBeam", new Vector3(w - .3f, .2f, .08f), new Vector3(0, mid, -d / 2 - .04f));
-            foreach (int sx in new[] { -1, 1 })
-                Add("HTBeam", new Vector3(.08f, .2f, d - .3f), new Vector3(sx * (w / 2 + .04f), mid, 0));
+            Add("HTBeam", new Vector3(.08f, .2f, d - .3f), new Vector3(-w / 2 - .04f, mid, 0));
+            Add("HTBeam", new Vector3(.08f, .2f, door0 + d / 2 - .15f), new Vector3(w / 2 + .04f, mid, (door0 - d / 2 + .15f) / 2));
             Add("HTWindow", new Vector3(.9f, 1.1f, .05f), new Vector3(0, mid + (wall1 - mid) / 2, -d / 2 - .03f));
+            // 门框、门楣、门阶、门边的灯（灯光由 Ch02FeedbackFixes 加）
+            foreach (float z in new[] { door0 - .08f, door1 + .08f })
+                Add("HTPost", new Vector3(.3f, doorTop + .1f, .16f), new Vector3(w / 2 - .02f, (doorTop + .1f) / 2, z));
+            Add("HTBeam", new Vector3(.32f, .24f, door1 - door0 + .5f), new Vector3(w / 2 - .02f, doorTop + .12f, (door0 + door1) / 2));
+            Add("Rubble", new Vector3(.7f, .1f, door1 - door0 + .3f), new Vector3(w / 2 + .35f, .05f, (door0 + door1) / 2));
+            Add("WoodBlack", new Vector3(.28f, .05f, .05f), new Vector3(w / 2 + .12f, 2.75f, door0 - .55f));
+            Add("Lamp", new Vector3(10 / 32f, 15 / 32f, .2f), new Vector3(w / 2 + .22f, 2.5f, door0 - .55f));
             var origin = new Vector3(body.position.x, 0, body.position.z);
             var root = new GameObject("StartPorch").transform;
             root.SetParent(houses, false);
@@ -529,7 +588,7 @@ namespace TeachersCat.Sandbox
             const float t = .16f, over = .15f;
             foreach (var w in collision.GetComponentsInChildren<TexelBlock>(true))
             {
-                if (w.BlockShape != TexelBlock.Shape.Wedge) continue;
+                if (w.BlockShape != TexelBlock.Shape.Wedge || w.name.StartsWith("Shed_")) continue;   // 棚架的屋面由 Ch02AlleyBuilder 做
                 if (w.TryGetComponent<Renderer>(out var r)) r.enabled = false;
                 bool top = w.SolidCorner is TexelBlock.Corner.TopLeft or TexelBlock.Corner.TopRight;
                 bool risesRight = w.SolidCorner is TexelBlock.Corner.BottomRight or TexelBlock.Corner.TopLeft;
@@ -819,6 +878,7 @@ namespace TeachersCat.Sandbox
             material.SetFloat("_AlphaClip", cutout ? 1 : 0);
             material.SetFloat("_Cutoff", .5f);
             material.SetFloat("_SeeThrough", seeThrough ? 1 : 0);
+            material.SetFloat("_Wave", key.StartsWith("HTBanner") ? 1 : 0);
             if (cutout) material.EnableKeyword("_ALPHATEST_ON");
             else material.DisableKeyword("_ALPHATEST_ON");
             material.renderQueue = cutout ? (int)RenderQueue.AlphaTest : -1;

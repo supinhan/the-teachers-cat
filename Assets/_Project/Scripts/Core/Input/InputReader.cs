@@ -11,11 +11,15 @@ namespace TeachersCat.Core
     /// </summary>
     public sealed class InputReader : IDisposable
     {
+        /// <summary>开发者模式占用的键（T、M、F8），不能被改键占用。</summary>
+        public static readonly string[] ReservedKeys = { "<Keyboard>/t", "<Keyboard>/m", "<Keyboard>/f8" };
+
         private readonly TeachersCatInputActions _actions = new();
         private readonly InputCommandQueue _queue = new();
         private readonly InputAction _negativeDirection = new("NegativeDirection", InputActionType.Button);
         private readonly InputAction _positiveDirection = new("PositiveDirection", InputActionType.Button);
         private readonly InputAction _skipToPlay = new("SkipToPlay", InputActionType.Button);
+        private readonly InputAction _developerToggle = new("DeveloperToggle", InputActionType.Button);
         private bool _hasFocus = true;
         private bool _synchronizeAfterUpdate;
         private bool _disposed;
@@ -30,6 +34,7 @@ namespace TeachersCat.Core
             _actions.Gameplay.Jump.canceled += OnJump;
             _actions.Gameplay.Crouch.performed += OnCrouch;
             _actions.Gameplay.Crouch.canceled += OnCrouch;
+            _actions.Gameplay.Dash.performed += OnDash;
             Application.focusChanged += OnFocusChanged;
             InputSystem.onAfterUpdate += OnAfterInputUpdate;
             // 每个方向单独聚合同义键；避免合成轴将反向按键重叠抵消后丢失手势首击。
@@ -46,12 +51,27 @@ namespace TeachersCat.Core
             // 调试：M 重开本章并跳过开场演出，直接回到开始游玩时
             _skipToPlay.AddBinding("<Keyboard>/m");
             _skipToPlay.Enable();
+            // 发布前在 Player Settings 的 Scripting Define Symbols 加 TEACHERS_CAT_RELEASE，T 就不起作用
+#if !TEACHERS_CAT_RELEASE
+            _developerToggle.AddBinding("<Keyboard>/t");
+#endif
+            _developerToggle.performed += OnDeveloperToggle;
+            _developerToggle.Enable();
             _actions.Gameplay.Enable();
             _actions.DebugCamera.Enable();
         }
 
         /// <summary>设备实时时钟，而非游戏时间；收到重置命令时应重建模拟时间基准。</summary>
         public double CurrentTime => InputState.currentTime;
+        /// <summary>只给设置页改键用（读绑定、改键、存读覆盖）；读输入仍走本类的属性。</summary>
+        public TeachersCatInputActions Actions => _actions;
+        /// <summary>ESC 菜单打开：空格、鼠标左键是点菜单，不算推进对白。由 TimeService 设置。</summary>
+        public bool MenuOpen { get; set; }
+        /// <summary>开发者模式：T 开关。M、F8 和开发者面板只在这时有用；换场景保留，退出游戏清除。</summary>
+        public bool DeveloperMode { get; private set; }
+        public event Action DeveloperModeChanged;
+        /// <summary>加速方式：true 为单键（Gameplay/Dash），false 为双击方向键。由设置写入。</summary>
+        public bool DashUsesKey { get; set; }
         public float Move => _queue.Move;
         public bool JumpHeld => _queue.JumpHeld;
         public bool CrouchHeld => _queue.CrouchHeld;
@@ -65,12 +85,12 @@ namespace TeachersCat.Core
         public bool PausePressed => _actions.Gameplay.Pause.WasPressedThisFrame();
         public bool RestartPressed => GameplayEnabled && _hasFocus && _actions.Gameplay.Restart.WasPressedThisFrame();
         /// <summary>重开本章并跳过开场演出；开场演出锁定玩法输入期间同样有效。</summary>
-        public bool SkipToPlayPressed => _hasFocus && _skipToPlay.WasPressedThisFrame();
+        public bool SkipToPlayPressed => DeveloperMode && _hasFocus && !MenuOpen && _skipToPlay.WasPressedThisFrame();
         /// <summary>推进对白（空格或鼠标左键）；演出锁定期间同样有效。</summary>
-        public bool AdvancePressed => _hasFocus && _actions.Gameplay.Advance.WasPressedThisFrame();
+        public bool AdvancePressed => _hasFocus && !MenuOpen && _actions.Gameplay.Advance.WasPressedThisFrame();
         public bool CameraOrbitHeld => _actions.DebugCamera.OrbitHold.IsPressed();
         public Vector2 CameraOrbitDelta => _actions.DebugCamera.Orbit.ReadValue<Vector2>();
-        public bool DiagnosticPressed => Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame;
+        public bool DiagnosticPressed => DeveloperMode && Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame;
 
         /// <summary>在下一个可用模拟步按顺序消费已由输入回调投递的命令。</summary>
         public bool TryDequeue(out GameplayInputCommand command) =>
@@ -101,8 +121,29 @@ namespace TeachersCat.Core
         private void OnPositiveDirection(InputAction.CallbackContext context) => OnDirection(context, 1);
         private void OnDirection(InputAction.CallbackContext context, int direction)
         {
-            if (_hasFocus && !_synchronizeAfterUpdate)
+            // 方向边沿只给双击手势用；单键模式下不发，双击不会再触发加速
+            if (!DashUsesKey && _hasFocus && !_synchronizeAfterUpdate)
                 _queue.RecordDirection(direction, context.action.IsPressed(), context.time);
+        }
+
+        private void OnDash(InputAction.CallbackContext context)
+        {
+            if (DashUsesKey && _hasFocus && !_synchronizeAfterUpdate) _queue.RecordDash(context.time);
+        }
+
+        /// <summary>改键后调用：双击手势的方向键跟着 Move 的绑定走，否则改了键还得按旧键才能双击。</summary>
+        public void SyncDirectionBindings()
+        {
+            int negative = 0, positive = 0;
+            var bindings = _actions.Gameplay.Move.bindings;
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                if (!bindings[i].isPartOfComposite) continue;
+                if (string.Equals(bindings[i].name, "negative", StringComparison.OrdinalIgnoreCase))
+                    _negativeDirection.ApplyBindingOverride(negative++, bindings[i].effectivePath);
+                else
+                    _positiveDirection.ApplyBindingOverride(positive++, bindings[i].effectivePath);
+            }
         }
 
         private void OnMove(InputAction.CallbackContext context)
@@ -151,10 +192,18 @@ namespace TeachersCat.Core
                 $"待处理命令={PendingCommandCount}，溢出次数={OverflowCount}，设备时间={CurrentTime:F3}";
         }
 
+        private void OnDeveloperToggle(InputAction.CallbackContext _)
+        {
+            DeveloperMode = !DeveloperMode;
+            DeveloperModeChanged?.Invoke();
+        }
+
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
+            _developerToggle.performed -= OnDeveloperToggle;
+            _developerToggle.Dispose();
             Application.focusChanged -= OnFocusChanged;
             InputSystem.onAfterUpdate -= OnAfterInputUpdate;
             _actions.Gameplay.Move.performed -= OnMove;
@@ -163,6 +212,7 @@ namespace TeachersCat.Core
             _actions.Gameplay.Jump.canceled -= OnJump;
             _actions.Gameplay.Crouch.performed -= OnCrouch;
             _actions.Gameplay.Crouch.canceled -= OnCrouch;
+            _actions.Gameplay.Dash.performed -= OnDash;
             _negativeDirection.performed -= OnNegativeDirection;
             _negativeDirection.canceled -= OnNegativeDirection;
             _positiveDirection.performed -= OnPositiveDirection;

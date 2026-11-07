@@ -46,7 +46,7 @@ namespace TeachersCat.Tests
             {
                 sinceStrike += dt;
                 if (!s.Advance(dt, 50).Struck) continue;
-                if (strikes > 0) Assert.That(sinceStrike, Is.InRange(3f - dt * 2, 5f + dt * 2));
+                if (strikes > 0) Assert.That(sinceStrike, Is.InRange(8f - dt * 2, 10f + dt * 2));
                 sinceStrike = 0;
                 strikes++;
             }
@@ -128,10 +128,10 @@ namespace TeachersCat.Tests
         public void DropCountIsOneToAllHeld(int held, double roll, int expected) =>
             Assert.That(NoteDrop.Count(held, roll), Is.EqualTo(expected));
 
-        [TestCase(0.0, -2f)]
+        [TestCase(0.0, -3f)]
         [TestCase(0.5, 0f)]
-        [TestCase(0.999, 1.996f)]
-        public void DropOffsetStaysWithinTwoColumns(double roll, float expected) =>
+        [TestCase(0.999, 3f)]
+        public void DropOffsetLandsOnOneOfSevenColumns(double roll, float expected) =>
             Assert.That(NoteDrop.Offset(roll), Is.EqualTo(expected).Within(.001f));
     }
 }

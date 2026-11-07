@@ -16,8 +16,8 @@ Unity 6000.3；URP 17.3（Forward+）；仅启用新 Input System；UI Toolkit�
 - 像素：角色 32 PPU，场景默认 32 px/m；贴图 Point 过滤、不压缩、无 Mipmap、NPOT 不缩放；不得以 Transform 缩放调整场景物体尺寸；不提供渲染缩放选项。
 - 着色器：名称以 `HD2D/` 开头；核心材质手写 HLSL，兼容 SRP Batcher，包含 ShadowCaster / DepthOnly / DepthNormals 通道；像素采样统一使用 `Includes/HD2D_PixelSampling.hlsl`；全局参数以 `_HD2D_` 为前缀，C# 侧 ID 定义于 `ShaderIds`。
 - Renderer Feature 仅使用 RenderGraph API（`RecordRenderGraph`）。
-- 存档仅在章节通关时写入；碎片以 ID 记录；设置、键位、语言存储于 `settings.json`，不写入存档。
-- 碎片总数读取 `ChapterDefinition.fragmentTotal`（当前占位值 999），不得写死；界面按三位数预留宽度。
+- 存档是单独的 `save.json`（不用 PlayerPrefs），仅在章节通关时写入；音符以 ID 记录，每局音符全部归位、不看存档；设置、键位、语言存储于 `settings.json`，不写入存档。
+- 每章音符总数读取 `ChapterNoteTotals`（Setup Menus 数场景写入），不得写死；界面按三位数预留宽度。
 - 技能按章节固定：第 N 章可用技能为第 1 至第 N 章 `newSkill` 的并集，进入章节即获得；不读取存档，重玩已通关章节不得使用后续章节的技能。
 - 设置页面包含声音、画面、键位、语言四个并列视图，修改即时生效。
 - 多语言：简体中文（默认）与英文，使用 Unity Localization；玩家可见文本一律使用字符串表 Key，代码与 UXML 中不得出现中文字面量。

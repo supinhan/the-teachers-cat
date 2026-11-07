@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
@@ -12,7 +13,7 @@ namespace TeachersCat.Editor
 {
     /// <summary>
     /// 让开着的编辑器执行外部写入的请求，免去手动点菜单：写 Temp/BuildRequests/request.txt，一行一条，结果写到 response.txt。
-    /// 只接受固定的几种请求：ping、refresh、menu Tools/TeachersCat/...、test EditMode|PlayMode、save（保存打开的场景）、capture x y z pitch yaw distance（从当前场景拍一张图到 capture.png）。
+    /// 只接受固定的几种请求：ping、refresh、menu Tools/TeachersCat/...、test EditMode|PlayMode、save（保存打开的场景）、capture x y z pitch yaw distance [nooccluders]（从当前场景拍一张图到 capture.png；nooccluders 关掉前景房屋图层）。
     /// 有未保存的场景时拒绝执行 menu 和 test，避免生成器或测试覆盖手动改动。Temp 不进版本控制，运行中的编辑器才会响应。
     /// </summary>
     [InitializeOnLoad]
@@ -154,9 +155,11 @@ namespace TeachersCat.Editor
         {
             var parts = argument.Split(' ');
             var v = new float[6];
-            if (parts.Length != 6)
+            // 第 7 个参数 nooccluders：拍摄时关掉前景房屋图层（编辑模式没有透视，前景房子会挡住镜头）
+            bool hideOccluders = parts.Length == 7 && parts[6] == "nooccluders";
+            if (parts.Length != 6 && !hideOccluders)
             {
-                Respond("refused", request, "capture 需要 x y z pitch yaw distance");
+                Respond("refused", request, "capture 需要 x y z pitch yaw distance [nooccluders]");
                 return;
             }
             for (int i = 0; i < 6; i++)
@@ -173,6 +176,9 @@ namespace TeachersCat.Editor
             }
             var go = new GameObject("BuildRequestCapture") { hideFlags = HideFlags.HideAndDontSave };
             var rt = new RenderTexture(1280, 720, 24);
+            var renderer = UniversalRenderPipeline.asset && UniversalRenderPipeline.asset.rendererDataList.Length > 0 ? UniversalRenderPipeline.asset.rendererDataList[0] : null;
+            var occluders = hideOccluders && renderer ? renderer.rendererFeatures.Where(f => f && f.isActive && f.GetType().Name == "OccluderLayerFeature").ToList() : new List<ScriptableRendererFeature>();
+            foreach (var feature in occluders) feature.SetActive(false);
             try
             {
                 var camera = go.AddComponent<Camera>();
@@ -200,6 +206,7 @@ namespace TeachersCat.Editor
             }
             finally
             {
+                foreach (var feature in occluders) feature.SetActive(true);
                 UnityEngine.Object.DestroyImmediate(go);
                 UnityEngine.Object.DestroyImmediate(rt);
             }
