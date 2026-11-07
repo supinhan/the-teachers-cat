@@ -25,6 +25,10 @@ namespace TeachersCat.Audio
 
         /// <summary>现在是不是 CG（由 Bootstrap 每帧写入）。</summary>
         public bool Cg { get; set; }
+        /// <summary>先停着（第 1 章开场钢琴 CG 只要脚步和吱呀声）；放开后从停下的地方接着放、渐入。由 Bootstrap 每帧写入。</summary>
+        public bool Hold { get; set; }
+
+        private bool _held;
 
         /// <summary>重开本章：从第一首的开头重新放。</summary>
         public void Restart()
@@ -80,6 +84,23 @@ namespace TeachersCat.Audio
         private void Update()
         {
             if (_tracks.Length == 0 || !_current.clip) return;
+            if (Hold)
+            {
+                if (!_held)
+                {
+                    _held = true;
+                    _current.Pause();
+                    _previous.Pause();
+                }
+                _level = 0;
+                return;
+            }
+            if (_held)
+            {
+                _held = false;
+                _current.UnPause();
+                if (_previousWeight > 0) _previous.UnPause();
+            }
             float dt = Time.unscaledDeltaTime;
             _level = Mathf.MoveTowards(_level, Target, dt / _fadeSeconds);
             var clip = _current.clip;

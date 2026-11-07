@@ -97,6 +97,9 @@ namespace TeachersCat.Gameplay
             if (_notes) _notes.DropHeld(_random.NextDouble());
         }
 
+        /// <summary>演示用（技能演示录制）：untilStrike 秒后在猫所在列加 offset 的那一列落雷。</summary>
+        public void DemoStrike(float untilStrike, int offset) => _schedule?.ScheduleNext(untilStrike, offset);
+
         // 摆到这一列的路径上；高度由物体本身决定
         private void Place(GameObject visual, int column)
         {

@@ -1,9 +1,10 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
     <ui:VisualElement class="page title-page">
+        <ui:Label name="version" class="title-version" picking-mode="Ignore" />
         <ui:VisualElement class="title-scene" />
         <ui:VisualElement class="title-side">
-            <ui:Label text="ui.title" class="title-lead" />
+            <ui:VisualElement name="logo" class="title-logo" picking-mode="Ignore" />
             <ui:Label text="ui.title.sub" class="title-sub" />
             <ui:VisualElement class="keys">
                 <ui:Button name="start" text="ui.menu.start" class="key">

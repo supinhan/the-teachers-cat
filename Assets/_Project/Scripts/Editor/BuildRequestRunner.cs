@@ -75,6 +75,10 @@ namespace TeachersCat.Editor
                 case "test":
                     RunTests(request, argument);
                     break;
+                case "resolve":
+                    UnityEditor.PackageManager.Client.Resolve();
+                    Respond("ok", request, "已请求解析包");
+                    break;
                 case "save":
                     Respond(UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes() ? "ok" : "failed", request, "已保存打开的场景");
                     break;

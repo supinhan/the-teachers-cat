@@ -19,6 +19,10 @@ namespace TeachersCat.Audio
         /// <summary>强弱，0 到 1（第 2 章跟着雨量）。</summary>
         public float Level { get; set; } = 1;
         public bool Sheltered { get; set; }
+        /// <summary>先不响（第 1 章开场钢琴 CG）；开局从无声渐入。</summary>
+        public bool Hold { get; set; }
+
+        private float _holdLevel;
 
         private void Awake()
         {
@@ -43,7 +47,8 @@ namespace TeachersCat.Audio
         private void Update()
         {
             _blend = Mathf.MoveTowards(_blend, Sheltered ? 1 : 0, Time.unscaledDeltaTime / _fadeSeconds);
-            float volume = _volume * Level * GameServices.Settings.Data.Ambience;
+            _holdLevel = Mathf.MoveTowards(_holdLevel, Hold ? 0 : 1, Time.unscaledDeltaTime / 2);
+            float volume = _volume * Level * _holdLevel * GameServices.Settings.Data.Ambience;
             if (_shelteredSource)
             {
                 if (_openSource) _openSource.volume = volume * (1 - _blend);

@@ -29,6 +29,11 @@ namespace TeachersCat.Gameplay
         private bool _cutscene;
         private bool _cutsceneChanged;
         private float _cutsceneMove;
+        private int _haltFacing;
+        // 演出里的跳跃键：序号从很大的数起，总比玩家真实按键的序号新（规则按序号去重、判断蹬墙资格）
+        private long _cutsceneJumpSequence = 1_000_000_000_000;
+        private bool _cutsceneJumpPress, _cutsceneJumpRelease;
+        private bool _haltPending;
         private float _pendingStun;
         public bool IsReady => _ready;
         public bool IsStunned => _rules != null && _rules.StunActive;
@@ -224,6 +229,28 @@ namespace TeachersCat.Gameplay
             _cutsceneMove = next;
         }
 
+        /// <summary>演出用：下一物理步在地面上原地停住（湿地也不滑），direction 不为 0 时同时转向。</summary>
+        public void HaltInPlace(int direction = 0)
+        {
+            _haltPending = true;
+            _haltFacing = direction;
+        }
+
+        /// <summary>演出用（技能演示录制）：演出控制期间按下 / 松开跳跃键，下一物理步生效。</summary>
+        public void CutsceneJump(bool pressed)
+        {
+            if (pressed) _cutsceneJumpPress = true;
+            else _cutsceneJumpRelease = true;
+        }
+
+        /// <summary>演出用：把猫放到路径上 x 处、高度 y（技能演示录制）。</summary>
+        public void PlaceAt(float x, float y)
+        {
+            if (!_ready || _follower == null || !_follower.HasPath) return;
+            var path = _follower.Path;
+            PlaceOnPath(path, path.Project(new Vector3(x, y, transform.position.z)), y);
+        }
+
         /// <summary>演出用：把猫放到路径上 x 处（高度不变），不重置技能和输入。</summary>
         public void PlaceAtX(float x)
         {
@@ -330,6 +357,14 @@ namespace TeachersCat.Gameplay
                 _pendingStun = 0;
             }
             if (_cutscene) _rules.AcceptMove(_cutsceneMove);
+            if (_cutscene && _cutsceneJumpPress) _rules.PressJump(++_cutsceneJumpSequence);
+            if (_cutscene && _cutsceneJumpRelease) _rules.ReleaseJump();
+            _cutsceneJumpPress = _cutsceneJumpRelease = false;
+            if (_haltPending)
+            {
+                _haltPending = false;
+                _rules.HaltInPlace(_haltFacing);
+            }
             _rules.SetGroundSurface(_motor.GroundSurface);
             _wasGrounded = _rules.IsGrounded;
             if (RailMotionActive)

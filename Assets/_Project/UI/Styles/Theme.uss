@@ -149,9 +149,10 @@
 
 /* 主页的画：平时是暗的那张（老师的虚影在暗处），开放的章节音符全部收集完才换成全亮的那张 */
 .title-scene {
-    width: 1110px;
-    height: 624px;
+    width: 1088px;
+    height: 612px;
     flex-shrink: 0;
+    border-radius: 28px;
     background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Dim.jpg");
     -unity-background-scale-mode: scale-and-crop;
 }
@@ -166,12 +167,34 @@
 }
 
 .title-side {
-    width: 540px;
-    height: 900px;
-    margin-left: 60px;
+    width: 560px;
+    height: 760px;
+    margin-left: 80px;
     flex-shrink: 0;
     align-items: stretch;
     justify-content: center;
+}
+
+/* 左下角的版本号（Player Settings 的 Version） */
+.page .title-version {
+    position: absolute;
+    left: 36px;
+    bottom: 24px;
+    font-size: 24px;
+    color: rgb(123, 133, 128);
+}
+
+/* 手写字的标题贴图，按语言换（MainMenu 加 title-logo-en） */
+.title-logo {
+    height: 190px;
+    margin-bottom: 8px;
+    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Title_zh.png");
+    -unity-background-scale-mode: scale-to-fit;
+    -unity-background-image-tint-color: rgb(38, 55, 54);
+}
+
+.title-logo.title-logo-en {
+    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Title_en.png");
 }
 
 .page .title-lead {
@@ -360,6 +383,18 @@
     -unity-text-align: middle-center;
 }
 
+/* 通关开放的最后一章后，章节按钮下面的致谢 */
+.page .chapter-thanks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 975px;
+    font-size: 33px;
+    color: rgb(184, 88, 64);
+    -unity-text-align: middle-center;
+    display: none;
+}
+
 .chapter-card {
     position: absolute;
     width: 397px;
@@ -472,4 +507,46 @@
 .dev-panel .dev-keys {
     margin-top: 12px;
     color: rgb(170, 170, 170);
+}
+
+/* 进关前的技能页（策划原型 1280×720 乘 1.5）：上面循环播放实机演示，下面操作说明 */
+.page.skill-page {
+    background-color: rgb(245, 248, 222);
+    align-items: center;
+}
+
+.page .skill-screen {
+    position: absolute;
+    top: 145px;
+    width: 960px;
+    height: 540px;
+    border-radius: 12px;
+    background-color: rgb(30, 32, 36);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.page .skill-hint-box {
+    position: absolute;
+    top: 820px;
+    width: 960px;
+    align-items: center;
+}
+
+.page .skill-hint {
+    font-size: 42px;
+    -unity-text-align: middle-center;
+}
+
+.page .skill-skip {
+    margin-top: 18px;
+    font-size: 30px;
+    color: rgb(120, 120, 110);
+    -unity-text-align: middle-center;
+}
+
+.page .skill-page-count {
+    margin-top: 12px;
+    font-size: 26px;
+    color: rgb(150, 150, 140);
+    -unity-text-align: middle-center;
 }

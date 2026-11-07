@@ -23,8 +23,15 @@ namespace TeachersCat.Narrative
                 var input = (ScriptPlayable<ScreenLayerBehaviour>)playable.GetInput(i);
                 var layer = input.GetBehaviour();
                 double time = input.GetTime(), duration = input.GetDuration();
-                overlay.SubmitLayer(layer.Image, ScreenLayerBehaviour.PositionAt(layer.Position, layer.Drift, time, duration, layer.Steps, layer.StepHeight),
-                    ScreenLayerBehaviour.Alpha(time, duration, layer.FadeIn, layer.FadeOut) * layer.Opacity, layer.Order, layer.Scale);
+                float alpha = ScreenLayerBehaviour.Alpha(time, duration, layer.FadeIn, layer.FadeOut) * layer.Opacity;
+                if (layer.Camera)
+                {
+                    var (position, scale) = ScreenLayerBehaviour.ViewAt(layer.ViewFrom, layer.ViewTo, time, duration);
+                    overlay.SubmitLayer(layer.Image, position, alpha, layer.Order, scale, layer.Dust);
+                }
+                else
+                    overlay.SubmitLayer(layer.Image, ScreenLayerBehaviour.PositionAt(layer.Position, layer.Drift, time, duration, layer.Steps, layer.StepHeight),
+                        alpha, layer.Order, layer.Scale, layer.Dust);
             }
         }
     }

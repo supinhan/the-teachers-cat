@@ -60,8 +60,20 @@ namespace TeachersCat.Progress
         }
 
         /// <summary>通关：本局手里的音符并进累计（取并集），解锁下一章；重玩时当前章节不回退。</summary>
+        /// <summary>刚通关、还没回到菜单的那一章（不存档）；主菜单据此直接打开章节选择。</summary>
+        public int JustCompleted { get; private set; }
+
+        /// <summary>取走“刚通关”的记号：有就返回 true 并清掉。</summary>
+        public bool TakeJustCompleted()
+        {
+            bool any = JustCompleted > 0;
+            JustCompleted = 0;
+            return any;
+        }
+
         public void CompleteChapter(int chapter, IEnumerable<string> runNotes)
         {
+            JustCompleted = chapter;
             var data = Active;
             foreach (string id in runNotes)
                 if (!data.CollectedNotes.Contains(id)) data.CollectedNotes.Add(id);

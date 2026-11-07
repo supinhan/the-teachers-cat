@@ -30,6 +30,8 @@ namespace TeachersCat.Editor
         private const string MusicDir = AudioDir + "Music/";
         private const string DropPath = AudioDir + "SFX/SFX_NoteDrop.wav";
         private const string UiDir = AudioDir + "SFX/UI/";
+        /// <summary>主页的背景音乐：Game Jam 的主题曲，原样使用（规则只许原样用在参赛作品里）。</summary>
+        public const string ThemePath = AudioDir + "Music/MUS_Theme_Jam.wav";
         private const string DataDir = "Assets/_Project/Data/Audio";
         private const string TotalsPath = "Assets/_Project/Data/Progress/ChapterNoteTotals.asset";
         private const string AudioName = "Audio";
@@ -53,6 +55,24 @@ namespace TeachersCat.Editor
         }
 
         private static readonly Dictionary<int, float[]> Samples = new();
+
+        /// <summary>给 AudioListener 所在的物体加总输出限幅（主页由 Setup Menus 调用）。</summary>
+        public static void AddLimiter(GameObject listener)
+        {
+            // 按名字取类型：新加的脚本有时要等编辑器程序集编过一次才进 Audio 程序集
+            var type = System.Type.GetType("TeachersCat.Audio.OutputLimiter, TeachersCat.Audio");
+            if (type == null) { Debug.LogWarning("[AudioSetup] 还没编进 OutputLimiter，限幅没加上，再跑一次"); return; }
+            if (!listener.GetComponent(type)) listener.AddComponent(type);
+        }
+
+        // 编辑器在 Play 里时新建的脚本有时不进程序集（刷新也看不到）：强制重新导入 Audio 下的脚本
+        [MenuItem("Tools/TeachersCat/Debug/Reimport Audio Scripts")]
+        public static void ReimportScripts()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:MonoScript", new[] { "Assets/_Project/Scripts/Audio" }))
+                AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
+            
+        }
 
         [MenuItem("Tools/TeachersCat/Setup Audio")]
         public static void Setup()
@@ -88,8 +108,8 @@ namespace TeachersCat.Editor
             for (int k = 0; k < steps.Length; k++) melodies[k] = SaveMelody(k + 1, paths[k]);
             AssetDatabase.SaveAssets();
 
-            var drop = AssetDatabase.LoadAssetAtPath<AudioClip>(DropPath);
-            foreach (var chapter in Chapters) WireScene(chapter, melodies[chapter.Chapter - 1], drop);
+            ImportMusic(ThemePath);
+            foreach (var chapter in Chapters) WireScene(chapter);
             Debug.Log($"[AudioSetup] 完成：各章分段 {string.Join(", ", steps)}，音符表 {blocks.Sum(b => b.Count)} 个音。重跑 Setup Menus 接上界面音");
         }
 
@@ -104,7 +124,7 @@ namespace TeachersCat.Editor
         }
 
         // 背景钢琴曲很长，边播边解码，不整首读进内存
-        private static void ImportMusic(string path)
+        public static void ImportMusic(string path)
         {
             if (AssetImporter.GetAtPath(path) is not AudioImporter importer) return;
             var settings = importer.defaultSampleSettings;
@@ -225,9 +245,12 @@ namespace TeachersCat.Editor
             for (int i = 0; i < clips.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
         }
 
-        private static void WireScene((int Chapter, string Scene, string[] Tracks, string Ambience, string Sheltered) chapter, ChapterMelody melody, AudioClip drop)
+        // 换场景时没人引用的资产会被卸载：旋律资产、掉落声都在开好场景之后才读（原来先读、换场景后引用变空，音符没有声音）
+        private static void WireScene((int Chapter, string Scene, string[] Tracks, string Ambience, string Sheltered) chapter)
         {
             var scene = EditorSceneManager.OpenScene(chapter.Scene, OpenSceneMode.Single);
+            var melody = AssetDatabase.LoadAssetAtPath<ChapterMelody>($"{DataDir}/Melody_Ch{chapter.Chapter:00}.asset");
+            var drop = AssetDatabase.LoadAssetAtPath<AudioClip>(DropPath);
             var roots = scene.GetRootGameObjects();
             T Find<T>() where T : Component => roots.SelectMany(g => g.GetComponentsInChildren<T>(true)).FirstOrDefault();
             var system = roots.FirstOrDefault(g => g.name == "[System]")?.transform;
@@ -238,6 +261,8 @@ namespace TeachersCat.Editor
 
             var music = go.AddComponent<ChapterMusic>();
             var musicSo = new SerializedObject(music);
+            // 几种声音叠起来会爆：各自留余量，总输出再加限幅（OutputLimiter）
+            musicSo.FindProperty("_cgVolume").floatValue = .8f;
             SetClips(musicSo, "_tracks", chapter.Tracks.Select(t => Clip("Music/" + t)).ToArray());
             musicSo.ApplyModifiedPropertiesWithoutUndo();
 
@@ -245,6 +270,7 @@ namespace TeachersCat.Editor
             var playerSo = new SerializedObject(player);
             playerSo.FindProperty("_melody").objectReferenceValue = melody;
             playerSo.FindProperty("_drop").objectReferenceValue = drop;
+            playerSo.FindProperty("_volume").floatValue = .7f;
             playerSo.ApplyModifiedPropertiesWithoutUndo();
 
             var binder = new SerializedObject(go.AddComponent<ChapterAudioBinder>());
@@ -261,7 +287,14 @@ namespace TeachersCat.Editor
             var ambienceSo = new SerializedObject(ambience);
             ambienceSo.FindProperty("_open").objectReferenceValue = Clip("Ambience/" + chapter.Ambience);
             ambienceSo.FindProperty("_sheltered").objectReferenceValue = chapter.Sheltered != null ? Clip("Ambience/" + chapter.Sheltered) : null;
+            ambienceSo.FindProperty("_volume").floatValue = chapter.Chapter == 1 ? .3f : .55f;  // 第 1 章风声轻一些
             ambienceSo.ApplyModifiedPropertiesWithoutUndo();
+            binder.FindProperty("_ambience").objectReferenceValue = ambience;
+            // 第 1 章开场：钢琴 CG 和后面的吱呀声里只有脚步和吱呀，背景音乐和风声等它们过去再进来
+            binder.FindProperty("_openingQuiet").floatValue = chapter.Chapter == 1 ? (float)Ch01OpeningCg.End + 1.2f : 0;
+            binder.ApplyModifiedPropertiesWithoutUndo();
+            var listener = Find<AudioListener>();
+            if (listener) AddLimiter(listener.gameObject);
 
             var sfxBinder = new SerializedObject(go.AddComponent<ChapterSfxBinder>());
             sfxBinder.FindProperty("_player").objectReferenceValue = Find<PlayerController>();
@@ -272,11 +305,10 @@ namespace TeachersCat.Editor
             sfxBinder.FindProperty("_ambience").objectReferenceValue = ambience;
             foreach (var (field, prefix) in new[]
             {
-                ("_stepStone", "SFX_Cat_Step_Stone"), ("_stepWood", "SFX_Cat_Step_Wood"), ("_stepWet", "SFX_Cat_Step_Wet"),
-                ("_jump", "SFX_Cat_Jump"), ("_doubleJump", "SFX_Cat_DoubleJump"), ("_land", "SFX_Cat_Land"),
-                ("_wallKick", "SFX_Cat_WallKick"), ("_dash", "SFX_Cat_Dash"), ("_shock", "SFX_Cat_Shock"), ("_meow", "SFX_Cat_Meow"),
+                ("_stepWet", "SFX_Cat_Step_Wet"),
+                ("_jump", "SFX_Cat_DoubleJump"), ("_doubleJump", "SFX_Cat_DoubleJump"), ("_land", "SFX_Cat_Land"),
+                ("_wallKick", "SFX_Cat_WallKick"), ("_dash", "SFX_Cat_Dash"), ("_shock", "SFX_Cat_Shock"),
             }) SetClips(sfxBinder, field, Set("SFX/Cat", prefix));
-            sfxBinder.FindProperty("_warning").objectReferenceValue = Clip("SFX/Storm/SFX_Storm_Warning.wav");
             SetClips(sfxBinder, "_strike", Set("SFX/Storm", "SFX_Storm_Strike"));
             SetClips(sfxBinder, "_farThunder", Set("SFX/Storm", "SFX_Storm_FarThunder"));
             sfxBinder.ApplyModifiedPropertiesWithoutUndo();
@@ -291,18 +323,25 @@ namespace TeachersCat.Editor
             EditorSceneManager.SaveScene(scene);
         }
 
-        // 演出里的音效：第 1 章开场黑场里的脚步和木板声；第 2 章开场关门、T3 窗板开关
+        // 演出里的音效：第 1 章开场的脚步和吱呀声；第 2 章开场关门、T3 窗板开关
         private static void AddCues(GameObject[] roots, int chapter, AudioSource source)
         {
             var directors = roots.SelectMany(g => g.GetComponentsInChildren<PlayableDirector>(true)).Where(d => d.playableAsset is TimelineAsset).ToList();
             PlayableDirector Named(string part) => directors.FirstOrDefault(d => d.playableAsset.name.Contains(part));
             if (chapter == 1)
             {
-                Cues(Named("Ch01_Opening"), source, (0, Clip("SFX/Cutscene/SFX_Ch01_Footsteps.wav"), .7f), (7.6, Clip("SFX/Cutscene/SFX_Ch01_Wood.ogg"), .8f));
+                // 黑场里的脚步一直走进钢琴 CG；运镜结束后的黑场里吱呀一声
+                Cues(Named("Ch01_Opening"), source, (0, Clip("SFX/Cutscene/SFX_Ch01_Footsteps.wav"), .7f), (Ch01OpeningCg.End + .1, Clip("SFX/Cutscene/SFX_Ch01_Creak.wav"), .8f));
+                // 猫叫只放在策划案写了的地方（伸懒腰、对话后都不叫）。第 1 章 T8：黑屏 → 一声喵叫 → 字幕“很熟悉的感觉”
+                var t8 = Named("Ch01_T8");
+                double? sub = t8 ? ClipStart(t8, "ch01.t8.sub.01") : null;
+                if (sub.HasValue) Cues(t8, source, (sub.Value - MeowLead, Meow(), .7f));
+                else Debug.LogWarning("[AudioSetup] TL_Ch01_T8 里找不到字幕 ch01.t8.sub.01，没有加猫叫");
             }
             else if (chapter == 2)
             {
-                Cues(Named("Ch02_Opening"), source, (Ch02FeedbackFixes.Slam, Clip("SFX/Cutscene/SFX_Door_Slam.ogg"), .9f));
+                // 第 2 章策划案：一声猫叫，然后实机过场渐显（猫跑出门、门关上）
+                Cues(Named("Ch02_Opening"), source, (Ch02MeowAt, Meow(), .7f), (Ch02FeedbackFixes.Slam, Clip("SFX/Cutscene/SFX_Door_Slam.ogg"), .9f));
                 var t3 = Named("Ch02_T3");
                 if (!t3) return;
                 var shutter = ((TimelineAsset)t3.playableAsset).GetOutputTracks().OfType<TransformMoveTrack>()
@@ -314,6 +353,14 @@ namespace TeachersCat.Editor
                 Cues(t3, source, moves.Select((c, i) => (c.start, i % 2 == 0 ? open : close, .8f)).ToArray());
             }
         }
+
+        private const double MeowLead = .9, Ch02MeowAt = .3;
+        private static AudioClip Meow() => Clip("SFX/Cat/SFX_Cat_Meow_01.wav");
+
+        // Timeline 里显示名为 key 的片段（对白片段以字符串键命名）的开始时刻
+        private static double? ClipStart(PlayableDirector director, string key) =>
+            ((TimelineAsset)director.playableAsset).GetOutputTracks().SelectMany(t => t.GetClips())
+                .Where(c => c.displayName == key).Select(c => (double?)c.start).FirstOrDefault();
 
         private static void Cues(PlayableDirector director, AudioSource source, params (double Time, AudioClip Clip, float Volume)[] cues)
         {

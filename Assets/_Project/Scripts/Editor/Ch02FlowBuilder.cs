@@ -36,7 +36,8 @@ namespace TeachersCat.Editor
         private const string DialogueTable = "Dialogue";
         private const string ChaptersTable = "Chapters";
         private const string FlowRootName = "Ch02_Flow";
-        private const string NextScene = "Ch03_PianoRoom";
+        // 11-07：第 3 章还没做完，demo 通关后回主菜单，直接打开章节选择（MainMenu 看 ProgressService.JustCompleted）
+        private const string NextScene = "MainMenu";
         private const float ActorZ = .9f;
         private const float SpeakerHeight = 1.15f;
         private const float WindowHeight = .85f;

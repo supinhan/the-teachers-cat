@@ -90,6 +90,28 @@ namespace TeachersCat.Core
         public bool AdvancePressed => _hasFocus && !MenuOpen && _actions.Gameplay.Advance.WasPressedThisFrame();
         public bool CameraOrbitHeld => _actions.DebugCamera.OrbitHold.IsPressed();
         public Vector2 CameraOrbitDelta => _actions.DebugCamera.Orbit.ReadValue<Vector2>();
+        /// <summary>任意键盘键或鼠标键在本帧按下（章节开头的技能页跳过用）。</summary>
+        public bool AnyKeyPressed => _hasFocus &&
+            ((Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) ||
+             (Mouse.current != null && (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame)));
+        /// <summary>技能页“上一项”：左移的键（跟着改键）或鼠标右键在本帧按下。</summary>
+        public bool PreviousPagePressed
+        {
+            get
+            {
+                if (!_hasFocus) return false;
+                if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame) return true;
+                if (Keyboard.current == null) return false;
+                var bindings = _actions.Gameplay.Move.bindings;
+                for (int i = 0; i < bindings.Count; i++)
+                {
+                    if (!bindings[i].isPartOfComposite || bindings[i].name != "negative") continue;
+                    if (InputControlPath.TryFindControl(Keyboard.current, bindings[i].effectivePath) is UnityEngine.InputSystem.Controls.ButtonControl key && key.wasPressedThisFrame)
+                        return true;
+                }
+                return false;
+            }
+        }
         public bool DiagnosticPressed => DeveloperMode && Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame;
 
         /// <summary>在下一个可用模拟步按顺序消费已由输入回调投递的命令。</summary>

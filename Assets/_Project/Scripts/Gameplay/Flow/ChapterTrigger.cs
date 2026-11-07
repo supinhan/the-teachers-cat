@@ -1,3 +1,4 @@
+using TeachersCat.Core;
 using UnityEngine;
 using UnityEngine.Playables;
 
@@ -37,6 +38,8 @@ namespace TeachersCat.Gameplay
 
         public bool HasFired => _fired;
         public bool IsPlaying => _walking || (_director && _director.state == PlayState.Playing);
+        /// <summary>演出播到第几秒。</summary>
+        public double PlayTime => _director ? _director.time : 0;
 
         private void Awake()
         {
@@ -58,6 +61,8 @@ namespace TeachersCat.Gameplay
         private void Update()
         {
             if (!_player || !_director) return;
+            // 暂停时（进关前的技能页、ESC 菜单）不触发：开场的 CG 和音效等技能页结束才开始
+            if (GameServices.Time != null && GameServices.Time.IsPaused) return;
             if (_walking)
             {
                 StepWalk();

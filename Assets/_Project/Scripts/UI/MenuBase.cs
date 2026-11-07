@@ -105,7 +105,11 @@ namespace TeachersCat.UI
         {
             UIText.Apply(Root);
             _settings?.Rebuild();
+            LocaleChanged();
         }
+
+        /// <summary>切换语言后（文字已刷新）。</summary>
+        protected virtual void LocaleChanged() { }
 
         protected void OpenSettings()
         {

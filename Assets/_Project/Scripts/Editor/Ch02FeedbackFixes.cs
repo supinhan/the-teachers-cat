@@ -24,6 +24,8 @@ namespace TeachersCat.Editor
         private const string UmbrellaMaterial = "Assets/_Project/Art/Characters/Teacher/M_Umbrella.mat";
         private const string BubbleTexture = "Assets/_Project/Art/Effects/T_Bubble_Annoyed.png";
         private const string BubbleMaterial = "Assets/_Project/Art/Effects/M_Bubble_Annoyed.mat";
+        private const string HeartTexture = "Assets/_Project/Art/Effects/T_Heart.png";
+        private const string HeartMaterial = "Assets/_Project/Art/Effects/M_Heart.mat";
         private const float PixelsPerMeter = 32;
         private const string SpriteName = "Sprite";
 
@@ -56,7 +58,15 @@ namespace TeachersCat.Editor
             CatWet(all.Select(t => t.GetComponent<PlayerController>()).First(c => c));
             WetSlide(all);
             EndingSameLayer(all);
+            EndHeart(all);
             TrunkBlocksCat(all);
+            // demo：通关后回主菜单的章节选择，不进还没做完的第 3 章
+            foreach (var completion in all.Where(t => t).Select(t => t.GetComponent<ChapterCompletion>()).Where(c => c))
+            {
+                var completionSo = new SerializedObject(completion);
+                completionSo.FindProperty("_nextScene").stringValue = "MainMenu";
+                completionSo.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             var nun = Named("Nun");
             var teacher = Named("Teacher");
@@ -213,6 +223,12 @@ namespace TeachersCat.Editor
         // 结尾老师走来蹲下：原来比猫靠后 0.9 米（演出人物那一层），和猫看着不在一处。放到猫那条路线上，只往后 5 厘米免得和猫的贴图打架。
         // 湿滑多滑到 1 米后，猫出门淋雨和最后贴近老师的两段自动行走缩短，免得滑下门口台阶或越过老师
         private const float EndActorBehind = .05f;
+        // 门口平地 x 220–222（y 3），教堂的门在 x 218–219：猫往回走到 220.3 停，湿地再滑 1 米进门里；老师走到 221.3 蹲下
+        // 11-07 第二次：猫往回走到门里 219.3 立刻站住（不再靠湿地滑，位置每次一样），原地转身朝外、不再走动；
+        // 老师蹲下后猫走到老师怀里（x 221.1，老师在 221.3），摸头的手跟着往后挪
+        // 11-07 第三次：猫只跑到老师面前（x 220.3）站住，两张贴图不重叠
+        private const float ShelterStopX = 219.3f, TeacherOldX = 222.3f, TeacherNearX = 221.3f, ArmsX = 220.3f;
+        private const double WaitStart = 2.41, ToArmsStart = 8, ToArmsEnd = 8.6;
         private static void EndingSameLayer(System.Collections.Generic.List<Transform> all)
         {
             var path = all.Where(t => t).Select(t => t.GetComponent<GameplayPath>()).First(p => p && p.name == "P1");
@@ -234,20 +250,92 @@ namespace TeachersCat.Editor
                         var move = (TransformMoveClip)clip.asset;
                         move.From.z = z;
                         move.To.z = z;
+                        // 猫退到门里躲雨，老师走到门口蹲下（原来停在 x 222.3）
+                        if (Mathf.Abs(move.From.x - TeacherOldX) < .05f) move.From.x = TeacherNearX;
+                        if (Mathf.Abs(move.To.x - TeacherOldX) < .05f) move.To.x = TeacherNearX;
                         EditorUtility.SetDirty(move);
                     }
                 if (track is PlayerCutsceneTrack)
                 {
                     var clips = track.GetClips().OrderBy(c => c.start).ToList();
                     if (clips.Count < 6) continue;
+                    // 策划 11-07：淋到雨后跑回雨淋不到的门里，再回头看门外。原来只往回走 0.2 秒、一直朝左
+                    var nudge = clips.First(c => System.Math.Abs(c.start - 8) < .01);
+                    var rest = clips.OrderByDescending(c => c.end).First();
+                    var wait = clips.FirstOrDefault(c => System.Math.Abs(c.start - WaitStart) < .01);
+                    if (wait == null)
+                    {
+                        wait = track.CreateClip<PlayerCutsceneClip>();
+                        wait.displayName = "Lock";
+                    }
                     (clips[0].start, clips[0].duration) = (0, .12);
                     (clips[1].start, clips[1].duration) = (.12, 1.33);
-                    (clips[4].start, clips[4].duration) = (8, .03);
-                    double end = clips[5].start + clips[5].duration;
-                    (clips[5].start, clips[5].duration) = (8.03, end - 8.03);
+                    var back = (PlayerCutsceneClip)clips[2].asset;
+                    (clips[2].start, clips[2].duration) = (1.45, .9);
+                    back.Move = -1;
+                    back.Stop = true;
+                    back.StopX = ShelterStopX;
+                    back.StopDead = true;
+                    var turn = (PlayerCutsceneClip)clips[3].asset;
+                    (clips[3].start, clips[3].duration) = (2.35, WaitStart - 2.35);
+                    turn.Move = 0;
+                    turn.Face = 1;
+                    turn.Stop = false;
+                    (wait.start, wait.duration) = (WaitStart, 8 - WaitStart);
+                    ((PlayerCutsceneClip)wait.asset).Move = 0;
+                    var arms = (PlayerCutsceneClip)nudge.asset;
+                    (nudge.start, nudge.duration) = (ToArmsStart, ToArmsEnd - ToArmsStart);
+                    arms.Move = 1;
+                    arms.Stop = true;
+                    arms.StopX = ArmsX;
+                    arms.StopDead = true;
+                    EditorUtility.SetDirty(arms);
+                    double end = rest.end;
+                    (rest.start, rest.duration) = (ToArmsEnd, end - ToArmsEnd);
+                    EditorUtility.SetDirty(back);
+                    EditorUtility.SetDirty(turn);
+                    EditorUtility.SetDirty(wait.asset);
                 }
             }
+            // 用户 11-07：摸头的手只有黑色占位方块，去掉（轨道和物体都删），猫头上改冒爱心（EndHeart）
+            foreach (var track in timeline.GetOutputTracks().OfType<ActivationTrack>()
+                         .Where(t => director.GetGenericBinding(t) is GameObject g && g && g.name.StartsWith("Hand_")).ToList())
+                timeline.DeleteTrack(track);
+            foreach (var hand in all.Where(t => t && t.name.StartsWith("Hand_")).ToList()) Object.DestroyImmediate(hand.gameObject);
             EditorUtility.SetDirty(timeline);
+        }
+
+        // 用户 11-07：结尾猫蹭老师时头上冒一颗爱心（不带气泡），蹭到之后到黑屏前显示。和烦躁气泡一样挂在猫身上、不受光
+        private const string HeartName = "Heart_Love";
+        private const double HeartStart = 8.8, HeartEnd = 10.5;
+        private static void EndHeart(System.Collections.Generic.List<Transform> all)
+        {
+            var player = all.Where(t => t).Select(t => t.GetComponent<PlayerController>()).First(c => c).transform;
+            var heart = player.Find(HeartName);
+            if (!heart)
+            {
+                heart = new GameObject(HeartName).transform;
+                heart.SetParent(player, false);
+            }
+            heart.localPosition = new Vector3(.1f, 1.1f, 0);
+            if (!AssetDatabase.LoadAssetAtPath<Material>(HeartMaterial))
+                AssetDatabase.CreateAsset(new Material(Shader.Find("HD2D/CutoutSprite")), HeartMaterial);
+            Sprite(heart, HeartTexture, HeartMaterial, Vector3.zero);
+            heart.gameObject.SetActive(false);
+
+            var director = all.Where(t => t).Select(t => t.GetComponent<UnityEngine.Playables.PlayableDirector>())
+                .First(d => d && d.playableAsset is TimelineAsset a && a.name.Contains("Ch02_End"));
+            var timeline = (TimelineAsset)director.playableAsset;
+            string trackName = $"Active {HeartName}";
+            foreach (var old in timeline.GetOutputTracks().Where(t => t.name == trackName).ToList()) timeline.DeleteTrack(old);
+            var track = timeline.CreateTrack<ActivationTrack>(null, trackName);
+            track.postPlaybackState = ActivationTrack.PostPlaybackState.Revert;
+            director.SetGenericBinding(track, heart.gameObject);
+            var clip = track.CreateDefaultClip();
+            clip.start = HeartStart;
+            clip.duration = HeartEnd - HeartStart;
+            EditorUtility.SetDirty(timeline);
+            EditorUtility.SetDirty(director);
         }
 
         // 策划 11-07：F 大树的树干只在挡住猫的时候半透明。原来树干和叶子一起用 F 的透视范围，猫到树干左右 1.5 米整棵树都透。

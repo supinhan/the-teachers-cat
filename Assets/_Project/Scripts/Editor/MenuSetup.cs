@@ -33,7 +33,23 @@ namespace TeachersCat.Editor
         private const string PauseName = "PauseMenu", HudName = "NoteHud", DeveloperName = "DeveloperPanel";
         private const string Ch01Ending = "TL_Ch01_T8";
         // 同一个 PanelSettings 上的叠放顺序：进度条在最下，ESC 菜单盖住它，开发者面板在最上
-        private const float HudOrder = 0, PauseOrder = 1, DeveloperOrder = 2;
+        private const float HudOrder = 0, PauseOrder = 1, DeveloperOrder = 2, SkillIntroOrder = 3;
+        private const string SkillIntroName = "SkillIntro", SkillDemoDir = "Assets/_Project/Art/UI/SkillDemos/", CatArt = "Assets/_Project/Art/Characters/Cat/";
+        // 进关前的技能页：第 1 章 左右走、跳跃、蹬墙跳；第 2 章 二段跳、雷电。视频放 Art/UI/SkillDemos/<名字>.mp4（实机录的循环片段），没有时显示猫的一帧
+        private static readonly (string Video, string Hint, SkillIntroEntry.KeyKind Keys, string Fallback)[][] SkillPages =
+        {
+            new[]
+            {
+                ("Ch01_Move", "ui.skill.move", SkillIntroEntry.KeyKind.Move, "Run/T_Cat_Run_01.png"),
+                ("Ch01_Jump", "ui.skill.jump", SkillIntroEntry.KeyKind.Jump, "Jump/T_Cat_Jump_03.png"),
+                ("Ch01_WallJump", "ui.skill.walljump", SkillIntroEntry.KeyKind.Jump, "Jump/T_Cat_Jump_03.png"),
+            },
+            new[]
+            {
+                ("Ch02_DoubleJump", "ui.skill.doublejump", SkillIntroEntry.KeyKind.Jump, "Jump/T_Cat_Jump_03.png"),
+                ("Ch02_Lightning", "ui.skill.lightning", SkillIntroEntry.KeyKind.None, "Shock/T_Cat_Shock_01.png"),
+            },
+        };
         private static readonly string[] Chapters = { "Ch01_Funeral", "Ch02_Rain", "Ch03_PianoRoom", "Ch04_Classroom", "Ch05_LateNight" };
 
         private static readonly (string Key, string Zh, string En)[] Strings =
@@ -58,6 +74,18 @@ namespace TeachersCat.Editor
             ("ui.dev.clear", "清空存档", "Delete Save"),
             ("ui.dev.clear.confirm", "再按一次确认", "Press Again to Confirm"),
             ("ui.chapters.back", "\u2190 返回", "\u2190 Back"),
+            ("ui.chapters.thanks", "感谢您的游玩！更多章节正在开发中，敬请期待。", "Thank you for playing! More chapters are on the way."),
+            ("ui.version", "v {0} demo", "v {0} demo"),
+            ("ui.skill.move", "{0}  左右移动", "{0}  Move left and right"),
+            ("ui.skill.jump", "{0}  跳跃", "{0}  Jump"),
+            ("ui.skill.walljump", "贴着墙时按 {0}  蹬墙跳", "Press {0} against a wall to wall jump"),
+            ("ui.skill.doublejump", "空中再按一次 {0}  二段跳", "Press {0} again in the air to double jump"),
+            ("ui.skill.lightning", "光柱亮起，这一列马上落雷：被劈中会掉音符", "When a column lights up, lightning strikes it: getting hit drops notes"),
+            ("ui.skill.skip", "按任意键继续", "Press any key to continue"),
+            ("ui.skill.nav.first", "按任意键  下一项", "Press any key for next"),
+            ("ui.skill.nav", "{0}  上一项　　　任意键  下一项", "{0}  Previous      Any key  Next"),
+            ("ui.skill.nav.last", "{0}  上一项　　　任意键  开始", "{0}  Previous      Any key  Start"),
+            ("ui.skill.nav.only", "按任意键开始", "Press any key to start"),
             ("ui.chapter.short.01", "第 1 章", "Chapter 1"),
             ("ui.chapter.short.02", "第 2 章", "Chapter 2"),
             ("ui.chapter.short.03", "第 3 章", "Chapter 3"),
@@ -174,7 +202,17 @@ namespace TeachersCat.Editor
             camera.tag = "MainCamera";
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(.96f, .95f, .93f);
+            // 原来没有 AudioListener，主页的按钮音一直没声音
+            camera.gameObject.AddComponent<AudioListener>();
+            AudioSetup.AddLimiter(camera.gameObject);
             EventSystemIn(scene);
+            var music = new GameObject("Music").AddComponent<TeachersCat.Audio.ChapterMusic>();
+            var musicSo = new SerializedObject(music);
+            var tracks = musicSo.FindProperty("_tracks");
+            tracks.arraySize = 1;
+            tracks.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioSetup.ThemePath);
+            musicSo.FindProperty("_playVolume").floatValue = .7f;
+            musicSo.ApplyModifiedPropertiesWithoutUndo();
             var go = new GameObject("MainMenu");
             go.AddComponent<UIDocument>().panelSettings = LoadPanel();
             var menu = go.AddComponent<MainMenu>();
@@ -220,11 +258,41 @@ namespace TeachersCat.Editor
             bind.FindProperty("_director").objectReferenceValue = director;
             bind.ApplyModifiedPropertiesWithoutUndo();
             var developer = AddDeveloperPanel(parent);
+            AddSkillIntro(parent, index);
             int total = AddNoteHud(roots, parent, director, developer, index);
             EventSystemIn(scene);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             return total;
+        }
+
+        private static void AddSkillIntro(Transform parent, int index)
+        {
+            var old = parent ? parent.Find(SkillIntroName) : null;
+            if (old) Object.DestroyImmediate(old.gameObject);
+            if (index >= SkillPages.Length) return;
+            var go = new GameObject(SkillIntroName);
+            if (parent) go.transform.SetParent(parent, false);
+            var document = go.AddComponent<UIDocument>();
+            document.panelSettings = LoadPanel();
+            document.sortingOrder = SkillIntroOrder;
+            var intro = go.AddComponent<SkillIntro>();
+            var so = new SerializedObject(intro);
+            so.FindProperty("_page").objectReferenceValue = Tree("SkillIntroPage");
+            var list = so.FindProperty("_entries");
+            var pages = SkillPages[index];
+            list.arraySize = pages.Length;
+            for (int i = 0; i < pages.Length; i++)
+            {
+                var item = list.GetArrayElementAtIndex(i);
+                var video = AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>(SkillDemoDir + pages[i].Video + ".mp4");
+                if (!video) Debug.Log($"[MenuSetup] 技能页还没有视频：{SkillDemoDir}{pages[i].Video}.mp4");
+                item.FindPropertyRelative("Video").objectReferenceValue = video;
+                item.FindPropertyRelative("Fallback").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(CatArt + pages[i].Fallback);
+                item.FindPropertyRelative("HintKey").stringValue = pages[i].Hint;
+                item.FindPropertyRelative("Keys").enumValueIndex = (int)pages[i].Keys;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static DeveloperPanel AddDeveloperPanel(Transform parent)

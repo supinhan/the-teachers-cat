@@ -17,6 +17,8 @@ MonoBehaviour:
   PlaceX: 0
   Stop: 0
   StopX: 0
+  StopDead: 0
+  Face: 0
 --- !u!114 &-1130335147718893396
 MonoBehaviour:
   m_ObjectHideFlags: 1

@@ -61,6 +61,7 @@ namespace TeachersCat.Narrative
             public float Alpha;
             public float Scale;
             public int Order;
+            public LayerDust Dust;
         }
 
         /// <summary>CG 画布的大小（原图像素）；屏幕比例不同时等比放大并居中裁切。</summary>
@@ -109,11 +110,11 @@ namespace TeachersCat.Narrative
         }
 
         /// <summary>提交本帧的一层 CG 图片（position 为左上角在画布上的位置，scale 为 1 张图片像素占多少画布像素），盖在黑场之上、字幕之下，order 大的在上。</summary>
-        public void SubmitLayer(Texture2D image, Vector2 position, float alpha, int order, float scale = 1)
+        public void SubmitLayer(Texture2D image, Vector2 position, float alpha, int order, float scale = 1, LayerDust dust = default)
         {
             BeginFrame();
             if (!image || alpha <= 0) return;
-            _layers.Add(new Layer { Image = image, Position = position, Alpha = Mathf.Clamp01(alpha), Order = order, Scale = scale });
+            _layers.Add(new Layer { Image = image, Position = position, Alpha = Mathf.Clamp01(alpha), Order = order, Scale = scale, Dust = dust });
         }
 
         private void BeginFrame()
@@ -308,8 +309,41 @@ namespace TeachersCat.Narrative
                 float x = Mathf.Round(min.x), y = Mathf.Round(min.y);
                 GUI.color = new Color(1, 1, 1, layer.Alpha);
                 GUI.DrawTexture(new Rect(x, y, Mathf.Round(max.x) - x, Mathf.Round(max.y) - y), layer.Image, ScaleMode.StretchToFill);
+                if (layer.Dust.Count > 0) DrawDust(layer);
             }
             GUI.color = Color.white;
+        }
+
+        private static readonly Color DustColor = new(1, .93f, .78f);
+
+        // 浮尘：每颗的位置、大小、飘法由序号算出（不存状态），在光带里慢慢飘、忽明忽暗，越靠光带中间越亮；整颗按屏幕像素画成方点
+        private void DrawDust(Layer layer)
+        {
+            var dust = layer.Dust;
+            Vector2 along = dust.To - dust.From;
+            Vector2 across = new Vector2(-along.y, along.x).normalized * dust.Width;
+            float pixel = CanvasScale * layer.Scale;
+            float time = Time.time;
+            for (int i = 0; i < dust.Count; i++)
+            {
+                float h1 = Hash(i, 1), h2 = Hash(i, 2), h3 = Hash(i, 3), h4 = Hash(i, 4), h5 = Hash(i, 5);
+                float side = h2 - .5f;
+                Vector2 p = dust.From + along * h1 + across * side;
+                p.x += Mathf.Sin(time * (.15f + .25f * h3) + h4 * 6.283f) * 14;
+                p.y += Mathf.Repeat(time * (4 + 7 * h5) + h1 * 60, 60) - 30;
+                float glow = .35f + .65f * (.5f + .5f * Mathf.Sin(time * (.8f + 1.6f * h4) + h1 * 20));
+                float alpha = glow * Mathf.Pow(1 - Mathf.Abs(side) * 2, .7f) * layer.Alpha * .85f;
+                if (alpha <= .02f) continue;
+                Vector2 screen = CanvasToScreen(layer.Position + p * layer.Scale);
+                float size = Mathf.Max(1, Mathf.Round((1.5f + 2.5f * h3) * pixel));
+                Fill(Mathf.Round(screen.x), Mathf.Round(screen.y), size, size, Fade(DustColor, alpha));
+            }
+        }
+
+        private static float Hash(int i, int k)
+        {
+            float v = Mathf.Sin(i * 12.9898f + k * 78.233f) * 43758.5453f;
+            return v - Mathf.Floor(v);
         }
 
         private void Fill(float x, float y, float w, float h, Color color)

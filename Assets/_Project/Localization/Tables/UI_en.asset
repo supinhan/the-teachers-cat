@@ -302,6 +302,55 @@ MonoBehaviour:
     m_Localized: Developer Mode
     m_Metadata:
       m_Items: []
+  - m_Id: 247568507330560
+    m_Localized: Thank you for playing! More chapters are on the way.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 247568553467904
+    m_Localized: v {0} demo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 259184376406016
+    m_Localized: '{0}  Move left and right'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 259184414154752
+    m_Localized: '{0}  Jump'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 259184414154753
+    m_Localized: Press {0} against a wall to wall jump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 259184414154754
+    m_Localized: Press {0} again in the air to double jump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 259184414154755
+    m_Localized: 'When a column lights up, lightning strikes it: getting hit drops
+      notes'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 259184414154756
+    m_Localized: Press any key to continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 274273200496640
+    m_Localized: Press any key for next
+    m_Metadata:
+      m_Items: []
+  - m_Id: 274273238245376
+    m_Localized: '{0}  Previous      Any key  Next'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 274273238245377
+    m_Localized: '{0}  Previous      Any key  Start'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 274273238245378
+    m_Localized: Press any key to start
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

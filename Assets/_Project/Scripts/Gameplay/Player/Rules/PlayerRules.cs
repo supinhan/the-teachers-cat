@@ -297,6 +297,13 @@ namespace TeachersCat.Gameplay
             _bAvailable = false;
             _stunRemaining = duration;
         }
+        /// <summary>演出用：在地面上原地停住（不滑），direction 不为 0 时同时转向。</summary>
+        public void HaltInPlace(int direction)
+        {
+            if (direction != 0) Facing = Math.Sign(direction);
+            if (!IsGrounded) return;
+            GroundSpeed = 0; AirHorizontalSpeed = 0; _move = 0;
+        }
         public void AcceptMove(float move)
         {
             if (StunActive) return;

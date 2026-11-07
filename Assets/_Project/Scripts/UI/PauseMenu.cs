@@ -26,6 +26,8 @@ namespace TeachersCat.UI
         private void Update()
         {
             if (!GameServices.Input.PausePressed || IsRebinding) return;
+            // 别的界面（章节开头的技能页）暂停着时不打开，免得关菜单时把它的暂停也放掉
+            if (!IsOpen && GameServices.Time.IsPaused) return;
             if (!IsOpen) Open();
             else if (Router.Depth > 1) Back();
             else Close();

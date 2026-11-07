@@ -32,6 +32,7 @@ namespace TeachersCat.Gameplay
         private readonly int _radius, _minColumn, _maxColumn;
         private float _untilStrike;
         private bool _warned;
+        private int? _forcedOffset;
 
         /// <summary>当前预警的列；未预警时无意义。</summary>
         public int Column { get; private set; }
@@ -62,6 +63,14 @@ namespace TeachersCat.Gameplay
             _untilStrike = _minInterval + (float)Roll() * (_maxInterval - _minInterval);
         }
 
+        /// <summary>演示用（技能演示录制）：untilStrike 秒后落雷，预警列取猫所在列加 offset。</summary>
+        public void ScheduleNext(float untilStrike, int offset)
+        {
+            _warned = false;
+            _untilStrike = Math.Max(_warningTime, untilStrike);
+            _forcedOffset = offset;
+        }
+
         public LightningEvent Advance(float dt, int catColumn)
         {
             if (dt < 0 || float.IsNaN(dt) || float.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt), "[LightningSchedule] 时间步长必须为非负有限数值。");
@@ -71,7 +80,8 @@ namespace TeachersCat.Gameplay
             {
                 _warned = warnedNow = true;
                 int span = 2 * _radius + 1;
-                int offset = Math.Min((int)(Roll() * span), span - 1) - _radius;
+                int offset = _forcedOffset ?? Math.Min((int)(Roll() * span), span - 1) - _radius;
+                _forcedOffset = null;
                 long column = (long)catColumn + offset;
                 Column = (int)Math.Max(_minColumn, Math.Min(_maxColumn, column));
             }

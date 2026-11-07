@@ -39,7 +39,7 @@ namespace TeachersCat.Editor
         private const float GraveyardLength = 60f;
         private const float StartX = -12f;      // 开场结束后猫停在这里、交还操作，也是出生点
         private const float ChaseStartX = -42f; // 开场 CG 之后猫从这里追着老师跑到 StartX
-        private const float StartWallX = -14.5f;
+        private const float StartWallX = -60f;   // 11-07：原来 -14.5，猫往左两步就撞墙；挪到墓园草地尽头（x -59.5）
         private const string CgDir = "Assets/_Project/Art/CG/Ch01";
         private const string OpeningAsset = TimelineDir + "/TL_Ch01_Opening.playable";
         private const float ActorZ = .9f;

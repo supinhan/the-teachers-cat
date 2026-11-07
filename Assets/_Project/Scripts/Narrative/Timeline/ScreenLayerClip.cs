@@ -29,6 +29,11 @@ namespace TeachersCat.Narrative
         [Min(.01f)] public float Scale = 1;
         [Tooltip("完全显示时的不透明度")]
         [Range(0, 1)] public float Opacity = 1;
+        [Tooltip("运镜：不用 Position/Scale/Drift，按原图里的取景框从 ViewFrom 缓缓移到 ViewTo（原图像素，只看左上角和宽，高按 16:9）")]
+        public bool Camera;
+        public Rect ViewFrom, ViewTo;
+        [Tooltip("光里的浮尘（原图像素）")]
+        public LayerDust Dust;
 
         public ClipCaps clipCaps => ClipCaps.None;
 
@@ -46,6 +51,10 @@ namespace TeachersCat.Narrative
             behaviour.Order = Order;
             behaviour.Scale = Scale;
             behaviour.Opacity = Opacity;
+            behaviour.Camera = Camera;
+            behaviour.ViewFrom = ViewFrom;
+            behaviour.ViewTo = ViewTo;
+            behaviour.Dust = Dust;
             return playable;
         }
     }
@@ -57,6 +66,19 @@ namespace TeachersCat.Narrative
         public Vector2 Position, Drift;
         public float FadeIn, FadeOut, Scale, Opacity, StepHeight;
         public int Order, Steps;
+        public bool Camera;
+        public Rect ViewFrom, ViewTo;
+        public LayerDust Dust;
+
+        /// <summary>运镜：片段内 time 秒时取景框（缓入缓出）对应的图层位置与缩放，取景框铺满 960×540 画布。</summary>
+        public static (Vector2 Position, float Scale) ViewAt(Rect from, Rect to, double time, double duration)
+        {
+            float t = duration > 0 ? Mathf.SmoothStep(0, 1, Mathf.Clamp01((float)(time / duration))) : 0;
+            float width = Mathf.Max(1, Mathf.Lerp(from.width, to.width, t));
+            Vector2 corner = Vector2.Lerp(from.position, to.position, t);
+            float scale = DialogueOverlay.CanvasWidth / width;
+            return (-corner * scale, scale);
+        }
 
         /// <summary>片段内 time 秒时的不透明度：开头 fadeIn 秒渐显，结尾 fadeOut 秒渐隐，重叠时取较小值。</summary>
         public static float Alpha(double time, double duration, float fadeIn, float fadeOut)

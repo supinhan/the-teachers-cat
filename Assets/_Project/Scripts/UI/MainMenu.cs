@@ -20,6 +20,9 @@ namespace TeachersCat.UI
 
         private Button _resume;
         private VisualElement _scene;
+        private VisualElement _logo;
+        private Label _version;
+        private Label _thanks;
         private VisualElement _chapterList;
         private NoteStaffBar _overall;
         private VisualElement _catCard;
@@ -49,18 +52,25 @@ namespace TeachersCat.UI
             page.Q<Button>("start").clicked += StartJourney;
             _resume = page.Q<Button>("continue");
             _scene = page.Q(className: "title-scene");
+            _logo = page.Q("logo");
+            _version = page.Q<Label>("version");
             _resume.clicked += () => Load(ContinueIndex);
             page.Q<Button>("chapters").clicked += OpenChapters;
             page.Q<Button>("settings").clicked += OpenSettings;
             page.Q<Button>("quit").clicked += Quit;
             Refresh();
             UIRouter.FocusFirst(page);
+            // 通关开放的最后一章后回到这里：直接进章节选择，能看到致谢
+            if (Progress.TakeJustCompleted()) OpenChapters();
         }
 
         private void Refresh()
         {
             if (_resume != null) _resume.style.display = Progress.HasSave ? DisplayStyle.Flex : DisplayStyle.None;
             _scene?.EnableInClassList("title-scene-lit", AllOpenCollected);
+            // 标题是手写字的贴图：中文一张、英文一张
+            _logo?.EnableInClassList("title-logo-en", LocalizationSettings.SelectedLocale?.Identifier.Code == "en");
+            if (_version != null) _version.text = string.Format(UIText.Get("ui.version"), Application.version);
             if (_chapterList?.panel != null) FillChapters();
         }
 
@@ -89,6 +99,7 @@ namespace TeachersCat.UI
             var page = Router.Push(_chapterPage);
             page.Q<Button>("back").clicked += Back;
             _chapterList = page.Q("list");
+            _thanks = page.Q<Label>("thanks");
             _overall = new NoteStaffBar(1, 3, "chapter-overall-line", "chapter-overall-note", 17, 17) { pickingMode = PickingMode.Ignore };
             _overall.Note.Add(new Label("\u266a") { pickingMode = PickingMode.Ignore });
             page.Q("overall").Add(_overall);
@@ -114,6 +125,8 @@ namespace TeachersCat.UI
                 if (i == ContinueIndex) MoveCat(card);
             }
             _overall.Progress = total > 0 ? (float)collected / total : 0;
+            // 通关开放的最后一章（现在是第 2 章）：谢谢游玩，后面的还在做
+            if (_thanks != null) _thanks.style.display = Progress.IsCompleted(Mathf.Min(_openChapters, _chapterScenes.Length)) ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private VisualElement ChapterCard(int index, string notes)
@@ -185,6 +198,8 @@ namespace TeachersCat.UI
                 return true;
             }
         }
+
+        protected override void LocaleChanged() => Refresh();
 
         private bool IsOpen(int chapter) => Progress.IsDeveloperOverlay || (chapter <= _openChapters && Progress.IsUnlocked(chapter));
 

@@ -13,6 +13,11 @@ namespace TeachersCat.Bootstrap
         [SerializeField] private DialogueOverlay _overlay;
         [SerializeField] private ChapterMusic _music;
         [SerializeField] private MelodyPlayer _melody;
+        [SerializeField] private AmbiencePlayer _ambience;
+        [SerializeField, Min(0), Tooltip("开场演出前这么多秒不放背景音乐和环境音（第 1 章开场钢琴 CG 只要脚步和吱呀声）；0 为不停")]
+        private float _openingQuiet;
+
+        private const int ManyAtOnce = 4;
 
         private int _last;
         private bool _restarted;
@@ -42,6 +47,11 @@ namespace TeachersCat.Bootstrap
         private void LateUpdate()
         {
             if (_music && _overlay) _music.Cg = _overlay.ShowsCg;
+            var opening = _director ? _director.Opening : null;
+            // 开场还没开始（技能页还在）时同样不放，免得音乐先响一下又被开场停住
+            bool quiet = _openingQuiet > 0 && opening && (!opening.HasFired || (opening.IsPlaying && opening.PlayTime < _openingQuiet));
+            if (_music) _music.Hold = quiet;
+            if (_ambience) _ambience.Hold = quiet;
             if (!_notes || !_melody) return;
             int held = _notes.Held;
             if (_restarted)
@@ -52,13 +62,9 @@ namespace TeachersCat.Bootstrap
             }
             if (held > _last)
             {
-                // 一次多个（开发者模式捡满）不弹单段，只弹完整乐句
-                if (held == _last + 1) _melody.PlayStep(held - 1);
-                if (held == _notes.Total)
-                {
-                    float seconds = _melody.PlayPhrase();
-                    if (_music) _music.Duck(seconds);
-                }
+                // 同一帧捡到几个（散落的音符挤在一起）依次弹；一下太多（开发者模式捡满）不弹。捡齐不再弹完整乐句（策划 11-07）
+                if (held - _last <= ManyAtOnce)
+                    for (int i = _last; i < held; i++) _melody.PlayStep(i);
             }
             else if (held < _last) _melody.PlayDrop();
             _last = held;
