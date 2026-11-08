@@ -360,6 +360,7 @@ namespace TeachersCat.Editor
                 item.FindPropertyRelative("WalkableRoof").arraySize = 0;
             });
             FirstTreeLeaves(scene, env, routeZ);
+            KTreeLeaves(scene, env, routeZ);
             return leaves.Count;
         }
 
@@ -394,6 +395,43 @@ namespace TeachersCat.Editor
                 item.FindPropertyRelative("WalkableRoof").arraySize = 0;
             });
             Debug.Log($"[Ch02LookSetup] 第一棵树：叶子 {leaves.Count} 组，x {crown.min.x:F1}–{crown.max.x:F1}");
+        }
+
+        // 策划 11-07：K 门口的矮树（树干 x 176.3–180.7、高 3 米，叶子 y 1.3–5.3）原来叶子不透，猫爬上树干就被叶子盖住。
+        // 和第一棵树一样换 See Through 材质；猫离开地面、进了树冠的范围（脚高 0.5 米以上）才透，在地上从树前走过不透
+        private static void KTreeLeaves(Scene scene, Transform env, System.Func<float, float> routeZ)
+        {
+            const float TrunkX = 178.5f, EnterFootY = .5f;
+            const int Slot = 3;   // 0 教堂、1 F 大树、2 第一棵树
+            var leaves = env.Find("House2").GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.sharedMaterials.Any(m => m && m.name.Contains("Leaves")) && r.bounds.min.x < TrunkX && r.bounds.max.x > TrunkX && r.bounds.max.y < 8).ToList();
+            if (leaves.Count == 0)
+            {
+                Debug.LogWarning("[Ch02LookSetup] K 门口的树没有找到叶子");
+                return;
+            }
+            var crown = leaves[0].bounds;
+            foreach (var r in leaves) crown.Encapsulate(r.bounds);
+            float lane = routeZ(TrunkX);
+            foreach (var r in leaves)
+            {
+                r.sharedMaterials = r.sharedMaterials.Select(m => m && m.name.Contains("Leaves") ? SeeThroughVariant(m, "K", lane + .1f) : m).ToArray();
+                EditorUtility.SetDirty(r);
+            }
+            var volume = new Bounds();
+            volume.SetMinMax(new Vector3(crown.min.x, crown.min.y - .5f, Mathf.Min(crown.min.z, lane) - 2), new Vector3(crown.max.x, crown.max.y, crown.max.z + 1));
+            var enter = new Bounds();
+            enter.SetMinMax(new Vector3(crown.min.x + .3f, EnterFootY, volume.min.z), new Vector3(crown.max.x - .3f, crown.max.y + 1, volume.max.z));
+            Set(Find<SeeThroughFocus>(scene), so =>
+            {
+                var houses = so.FindProperty("_houses");
+                if (houses.arraySize < Slot + 1) houses.arraySize = Slot + 1;
+                var item = houses.GetArrayElementAtIndex(Slot);
+                item.FindPropertyRelative("Interior").boundsValue = volume;
+                item.FindPropertyRelative("Enter").boundsValue = enter;
+                item.FindPropertyRelative("WalkableRoof").arraySize = 0;
+            });
+            Debug.Log($"[Ch02LookSetup] K 门口的树：叶子 {leaves.Count} 组，x {crown.min.x:F1}–{crown.max.x:F1}，y {crown.min.y:F1}–{crown.max.y:F1}");
         }
 
         private const string TrunkSuffix = "~Trunk";
@@ -496,8 +534,9 @@ namespace TeachersCat.Editor
             foreach (var block in collision.GetComponentsInChildren<BoxCollider>(true).Where(b => Sandbox.Ch02AlleyBuilder.BannerBlocks.Contains(b.name)))
             {
                 var b = block.bounds;
-                // 只盖到立面（碰撞后沿前 0.55 米）前面，不照立面
-                boxes.Add(new AreaLightField.Box { Min = new Vector3(b.min.x - 1, b.min.y - .1f, routeZ(b.center.x) - 3.4f), Max = new Vector3(b.max.x + 1, b.max.y + .1f, b.max.z - .7f), Top = 1.4f, Wall = 1.2f });
+                // 只盖到立面（碰撞后沿前 0.55 米）前面，不照立面。策划 11-07：蓝旗的盒子不照竖直面（墙面亮度会往盒子后面透，把旗后面的墙照亮）
+                bool blue = Sandbox.Ch02AlleyBuilder.IsBlueBanner(block);
+                boxes.Add(new AreaLightField.Box { Min = new Vector3(b.min.x - 1, b.min.y - .1f, routeZ(b.center.x) - 3.4f), Max = new Vector3(b.max.x + 1, b.max.y + .1f, b.max.z - .7f), Top = 1.4f, Wall = blue ? 0 : 1.2f });
             }
         }
 

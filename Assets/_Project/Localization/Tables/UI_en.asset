@@ -323,7 +323,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 259184414154754
-    m_Localized: Press {0} again in the air to double jump
+    m_Localized: Press {0} while in the air to double jump
     m_Metadata:
       m_Items: []
   - m_Id: 259184414154755
@@ -332,23 +332,67 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 259184414154756
-    m_Localized: Press any key to continue
+    m_Localized: Skip
     m_Metadata:
       m_Items: []
   - m_Id: 274273200496640
-    m_Localized: Press any key for next
+    m_Localized: '{1}  Next'
     m_Metadata:
       m_Items: []
   - m_Id: 274273238245376
-    m_Localized: '{0}  Previous      Any key  Next'
+    m_Localized: '{0}  Previous      {1}  Next'
     m_Metadata:
       m_Items: []
   - m_Id: 274273238245377
-    m_Localized: '{0}  Previous      Any key  Start'
+    m_Localized: '{0}  Previous'
     m_Metadata:
       m_Items: []
   - m_Id: 274273238245378
-    m_Localized: Press any key to start
+    m_Localized: ' '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 314942921105408
+    m_Localized: "\u4E2D"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 314942975631360
+    m_Localized: EN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 314942975631361
+    m_Localized: Double jump works together with wall jumps
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974915207168
+    m_Localized: On
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955904
+    m_Localized: Off
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955905
+    m_Localized: Apply
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955906
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955907
+    m_Localized: Keep these display settings?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955908
+    m_Localized: Yes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955909
+    m_Localized: No ({0})
+    m_Metadata:
+      m_Items: []
+  - m_Id: 404933248540672
+    m_Localized: Start
     m_Metadata:
       m_Items: []
   references:

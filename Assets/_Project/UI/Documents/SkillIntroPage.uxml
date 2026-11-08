@@ -1,10 +1,13 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
     <ui:VisualElement class="page skill-page">
+        <ui:VisualElement class="skill-veil" picking-mode="Ignore" />
+        <ui:VisualElement class="skill-card" picking-mode="Ignore" />
         <ui:VisualElement name="screen" class="skill-screen" />
         <ui:VisualElement class="skill-hint-box">
             <ui:Label name="hint" class="skill-hint" />
-            <ui:Label name="nav" class="skill-skip" />
+            <ui:Label name="nav" class="skill-nav" />
+            <ui:Button name="start" class="skill-skip" />
             <ui:Label name="page" class="skill-page-count" />
         </ui:VisualElement>
     </ui:VisualElement>

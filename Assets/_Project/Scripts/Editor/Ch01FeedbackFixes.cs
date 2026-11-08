@@ -16,7 +16,8 @@ namespace TeachersCat.Editor
     /// 第 1 章 11-06 测试反馈里不经过生成器的部分（可重复运行）：
     /// - I 右墙底下开 2 米高的门（碰撞 Terrain_188_32 与外观分段 SideRMid_0 都抬到 2 米，之后要重新生成房屋并重烘局部光源）；
     /// - I 左右墙 16 米高处开洞口（猫从这里穿过 I），左墙洞口外的小平台加一盏暖光，提示这里能进屋；
-    /// - T1 的对话加入小女孩的"......"（ch01.t1.05，放在第 2 句之后，后面的片段顺延）。
+    /// - T1 的对话加入小女孩的"......"（ch01.t1.05，放在第 2 句之后，后面的片段顺延）；
+    /// - 触发点 4、7 加老师头顶的话（ch01.t4.01–03、ch01.t7.01–02），老师说完再渐隐。
     /// 开场 CG、老师镜像、对话贴图由 Rebuild Ch01 Opening（Ch01FlowBuilder、Ch01TeacherSetup、DialoguePortraitSetup）处理。
     /// </summary>
     public static class Ch01FeedbackFixes
@@ -36,6 +37,7 @@ namespace TeachersCat.Editor
             OpenDoor(scene);
             HintLight(scene);
             AddGirlLine();
+            AddTeacherLines(scene);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("[Ch01FeedbackFixes] 场景保存失败");
             AssetDatabase.SaveAssets();
@@ -179,6 +181,106 @@ namespace TeachersCat.Editor
             line.Fade = source.Fade;
             EditorUtility.SetDirty(timeline);
             Debug.Log($"[Ch01FeedbackFixes] T1 在 {start:0.00} 秒加入小女孩的\"......\"，后面顺延 {shift:0.00} 秒");
+        }
+
+        // 策划 11-07：触发点 4（老师坐在房顶看天）、触发点 7（树枝上的老师）加老师的话，文字从头顶冒出。
+        // 老师在说完之前不渐隐：渐隐和后面的片段整体往后挪，跨过插入点的片段（老师显示、锁定操作）拉长。可重复运行（已经加过就跳过）
+        private const string TeacherT4 = "Teacher_T4", TeacherT7 = "Teacher_T7";
+        private static readonly (string Key, string Zh, string En)[] TeacherLines =
+        {
+            ("ch01.t4.01", "原来这里的景色这么美呀", "The scenery here is so beautiful"),
+            ("ch01.t4.02", "小猫，你会经常来这里看星星吗", "Kitty, do you often come here to watch the stars?"),
+            ("ch01.t4.03", "真羡慕你呀", "I’m so jealous of you"),
+            ("ch01.t7.01", "从上往下看居然这么高呢", "Wow, it’s so high looking down from here"),
+            ("ch01.t7.02", "小猫，你应该不会像我一样恐高吧", "Kitty, you’re not scared of heights like I am, right?"),
+        };
+        private const double LineLength = 2.6, LineGap = .2;
+
+        private static void AddTeacherLines(Scene scene)
+        {
+            var collection = LocalizationEditorSettings.GetStringTableCollection("Dialogue") ?? throw new InvalidOperationException("[Ch01FeedbackFixes] 没有 Dialogue 字符串表");
+            foreach (var table in collection.StringTables)
+            {
+                bool zh = table.LocaleIdentifier.Code.StartsWith("zh");
+                foreach (var (key, chinese, english) in TeacherLines)
+                {
+                    var entry = table.GetEntry(key) ?? table.AddEntry(key, "");
+                    entry.Value = zh ? chinese : english;
+                }
+                EditorUtility.SetDirty(table);
+            }
+            EditorUtility.SetDirty(collection.SharedData);
+
+            // 渐隐时长照第 5 个触发点
+            var template = (DialogueClip)Timeline("T5").GetOutputTracks().OfType<DialogueTrack>().First().GetClips().First().asset;
+            // 触发点 4：老师 0–1.2 秒渐显，原来 3.5 秒开始渐隐；三句从 1.2 秒起说，说完再渐隐
+            AddLines(scene, "T4", TeacherT4, 1.2, 3.5, template, "ch01.t4.01", "ch01.t4.02", "ch01.t4.03");
+            // 触发点 7：猫 0.45 秒走到老师身边坐下，原来 3 秒开始渐隐；两句从 0.5 秒起说
+            AddLines(scene, "T7", TeacherT7, .5, 3, template, "ch01.t7.01", "ch01.t7.02");
+        }
+
+        // 文字浮现在老师头顶（Floating，不是底部带立绘的对话条）。老师的位置是贴图中心，贴图高 70 / 32 米，头顶约在中心往上 1.1 米
+        private static void FloatOverTeacher(DialogueClip line)
+        {
+            line.Style = DialogueStyle.Floating;
+            line.Portrait = null;
+            line.Offset = new Vector3(0, 1.3f, 0);
+        }
+
+        private static TimelineAsset Timeline(string name) =>
+            AssetDatabase.LoadAssetAtPath<TimelineAsset>($"Assets/_Project/Timelines/Ch01/TL_Ch01_{name}.playable") ?? throw new InvalidOperationException("[Ch01FeedbackFixes] 缺少 TL_Ch01_" + name);
+
+        private static void AddLines(Scene scene, string name, string speakerName, double first, double fadeAt, DialogueClip template, params string[] keys)
+        {
+            var timeline = Timeline(name);
+            var director = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<UnityEngine.Playables.PlayableDirector>(true))
+                .FirstOrDefault(d => d.playableAsset == timeline) ?? throw new InvalidOperationException("[Ch01FeedbackFixes] 场景里没有播放 TL_Ch01_" + name + " 的 Director");
+            var existing = timeline.GetOutputTracks().OfType<DialogueTrack>().FirstOrDefault();
+            if (existing && existing.GetClips().Any(c => c.displayName == keys[0]))
+            {
+                // 已经加过：只把样式改成浮现在老师头顶
+                foreach (var clip in existing.GetClips().Where(c => keys.Contains(c.displayName)))
+                    if (clip.asset is DialogueClip old) { FloatOverTeacher(old); EditorUtility.SetDirty(old); }
+                EditorUtility.SetDirty(timeline);
+                return;
+            }
+
+            double end = first + keys.Length * (LineLength + LineGap) - LineGap;
+            double shift = Math.Max(0, end + LineGap - fadeAt);
+            if (shift > 0)
+                foreach (var track in timeline.GetOutputTracks())
+                    foreach (var clip in track.GetClips())
+                    {
+                        if (clip.start >= fadeAt - 1e-4) clip.start += shift;
+                        else if (clip.end > fadeAt) clip.duration += shift;
+                    }
+
+            var dialogue = existing;
+            if (!dialogue)
+            {
+                dialogue = timeline.CreateTrack<DialogueTrack>(null, "Dialogue");
+                var overlay = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<DialogueOverlay>(true)).First();
+                director.SetGenericBinding(dialogue, overlay);
+            }
+            var speaker = Find(scene, speakerName);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var clip = dialogue.CreateClip<DialogueClip>();
+                clip.start = first + i * (LineLength + LineGap);
+                clip.duration = LineLength;
+                clip.displayName = keys[i];
+                var line = (DialogueClip)clip.asset;
+                line.Line = new LocalizedString("Dialogue", keys[i]);
+                FloatOverTeacher(line);
+                line.Fade = template.Fade;
+                var reference = new ExposedReference<Transform> { exposedName = new PropertyName(GUID.Generate().ToString()) };
+                director.SetReferenceValue(reference.exposedName, speaker);
+                line.Speaker = reference;
+                EditorUtility.SetDirty(line);
+            }
+            EditorUtility.SetDirty(timeline);
+            EditorUtility.SetDirty(director);
+            Debug.Log($"[Ch01FeedbackFixes] TL_Ch01_{name} 加入老师的 {keys.Length} 句话，{fadeAt:0.0} 秒之后的片段往后挪 {shift:0.0} 秒");
         }
 
         private static Transform Find(Scene scene, string name) =>

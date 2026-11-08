@@ -22,7 +22,7 @@ namespace TeachersCat.Narrative
                 if (playable.GetInputWeight(i) <= 0) continue;
                 var input = (ScriptPlayable<ScreenImageBehaviour>)playable.GetInput(i);
                 var image = input.GetBehaviour();
-                overlay.SubmitImage(image.Image, image.Alpha(input.GetTime()));
+                overlay.SubmitImage(image.Image, image.Alpha(input.GetTime(), input.GetDuration()));
             }
         }
     }

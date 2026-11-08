@@ -20,7 +20,8 @@ namespace TeachersCat.Bootstrap
 
         [Header("猫")]
         [SerializeField, Tooltip("落在湿地面时加的水声")] private AudioClip[] _stepWet = new AudioClip[0];
-        [SerializeField] private AudioClip[] _jump = new AudioClip[0];
+        [SerializeField, Tooltip("从高处落下（落差超过 _bigFall）落地时轻轻叫一声")] private AudioClip[] _meow = new AudioClip[0];
+        [SerializeField, Tooltip("从最高点到落地的落差（米），超过才叫；11-07 改为约 6 次跳跃的高度（跳高 3 米）")] private float _bigFall = 18;
         [SerializeField] private AudioClip[] _doubleJump = new AudioClip[0];
         [SerializeField] private AudioClip[] _land = new AudioClip[0];
         [SerializeField] private AudioClip[] _wallKick = new AudioClip[0];
@@ -32,6 +33,7 @@ namespace TeachersCat.Bootstrap
         [SerializeField, Tooltip("远处打闪后过多久才听到雷（秒）")] private Vector2 _thunderDelay = new(1, 2.5f);
 
         private bool _airborneJump;
+        private float _peakY = float.NegativeInfinity;
         private bool _stunned;
         private float _thunderAt = -1;
 
@@ -61,11 +63,10 @@ namespace TeachersCat.Bootstrap
             if (_storm) _storm.FarFlashed -= OnFarFlash;
         }
 
-        // 还在空中又起跳就是二段跳；从平台边走下去再跳（土狼时间）算普通起跳
+        // 策划 11-07：普通起跳不出声；还在空中又起跳就是二段跳，保留声音。从平台边走下去再跳（土狼时间）算普通起跳
         private void OnJump(long _)
         {
             if (_airborneJump) _sfx.Play(_doubleJump, .7f);
-            else _sfx.Play(_jump, .7f);  // 一段跳与二段跳同一种声音
             _airborneJump = true;
         }
 
@@ -79,6 +80,9 @@ namespace TeachersCat.Bootstrap
         {
             _airborneJump = false;
             _sfx.Play(_land, .6f);
+            // 策划 11-07：落差够大时轻轻叫一声
+            if (_player && _peakY - _player.transform.position.y >= _bigFall) _sfx.Play(_meow, .35f);
+            _peakY = float.NegativeInfinity;
             if (OnWet) _sfx.Play(_stepWet, .5f);
         }
 
@@ -104,6 +108,7 @@ namespace TeachersCat.Bootstrap
                 if (_wetness) _ambience.Sheltered = !_wetness.Exposed;
             }
             if (!_player || !_sfx) return;
+            if (!_player.IsGrounded) _peakY = Mathf.Max(_peakY, _player.transform.position.y);
 
             bool stunned = _player.IsStunned;
             if (stunned && !_stunned) _sfx.Play(_shock, .8f);

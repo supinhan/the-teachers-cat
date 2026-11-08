@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace TeachersCat.UI
 {
     /// <summary>
-    /// 音符进度条（UI 原型的关卡主界面）：一条弯的五线谱，灰色是还没捡到的，音符从左往右走，走过的部分变色。
+    /// 音符进度条（UI 原型的关卡主界面）：一条弯的五线谱，黑色是还没捡到的（11-07，原来是灰色），线收在内容框里，音符从左往右走，走过的部分变色。
     /// 线按整格画，和放大 2 倍的音符贴图同样的像素大小，不用抗锯齿的线。
     /// 章节选择页的总进度用同一条曲线，简化成一条线加圆圈音符（UI 原型）。
     /// </summary>
@@ -12,7 +12,7 @@ namespace TeachersCat.UI
     {
         private const float Pixel = 2;
         private const int LineGap = 6;
-        private static readonly Color32 RestColor = new(182, 186, 181, 255), DoneColor = new(199, 117, 66, 255);
+        private static readonly Color32 RestColor = new(28, 22, 18, 255), DoneColor = new(199, 117, 66, 255);
         // 原型的曲线：三次贝塞尔，x 0–1000、y 0–100；x 单调，可以按 x 反查 y
         private static readonly Vector2 P0 = new(28, 52), P1 = new(245, -15), P2 = new(725, 122), P3 = new(972, 48);
 
@@ -60,8 +60,14 @@ namespace TeachersCat.UI
         {
             int columns = Mathf.FloorToInt(contentRect.width / Pixel);
             if (columns != _centers.Length) _centers = new float[columns];
-            float scale = contentRect.height / 100;
-            for (int i = 0; i < columns; i++) _centers[i] = CurveY(P0.x + (P3.x - P0.x) * (i + .5f) / columns) * scale;
+            // 11-07：五条线整体收在内容框里（USS 的 padding 把内容框留在木板以内），曲线的高低按框的高度缩放
+            for (int i = 0; i < columns; i++) _centers[i] = CurveY(P0.x + (P3.x - P0.x) * (i + .5f) / columns);
+            float low = float.MaxValue, high = float.MinValue;
+            foreach (float y in _centers) { low = Mathf.Min(low, y); high = Mathf.Max(high, y); }
+            float half = (_lineCount / 2 * LineGap + _lineThickness) * Pixel;
+            float room = Mathf.Max(0, contentRect.height - 2 * half);
+            for (int i = 0; i < columns; i++)
+                _centers[i] = contentRect.y + half + (high > low ? (_centers[i] - low) / (high - low) * room : room / 2);
             PlaceNote();
             MarkDirtyRepaint();
         }
@@ -70,7 +76,7 @@ namespace TeachersCat.UI
         {
             if (_centers.Length == 0) return;
             int column = Mathf.Clamp(Mathf.RoundToInt(_progress * _centers.Length), 0, _centers.Length - 1);
-            _note.style.left = column * Pixel - _noteHeadX;
+            _note.style.left = contentRect.x + column * Pixel - _noteHeadX;
             _note.style.top = Mathf.Round(_centers[column] / Pixel) * Pixel - _noteHeadY;
         }
 
@@ -84,7 +90,7 @@ namespace TeachersCat.UI
             for (int i = 0; i < columns; i++)
             {
                 Color32 color = i < done ? DoneColor : RestColor;
-                float x0 = i * Pixel, x1 = x0 + Pixel;
+                float x0 = contentRect.x + i * Pixel, x1 = x0 + Pixel;
                 for (int line = -(_lineCount / 2); line <= _lineCount / 2; line++)
                 {
                     float y0 = (Mathf.Round(_centers[i] / Pixel) + line * LineGap) * Pixel, y1 = y0 + Pixel * _lineThickness;

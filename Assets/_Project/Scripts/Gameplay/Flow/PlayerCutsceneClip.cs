@@ -7,7 +7,7 @@ namespace TeachersCat.Gameplay
 {
     /// <summary>演出控制：片段内锁住玩家按键，Move 为自动行走方向（0 原地站立，1 向右，-1 向左）。</summary>
     [Serializable]
-    public sealed class PlayerCutsceneClip : PlayableAsset, ITimelineClipAsset
+    public sealed class PlayerCutsceneClip : PlayableAsset, ITimelineClipAsset, Core.ISkipBarrier
     {
         [Range(-1, 1)] public float Move;
         [Tooltip("片段开始时把猫放到路径上这个 x 处（屏幕黑着时用）")]
@@ -22,6 +22,9 @@ namespace TeachersCat.Gameplay
         [Range(-1, 1)] public int Face;
 
         public ClipCaps clipCaps => ClipCaps.None;
+
+        /// <summary>自动走到固定位置的片段不能被加速对白跳过（11-07：第 2 章开场跳过对白时猫停在门口）。</summary>
+        public bool BlocksSkip => Move != 0 && Stop;
 
         public override Playable CreatePlayable(PlayableGraph graph, GameObject owner)
         {

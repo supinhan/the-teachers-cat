@@ -1,18 +1,21 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
     <ui:VisualElement class="page settings-page">
-        <ui:Label text="ui.menu.settings" class="heading" />
-        <ui:VisualElement class="tabs">
-            <ui:Button name="tab-sound" text="ui.settings.sound" />
-            <ui:Button name="tab-display" text="ui.settings.display" />
-            <ui:Button name="tab-keys" text="ui.settings.keys" />
-            <ui:Button name="tab-language" text="ui.settings.language" />
+        <ui:VisualElement class="settings-veil" picking-mode="Ignore" />
+        <ui:VisualElement class="settings-panel">
+            <ui:Label text="ui.menu.settings" class="heading settings-heading" />
+            <ui:Button name="back" text="" class="settings-close" />
+            <ui:VisualElement class="tabs">
+                <ui:Button name="tab-sound" text="ui.settings.sound" />
+                <ui:Button name="tab-display" text="ui.settings.display" />
+                <ui:Button name="tab-keys" text="ui.settings.keys" />
+                <ui:Button name="tab-language" text="ui.settings.language" />
+            </ui:VisualElement>
+            <ui:VisualElement name="view-sound" class="view" />
+            <ui:VisualElement name="view-display" class="view" />
+            <ui:ScrollView name="view-keys" class="view" />
+            <ui:VisualElement name="view-language" class="view" />
+            <ui:Label name="key-hint" class="key-hint" />
         </ui:VisualElement>
-        <ui:VisualElement name="view-sound" class="view" />
-        <ui:VisualElement name="view-display" class="view" />
-        <ui:ScrollView name="view-keys" class="view" />
-        <ui:VisualElement name="view-language" class="view" />
-        <ui:Label name="key-hint" class="key-hint" />
-        <ui:Button name="back" text="ui.menu.back" />
     </ui:VisualElement>
 </ui:UXML>

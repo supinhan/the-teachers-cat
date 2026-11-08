@@ -20,7 +20,7 @@ namespace TeachersCat.Editor
     [InitializeOnLoad]
     public static class SkillDemoRecorder
     {
-        private const string IndexKey = "SkillDemo.Index", PhaseKey = "SkillDemo.Phase";
+        private const string IndexKey = "SkillDemo.Index", PhaseKey = "SkillDemo.Phase", MissingKey = "SkillDemo.OnlyMissing", OnlyKey = "SkillDemo.Only";
         private const string OutDir = "Assets/_Project/Art/UI/SkillDemos/";
         private const string Ch01 = "Assets/_Project/Scenes/Chapters/Ch01_Funeral.unity", Ch02 = "Assets/_Project/Scenes/Chapters/Ch02_Rain.unity";
         private const float Settle = 1.4f;   // 放好猫后等镜头跟上再开录
@@ -59,10 +59,14 @@ namespace TeachersCat.Editor
                 Script = t => new Step(t < .55f ? 1 : t >= 1.6f && t < 2.15f ? -1 : 0, Held(t, .05f, .35f) || Held(t, 1.65f, 1.95f)) },
             // 第 1 章 x 31–40 的平地，左边 Terrain_30_42 是 5 米高的墙：往左跑、起跳贴墙、蹬墙弹回右边
             new() { Name = "Ch01_WallJump", Scene = Ch01, X = 35, FocusX = 33.5f, FocusY = 1.6f, Zoom = 1.5f, Y = .5f, Facing = -1, Duration = 3.2f,
-                Script = t => new Step(t < .75f ? -1 : t >= 1.9f && t < 2.5f ? 1 : 0, Held(t, .4f, .6f) || Mash(t, .66f, 1f)) },
+                // 11-07：蹬墙那一下同时往右，按住跳跃到最高点，弧线的上半段往右走，像真的蹬出去（原来蹬完停着、到 1.9 秒才往右）
+                Script = t => new Step(t < .8f ? -1 : t < 1.7f ? 1 : 0, Held(t, .4f, .6f) || Mash(t, .66f, .76f) || Held(t, .78f, 1.1f)) },
             // 第 2 章主街 x 45–49：两边的单向平台之间，原地二段跳
             new() { Name = "Ch02_DoubleJump", Scene = Ch02, X = 47, FocusX = 47, FocusY = 1.9f, Zoom = 1.4f, Y = .5f, Facing = 1, Duration = 3.2f,
                 Script = t => new Step(0, Held(t, .1f, .4f) || Held(t, .62f, .9f)) },
+            // 第 2 章 x 127–132：左边 Terrain_126_11 是 14 米高的墙。往左跑、起跳、空中二段跳、贴墙连按跳蹬墙弹回右边
+            new() { Name = "Ch02_DoubleWallJump", Scene = Ch02, X = 130.5f, FocusX = 128.8f, FocusY = 2.6f, Zoom = 1.3f, Y = .5f, Facing = -1, Duration = 3.4f,
+                Script = t => new Step(t < 1.05f ? -1 : t < 2.1f ? 1 : 0, Held(t, .25f, .45f) || Held(t, .62f, .82f) || Mash(t, .9f, 1.02f) || Held(t, 1.02f, 1.4f)) },
             new() { Name = "Ch02_Lightning", Scene = Ch02, X = 47, Y = .5f, Facing = 1, Duration = 3.4f, Lightning = true,
                 Script = t => new Step(0, false) },
         };
@@ -95,16 +99,51 @@ namespace TeachersCat.Editor
         {
             if (EditorApplication.isPlaying) { Debug.LogWarning("[SkillDemoRecorder] 先退出 Play"); return; }
             System.IO.Directory.CreateDirectory(OutDir);
+            SessionState.SetBool(MissingKey, false);
+            SessionState.EraseString(OnlyKey);
             Index = 0;
             StartCurrent();
+        }
+
+        /// <summary>只录还没有视频文件的几段（新加的演示）。</summary>
+        [MenuItem("Tools/TeachersCat/Record Missing Skill Demos")]
+        public static void RecordMissing()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogWarning("[SkillDemoRecorder] 先退出 Play"); return; }
+            System.IO.Directory.CreateDirectory(OutDir);
+            SessionState.SetBool(MissingKey, true);
+            SessionState.EraseString(OnlyKey);
+            Index = 0;
+            StartCurrent();
+        }
+
+        /// <summary>只重录两段蹬墙跳（11-07 改了输入）。</summary>
+        [MenuItem("Tools/TeachersCat/Record Wall Jump Demos")]
+        public static void RecordWallJumps()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogWarning("[SkillDemoRecorder] 先退出 Play"); return; }
+            System.IO.Directory.CreateDirectory(OutDir);
+            SessionState.SetBool(MissingKey, false);
+            SessionState.SetString(OnlyKey, "Ch01_WallJump,Ch02_DoubleWallJump");
+            Index = 0;
+            StartCurrent();
+        }
+
+        private static bool Skip(Demo demo)
+        {
+            string only = SessionState.GetString(OnlyKey, "");
+            if (only.Length > 0) return Array.IndexOf(only.Split(','), demo.Name) < 0;
+            return SessionState.GetBool(MissingKey, false) && System.IO.File.Exists(OutDir + demo.Name + ".mp4");
         }
 
         private static void StartCurrent()
         {
             if (Index < 0) return;
+            while (Index < Demos.Length && Skip(Demos[Index])) Index++;
             if (Index >= Demos.Length)
             {
                 Index = -1;
+                SessionState.EraseString(OnlyKey);
                 EditorSceneManager.OpenScene(Ch01, OpenSceneMode.Single);
                 AssetDatabase.Refresh();
                 Debug.Log("[SkillDemoRecorder] 全部录完，重跑 Setup Menus 接到技能页");

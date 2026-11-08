@@ -8,7 +8,7 @@ namespace TeachersCat.Core
     [Serializable]
     public sealed class SettingsData
     {
-        public float Master = 1, Music = 1, Sfx = 1, Ambience = 1;
+        public float Master = 1, Music = .3f, Sfx = .2f, Ambience = .2f;   // 策划 11-07：音乐 30%，音效和环境音 20%
         public int DisplayMode;     // 0 全屏，1 无边框窗口，2 窗口
         public int ResolutionWidth, ResolutionHeight;   // 0 为不改
         public bool VSync;

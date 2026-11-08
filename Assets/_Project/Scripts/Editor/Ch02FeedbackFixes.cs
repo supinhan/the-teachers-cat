@@ -59,6 +59,9 @@ namespace TeachersCat.Editor
             WetSlide(all);
             EndingSameLayer(all);
             EndHeart(all);
+            MoveNotes(all);
+            TeacherWalk(all);
+            EndCgFadeOut(all);
             TrunkBlocksCat(all);
             // demo：通关后回主菜单的章节选择，不进还没做完的第 3 章
             foreach (var completion in all.Where(t => t).Select(t => t.GetComponent<ChapterCompletion>()).Where(c => c))
@@ -124,10 +127,11 @@ namespace TeachersCat.Editor
         private const string DoorTrackPrefix = "DoorLeaf";
         // 猫按时间往外走时，走多远看帧率和湿滑地面，每次停的位置不同，门落下时还可能压在门口：
         // 开场先放到出生点，走到门外固定的位置就停，走的时间留足，门等猫停下再关
-        private const double WalkStart = 7.5, WalkEnd = 8.5;
+        // 策划 11-07：猫走到门外右边那个木棚（Platform_7_21，x 7–9）底下站住，湿地也不滑；走的时间加长到 1.5 秒
+        private const double WalkStart = 7.5, WalkEnd = 9;
         /// <summary>开场关门的时刻（Setup Audio 在这里放关门声）。</summary>
         internal const double Slam = 8.5;
-        private const float StartX = 2.9f, WalkStopX = 5.4f;
+        private const float StartX = 2.9f, WalkStopX = 8f;
 
         // 开局猫在小屋里（门后面、被正面墙挡住），男人说话后才走出来，然后门关上。
         // 门扇开着和关着是两个模型（Ch02AlleyBuilder.StartDoor），Timeline 在关门那一刻切换；Door_Start 不再显示，只带着碰撞落下来，猫回不去
@@ -191,6 +195,7 @@ namespace TeachersCat.Editor
                         walk.Move = 1;
                         walk.Stop = true;
                         walk.StopX = WalkStopX;
+                        walk.StopDead = true;
                         EditorUtility.SetDirty(stand);
                         EditorUtility.SetDirty(walk);
                     }
@@ -303,6 +308,120 @@ namespace TeachersCat.Editor
                 timeline.DeleteTrack(track);
             foreach (var hand in all.Where(t => t && t.name.StartsWith("Hand_")).ToList()) Object.DestroyImmediate(hand.gameObject);
             EditorUtility.SetDirty(timeline);
+        }
+
+        // 策划 11-07：结尾老师走来时原来是两段直线，从街上 y 0 直线升到门口台阶上，脚陷进台阶里、像飘过来。
+        // 改成一步一步走：每步落脚贴着地面（往下打射线找地面），步子中间抬高一点，上下起伏。蹲下那段不动
+        private const double TeacherWalkStart = 3, TeacherWalkSplit = 6.5, TeacherWalkEnd = 7.3;
+        private const float WalkFarX = 233, WalkStepX = 223.6f, StepLength = .6f, StepLift = .07f, FeetToPivot = .85f;
+        private static readonly Vector3 UmbrellaUp = new(0, 1.3f, 0);
+        private static void TeacherWalk(System.Collections.Generic.List<Transform> all)
+        {
+            var path = all.Where(t => t).Select(t => t.GetComponent<GameplayPath>()).First(p => p && p.name == "P1");
+            var director = all.Where(t => t).Select(t => t.GetComponent<UnityEngine.Playables.PlayableDirector>())
+                .First(d => d && d.playableAsset is TimelineAsset a && a.name.Contains("Ch02_End"));
+            var timeline = (TimelineAsset)director.playableAsset;
+            Physics.SyncTransforms();
+            float Ground(float x)
+            {
+                float z = path.Evaluate(path.Project(new Vector3(x, 0, 0))).z;
+                return Physics.Raycast(new Vector3(x, 6, z), Vector3.down, out var hit, 10, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : 0;
+            }
+            foreach (var track in timeline.GetOutputTracks().OfType<TransformMoveTrack>())
+            {
+                if (director.GetGenericBinding(track) is not Transform bound || (bound.name != "Teacher" && bound.name != "Teacher_Umbrella")) continue;
+                var clips = track.GetClips().ToList();
+                float z = clips.Count > 0 ? ((TransformMoveClip)clips[0].asset).From.z : bound.position.z;
+                foreach (var old in clips.Where(c => c.start < TeacherWalkEnd + .05).ToList()) timeline.DeleteClip(old);
+                var offset = bound.name == "Teacher" ? Vector3.zero : UmbrellaUp;
+                void Walk(double start, double duration, float x0, float x1)
+                {
+                    int steps = Mathf.Max(1, Mathf.RoundToInt(Mathf.Abs(x1 - x0) / StepLength));
+                    double half = duration / steps / 2;
+                    for (int i = 0; i < steps; i++)
+                    {
+                        float a = Mathf.Lerp(x0, x1, (float)i / steps), b = Mathf.Lerp(x0, x1, (i + 1f) / steps), m = (a + b) / 2;
+                        var footA = new Vector3(a, Ground(a) + FeetToPivot, z) + offset;
+                        var footB = new Vector3(b, Ground(b) + FeetToPivot, z) + offset;
+                        var lifted = new Vector3(m, Mathf.Max(footA.y, footB.y) + StepLift, z);
+                        for (int k = 0; k < 2; k++)
+                        {
+                            var clip = track.CreateClip<TransformMoveClip>();
+                            clip.start = start + (2 * i + k) * half;
+                            clip.duration = half;
+                            clip.displayName = "Walk";
+                            var move = (TransformMoveClip)clip.asset;
+                            move.From = k == 0 ? footA : lifted;
+                            move.To = k == 0 ? lifted : footB;
+                            move.Ease = true;
+                            EditorUtility.SetDirty(move);
+                        }
+                    }
+                }
+                Walk(TeacherWalkStart, TeacherWalkSplit - TeacherWalkStart, WalkFarX, WalkStepX);
+                Walk(TeacherWalkSplit, TeacherWalkEnd - TeacherWalkSplit, WalkStepX, TeacherNearX);
+                // 蹲下从站定的位置开始
+                foreach (var crouch in track.GetClips().Where(c => c.start > TeacherWalkEnd))
+                {
+                    var move = (TransformMoveClip)crouch.asset;
+                    if (Mathf.Abs(move.From.x - TeacherNearX) < .05f) move.From = new Vector3(TeacherNearX, Ground(TeacherNearX) + FeetToPivot, z) + offset;
+                    EditorUtility.SetDirty(move);
+                }
+            }
+            EditorUtility.SetDirty(timeline);
+        }
+
+        // 策划 11-07：最后一句“别害怕……”在结尾 CG 渐出之后。CG 原来直接切黑，改成 1.5 秒渐出，这句等渐出完再过 0.6 秒
+        private const float EndCgFade = 1.5f;
+        private static void EndCgFadeOut(System.Collections.Generic.List<Transform> all)
+        {
+            var director = all.Where(t => t).Select(t => t.GetComponent<UnityEngine.Playables.PlayableDirector>())
+                .First(d => d && d.playableAsset is TimelineAsset a && a.name.Contains("Ch02_End"));
+            var timeline = (TimelineAsset)director.playableAsset;
+            var cg = timeline.GetOutputTracks().SelectMany(t => t.GetClips()).FirstOrDefault(c => c.asset is ScreenImageClip);
+            var last = timeline.GetOutputTracks().SelectMany(t => t.GetClips()).FirstOrDefault(c => c.displayName == "ch02.end.sub.05");
+            if (cg == null || last == null) { Debug.LogWarning("[Ch02FeedbackFixes] 结尾找不到 CG 或最后一句"); return; }
+            ((ScreenImageClip)cg.asset).FadeOut = EndCgFade;
+            EditorUtility.SetDirty(cg.asset);
+            double start = cg.end + .6;
+            double shift = start - last.start;
+            if (System.Math.Abs(shift) > .001)
+                foreach (var clip in timeline.GetOutputTracks().SelectMany(t => t.GetClips()).Where(c => c.start >= last.start - .001).ToList())
+                    clip.start += shift;
+            // 一直黑着的那段跟着延长到最后
+            double end = timeline.GetOutputTracks().SelectMany(t => t.GetClips()).Where(c => c.asset is not ScreenFadeClip).Max(c => c.end);
+            foreach (var hold in timeline.GetOutputTracks().SelectMany(t => t.GetClips()).Where(c => c.asset is ScreenFadeClip && c.end > cg.start && c.end < end + .7))
+                hold.duration = end + .7 - hold.start;
+            EditorUtility.SetDirty(timeline);
+        }
+
+        // 策划 11-07：C 第二个窗户右边屋檐下的音符挪到窗台上（Platform_48_9 顶面 y 16）。物体名不改：存档按名字记音符 ID
+        private static readonly (string Name, float X, float Y)[] NoteMoves =
+        {
+            ("Fragment_51_10", 48.5f, 16.5f),
+            // 11-07 新版地图 J、K 一带（x 160–186）：地图格 (列, 行) 的中心是 (列 + .5, 24.5 − 行)
+            ("Fragment_162_4", 163.5f, 20.5f),
+            ("Fragment_169_9", 172.5f, 20.5f),
+            ("Fragment_173_14", 175.5f, 12.5f),
+            ("Fragment_167_18", 167.5f, 4.5f),
+        };
+        // 11-07 新版地图上没有的音符：删掉。之后要重跑 Setup Menus（重数音符总数）和 Setup Audio（按总数分旋律）
+        private static readonly string[] NoteRemovals = { "Fragment_181_12" };
+
+        private static void MoveNotes(System.Collections.Generic.List<Transform> all)
+        {
+            foreach (var name in NoteRemovals)
+            {
+                var note = all.FirstOrDefault(t => t && t.name == name && t.parent && t.parent.name == "Fragments");
+                if (note) Object.DestroyImmediate(note.gameObject);
+            }
+            foreach (var (name, x, y) in NoteMoves)
+            {
+                var note = all.FirstOrDefault(t => t && t.name == name && t.parent && t.parent.name == "Fragments");
+                if (!note) { Debug.LogWarning($"[Ch02FeedbackFixes] 找不到音符 {name}"); continue; }
+                note.position = new Vector3(x, y, note.position.z);
+                EditorUtility.SetDirty(note);
+            }
         }
 
         // 用户 11-07：结尾猫蹭老师时头上冒一颗爱心（不带气泡），蹭到之后到黑屏前显示。和烦躁气泡一样挂在猫身上、不受光

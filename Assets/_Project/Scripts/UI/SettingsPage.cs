@@ -49,50 +49,196 @@ namespace TeachersCat.UI
 
         private static void Save() => GameServices.Settings.Save();
 
+        // 11-07：声音和画面都用美术的选项条（设置-选项.png：◀ 胶囊 ▶），左右箭头或键盘左右直接改，不弹下拉菜单
         private void BuildSound()
         {
             var view = _page.Q("view-sound");
-            AddSlider(view, "ui.settings.master", _data.Master, v => { _data.Master = v; SettingsApplier.Sound(); });
-            AddSlider(view, "ui.settings.music", _data.Music, v => _data.Music = v);
-            AddSlider(view, "ui.settings.sfx", _data.Sfx, v => _data.Sfx = v);
-            AddSlider(view, "ui.settings.ambience", _data.Ambience, v => _data.Ambience = v);
+            AddVolume(view, "ui.settings.master", _data.Master, v => { _data.Master = v; SettingsApplier.Sound(); });
+            AddVolume(view, "ui.settings.music", _data.Music, v => _data.Music = v);
+            AddVolume(view, "ui.settings.sfx", _data.Sfx, v => _data.Sfx = v);
+            AddVolume(view, "ui.settings.ambience", _data.Ambience, v => _data.Ambience = v);
         }
 
-        private static void AddSlider(VisualElement view, string key, float value, Action<float> changed)
+        // 音量 0–100，每格 10
+        private static void AddVolume(VisualElement view, string key, float value, Action<float> changed)
         {
-            var slider = new Slider(UIText.Get(key), 0, 1) { value = value };
-            slider.RegisterValueChangedCallback(e => { changed(e.newValue); Save(); });
-            view.Add(slider);
+            var options = Enumerable.Range(0, 11).Select(i => (i * 10).ToString()).ToArray();
+            new Stepper(view, key, options, Mathf.RoundToInt(Mathf.Clamp01(value) * 10), i => { changed(i / 10f); Save(); });
         }
+
+        // 画面：先改选项条（还没生效），按“应用”才生效，并问是否保留；“否”或 5 秒没选就还原
+        private const float KeepSeconds = 5;
+        private int _mode, _width, _height, _rate;
+        private bool _vsync;
+        private Button _apply, _cancel;
+        private VisualElement _dialog;
+        private (int Mode, int Width, int Height, bool VSync, int Rate) _before;
+
+        private int CurrentWidth => _data.ResolutionWidth > 0 ? _data.ResolutionWidth : Screen.width;
+        private int CurrentHeight => _data.ResolutionHeight > 0 ? _data.ResolutionHeight : Screen.height;
+        private bool DisplayDirty => _mode != _data.DisplayMode || _width != CurrentWidth || _height != CurrentHeight || _vsync != _data.VSync || _rate != _data.FrameRateLimit;
 
         private void BuildDisplay()
         {
             var view = _page.Q("view-display");
-            var modes = new List<string> { UIText.Get("ui.settings.fullscreen"), UIText.Get("ui.settings.borderless"), UIText.Get("ui.settings.windowed") };
-            var mode = new DropdownField(UIText.Get("ui.settings.mode"), modes, Mathf.Clamp(_data.DisplayMode, 0, 2));
-            mode.RegisterValueChangedCallback(_ => { _data.DisplayMode = mode.index; SettingsApplier.Display(); Save(); });
-            view.Add(mode);
+            view.Clear();
+            _mode = Mathf.Clamp(_data.DisplayMode, 0, 2);
+            _width = CurrentWidth;
+            _height = CurrentHeight;
+            _vsync = _data.VSync;
+            _rate = _data.FrameRateLimit;
+
+            var modes = new[] { UIText.Get("ui.settings.fullscreen"), UIText.Get("ui.settings.borderless"), UIText.Get("ui.settings.windowed") };
+            new Stepper(view, "ui.settings.mode", modes, _mode, i => { _mode = i; Changed(); });
 
             var sizes = Screen.resolutions.Select(r => (r.width, r.height)).Distinct().ToList();
-            var names = sizes.Select(s => $"{s.width} x {s.height}").ToList();
-            int current = sizes.FindIndex(s => s.width == Screen.width && s.height == Screen.height);
-            var resolution = new DropdownField(UIText.Get("ui.settings.resolution"), names, Mathf.Max(0, current));
-            resolution.RegisterValueChangedCallback(_ =>
+            if (!sizes.Contains((_width, _height))) sizes.Add((_width, _height));
+            sizes.Sort((a, b) => a.width != b.width ? a.width.CompareTo(b.width) : a.height.CompareTo(b.height));
+            var names = sizes.Select(r => $"{r.width} x {r.height}").ToArray();
+            new Stepper(view, "ui.settings.resolution", names, sizes.IndexOf((_width, _height)), i => { (_width, _height) = sizes[i]; Changed(); });
+
+            var onOff = new[] { UIText.Get("ui.settings.off"), UIText.Get("ui.settings.on") };
+            new Stepper(view, "ui.settings.vsync", onOff, _vsync ? 1 : 0, i => { _vsync = i == 1; Changed(); });
+
+            var rates = SettingsApplier.FrameRates.Select(r => r == 0 ? UIText.Get("ui.settings.unlimited") : r.ToString()).ToArray();
+            new Stepper(view, "ui.settings.framerate", rates, Mathf.Max(0, Array.IndexOf(SettingsApplier.FrameRates, _rate)), i => { _rate = SettingsApplier.FrameRates[i]; Changed(); });
+
+            var actions = new VisualElement();
+            actions.AddToClassList("settings-actions");
+            _apply = new Button(ApplyDisplay) { text = UIText.Get("ui.settings.apply") };
+            _cancel = new Button(BuildDisplay) { text = UIText.Get("ui.settings.cancel") };
+            actions.Add(_apply);
+            actions.Add(_cancel);
+            view.Add(actions);
+            Changed();
+        }
+
+        private void Changed()
+        {
+            bool dirty = DisplayDirty;
+            _apply?.SetEnabled(dirty);
+            _cancel?.SetEnabled(dirty);
+        }
+
+        private void ApplyDisplay()
+        {
+            if (!DisplayDirty) return;
+            _before = (_data.DisplayMode, _data.ResolutionWidth, _data.ResolutionHeight, _data.VSync, _data.FrameRateLimit);
+            (_data.DisplayMode, _data.ResolutionWidth, _data.ResolutionHeight, _data.VSync, _data.FrameRateLimit) = (_mode, _width, _height, _vsync, _rate);
+            SettingsApplier.Display();
+            SettingsApplier.FrameRate();
+            ShowKeepDialog();
+        }
+
+        private void ShowKeepDialog()
+        {
+            var host = _page.Q(className: "settings-page") ?? _page;
+            _dialog = new VisualElement();
+            _dialog.AddToClassList("settings-dialog");
+            var card = new VisualElement();
+            card.AddToClassList("settings-dialog-card");
+            card.Add(new Label(UIText.Get("ui.settings.keep")));
+            var buttons = new VisualElement();
+            buttons.AddToClassList("settings-dialog-buttons");
+            var yes = new Button(() => CloseKeepDialog(true)) { text = UIText.Get("ui.settings.keep.yes") };
+            var no = new Button(() => CloseKeepDialog(false));
+            buttons.Add(yes);
+            buttons.Add(no);
+            card.Add(buttons);
+            _dialog.Add(card);
+            host.Add(_dialog);
+            // 弹窗开着时键盘只在“是 / 否”之间左右切换，不跑到下面的设置项
+            var dialog = _dialog;
+            dialog.RegisterCallback<NavigationMoveEvent>(e =>
             {
-                (_data.ResolutionWidth, _data.ResolutionHeight) = sizes[resolution.index];
+                if (e.direction == NavigationMoveEvent.Direction.Left) yes.Focus();
+                else if (e.direction == NavigationMoveEvent.Direction.Right) no.Focus();
+                e.StopPropagation();
+                dialog.focusController?.IgnoreEvent(e);
+            }, TrickleDown.TrickleDown);
+            float shownAt = Time.realtimeSinceStartup;
+            void Tick()
+            {
+                if (_dialog != dialog) return;
+                float left = KeepSeconds - (Time.realtimeSinceStartup - shownAt);
+                if (left <= 0) { CloseKeepDialog(false); return; }
+                no.text = string.Format(UIText.Get("ui.settings.keep.no"), Mathf.CeilToInt(left));
+            }
+            Tick();
+            dialog.schedule.Execute(Tick).Every(100).Until(() => _dialog != dialog);
+            yes.Focus();
+        }
+
+        private void CloseKeepDialog(bool keep)
+        {
+            if (_dialog == null) return;
+            _dialog.RemoveFromHierarchy();
+            _dialog = null;
+            if (keep) Save();
+            else
+            {
+                (_data.DisplayMode, _data.ResolutionWidth, _data.ResolutionHeight, _data.VSync, _data.FrameRateLimit) = _before;
                 SettingsApplier.Display();
-                Save();
-            });
-            view.Add(resolution);
+                SettingsApplier.FrameRate();
+            }
+            BuildDisplay();
+            _page.Q<Button>("tab-display")?.Focus();
+        }
 
-            var vsync = new Toggle(UIText.Get("ui.settings.vsync")) { value = _data.VSync };
-            vsync.RegisterValueChangedCallback(e => { _data.VSync = e.newValue; SettingsApplier.FrameRate(); Save(); });
-            view.Add(vsync);
+        /// <summary>离开设置页：保留画面改动的弹窗还开着就当作“否”。</summary>
+        public void Close() => CloseKeepDialog(false);
 
-            var rates = SettingsApplier.FrameRates.Select(r => r == 0 ? UIText.Get("ui.settings.unlimited") : r.ToString()).ToList();
-            var rate = new DropdownField(UIText.Get("ui.settings.framerate"), rates, Mathf.Max(0, Array.IndexOf(SettingsApplier.FrameRates, _data.FrameRateLimit)));
-            rate.RegisterValueChangedCallback(_ => { _data.FrameRateLimit = SettingsApplier.FrameRates[rate.index]; SettingsApplier.FrameRate(); Save(); });
-            view.Add(rate);
+        /// <summary>美术的选项条：标签、◀ 胶囊 ▶。整条能拿键盘焦点，左右键改值；两个箭头是透明按钮，盖在图上的箭头上。</summary>
+        private sealed class Stepper
+        {
+            private readonly string[] _options;
+            private readonly Action<int> _changed;
+            private readonly Label _value;
+            private int _index;
+
+            public Stepper(VisualElement view, string labelKey, string[] options, int index, Action<int> changed)
+            {
+                _options = options;
+                _changed = changed;
+                var row = new VisualElement();
+                row.AddToClassList("stepper-row");
+                row.Add(new Label(UIText.Get(labelKey)));
+                var box = new VisualElement { focusable = true, tabIndex = 0 };
+                box.AddToClassList("stepper");
+                var prev = new Button(() => Step(-1)) { focusable = false };
+                prev.AddToClassList("stepper-prev");
+                _value = new Label { pickingMode = PickingMode.Ignore };
+                _value.AddToClassList("stepper-value");
+                var next = new Button(() => Step(1)) { focusable = false };
+                next.AddToClassList("stepper-next");
+                box.Add(prev);
+                box.Add(_value);
+                box.Add(next);
+                box.RegisterCallback<NavigationMoveEvent>(e =>
+                {
+                    if (e.direction != NavigationMoveEvent.Direction.Left && e.direction != NavigationMoveEvent.Direction.Right) return;
+                    Step(e.direction == NavigationMoveEvent.Direction.Left ? -1 : 1);
+                    e.StopPropagation();
+                    box.focusController?.IgnoreEvent(e);
+                });
+                row.Add(box);
+                view.Add(row);
+                Set(index);
+            }
+
+            private void Set(int index)
+            {
+                _index = Mathf.Clamp(index, 0, _options.Length - 1);
+                _value.text = _options.Length > 0 ? _options[_index] : "";
+            }
+
+            private void Step(int delta)
+            {
+                int index = Mathf.Clamp(_index + delta, 0, _options.Length - 1);
+                if (index == _index) return;
+                Set(index);
+                _changed(index);
+            }
         }
 
         private void BuildKeys()
@@ -242,8 +388,8 @@ namespace TeachersCat.UI
         public void Rebuild()
         {
             _page.Q("view-sound").Clear();
-            _page.Q("view-display").Clear();
             _page.Q("view-language").Clear();
+            Close();
             BuildSound();
             BuildDisplay();
             BuildKeys();

@@ -60,6 +60,7 @@ namespace TeachersCat.Sandbox
             }
             ShedCollision(scene.GetRootGameObjects().First(g => g.name == "[Collision]").transform);
             HollowCells(scene.GetRootGameObjects().First(g => g.name == "[Collision]").transform);
+            PlatformFixes(scene.GetRootGameObjects().First(g => g.name == "[Collision]").transform);
             WoodenWedges(env);
             var shedLights = new List<Vector3>();
             EmitSupport(root, "Shed_G", Shed(shedLights));
@@ -368,10 +369,66 @@ namespace TeachersCat.Sandbox
         // 去掉碰撞，Build House2 Into Ch02_Rain 重新生成后壁柱也没了。Build Ch02 Scene 重建碰撞后再跑本工具
         private static readonly string[] HollowBlocks = { "Terrain_164_5" };
 
+        // 策划 11-07 反馈（新版地图，项目里的 map2.0 还没更新）：J 右边第 172 列的壁柱下面 3 格（y 0–3）是楼房外墙，不实心，猫从底下走过；
+        // K 右边第 178 列中间 4 格（y 3–7）是楼房外墙，上下两头是石头。按竖向区间把碰撞块切开（中间切开时上半截另起一块 _Upper），可重复运行
+        private static readonly (string Block, float Y0, float Y1)[] CutCells =
+        {
+            ("Terrain_172_19", 0, 3),   // 地面以下那截兼做 x 172–173 的地板，保留
+            ("Terrain_178_14", 3, 7),
+        };
+        private const string CutUpperSuffix = "_Upper";
+
         private static void HollowCells(Transform collision)
         {
             foreach (var block in collision.GetComponentsInChildren<TexelBlock>(true).Where(b => HollowBlocks.Contains(b.name)).ToList())
                 Object.DestroyImmediate(block.gameObject);
+            foreach (var (name, y0, y1) in CutCells)
+            {
+                var block = collision.GetComponentsInChildren<TexelBlock>(true).FirstOrDefault(b => b.name == name);
+                if (!block) continue;
+                var p = block.transform.position;
+                var size = block.Size;
+                float bottom = p.y - size.y / 2, top = p.y + size.y / 2;
+                if (y1 <= bottom || y0 >= top) continue;   // 已经切过
+                if (top > y1 && bottom < y0)
+                {
+                    var upper = Object.Instantiate(block.gameObject, block.transform.parent);
+                    upper.name = name + CutUpperSuffix;
+                    Resize(upper.GetComponent<TexelBlock>(), y1, top);
+                    Resize(block, bottom, y0);
+                }
+                else if (top > y1) Resize(block, y1, top);
+                else if (bottom < y0) Resize(block, bottom, y0);
+                else Object.DestroyImmediate(block.gameObject);
+            }
+        }
+
+        // 策划 11-07 新版地图（J、K 一带）：B67 顶上（地图第 5 行）x 171–172 加一块檐台；
+        // 第 13 行 x 173–175 的檐台去掉，K 下面那排石块往左多一格到 x 175（音符站在上面）。可重复运行
+        private static void PlatformFixes(Transform collision)
+        {
+            var blocks = collision.GetComponentsInChildren<TexelBlock>(true).ToList();
+            foreach (var old in blocks.Where(b => b.name is "Platform_173_13" or "Platform_171_5"))
+                Object.DestroyImmediate(old.gameObject);
+            var ledge = blocks.FirstOrDefault(b => b && b.name == "Terrain_176_13");
+            if (ledge) ResizeX(ledge, 175, 179);
+            var template = blocks.FirstOrDefault(b => b && b.name == "Platform_162_5");
+            if (!template) { Debug.LogWarning("[Ch02AlleyBuilder] 没找到 Platform_162_5，B67 顶上的檐台没加"); return; }
+            var top = Object.Instantiate(template.gameObject, template.transform.parent).GetComponent<TexelBlock>();
+            top.name = "Platform_171_5";
+            ResizeX(top, 171, 173);
+            EditorUtility.SetDirty(top);
+        }
+
+        private static void Resize(TexelBlock block, float bottom, float top)
+        {
+            var p = block.transform.position;
+            block.transform.position = new Vector3(p.x, (bottom + top) / 2, p.z);
+            block.Size = new Vector3(block.Size.x, top - bottom, block.Size.z);
+            if (block.TryGetComponent(out BoxCollider box)) { box.center = Vector3.zero; box.size = block.Size; }
+            block.Rebuild();
+            EditorUtility.SetDirty(block);
+            EditorUtility.SetDirty(block.transform);
         }
 
         private static void ChurchRoofCollision(Transform collision)
@@ -396,8 +453,17 @@ namespace TeachersCat.Sandbox
             }
         }
 
-        // 这三块挡路的方块由 HalfTimberLedges.Banner 装饰成旗帜，每面旗前面一盏灯（离远一点，免得照出光斑）
+        // 这三块挡路的方块由 HalfTimberLedges.Banner 装饰成旗帜，红旗前面一盏灯（离远一点，免得照出光斑），蓝旗不点灯
         public static readonly string[] BannerBlocks = { "Terrain_135_11", "Terrain_142_17", "Terrain_146_8" };
+
+        /// <summary>策划 11-07：蓝色旗帜（HTBanner2）后面的墙不要打光。旗面是 Build House2 生成的，按 x、y 对上碰撞块。</summary>
+        public static bool IsBlueBanner(BoxCollider block)
+        {
+            var c = block.bounds;
+            return block.gameObject.scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(true))
+                .Where(r => r.name.StartsWith("HTBanner2")).Select(r => r.bounds)
+                .Any(b => Mathf.Abs(b.center.x - c.center.x) < c.extents.x + 1.5f && b.max.y > c.min.y && b.min.y < c.max.y);
+        }
 
         private static void BannerBlocksSetup(Transform collision, Transform lamps)
         {
@@ -407,6 +473,7 @@ namespace TeachersCat.Sandbox
             {
                 block.GetComponent<BoxCollider>().enabled = true;
                 var c = block.transform.position;
+                if (IsBlueBanner(block.GetComponent<BoxCollider>())) continue;
                 AddLamp(lamps, "Banner_" + block.name, new Vector3(c.x, c.y, c.z - block.Size.z / 2 - 1.2f));
             }
         }

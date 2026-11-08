@@ -51,7 +51,7 @@ namespace TeachersCat.Core
             // 调试：M 重开本章并跳过开场演出，直接回到开始游玩时
             _skipToPlay.AddBinding("<Keyboard>/m");
             _skipToPlay.Enable();
-            // 发布前在 Player Settings 的 Scripting Define Symbols 加 TEACHERS_CAT_RELEASE，T 就不起作用
+            // 打包时（DemoBuild 等）加 TEACHERS_CAT_RELEASE，T 不绑定，开发者模式打不开
 #if !TEACHERS_CAT_RELEASE
             _developerToggle.AddBinding("<Keyboard>/t");
 #endif
@@ -95,22 +95,22 @@ namespace TeachersCat.Core
             ((Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) ||
              (Mouse.current != null && (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame)));
         /// <summary>技能页“上一项”：左移的键（跟着改键）或鼠标右键在本帧按下。</summary>
-        public bool PreviousPagePressed
+        public bool PreviousPagePressed => _hasFocus && ((Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame) || MovePartPressed("negative"));
+
+        /// <summary>技能页“下一项”：右移的键（跟着改键）在本帧按下。</summary>
+        public bool NextPagePressed => _hasFocus && MovePartPressed("positive");
+
+        private bool MovePartPressed(string part)
         {
-            get
+            if (Keyboard.current == null) return false;
+            var bindings = _actions.Gameplay.Move.bindings;
+            for (int i = 0; i < bindings.Count; i++)
             {
-                if (!_hasFocus) return false;
-                if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame) return true;
-                if (Keyboard.current == null) return false;
-                var bindings = _actions.Gameplay.Move.bindings;
-                for (int i = 0; i < bindings.Count; i++)
-                {
-                    if (!bindings[i].isPartOfComposite || bindings[i].name != "negative") continue;
-                    if (InputControlPath.TryFindControl(Keyboard.current, bindings[i].effectivePath) is UnityEngine.InputSystem.Controls.ButtonControl key && key.wasPressedThisFrame)
-                        return true;
-                }
-                return false;
+                if (!bindings[i].isPartOfComposite || bindings[i].name != part) continue;
+                if (InputControlPath.TryFindControl(Keyboard.current, bindings[i].effectivePath) is UnityEngine.InputSystem.Controls.ButtonControl key && key.wasPressedThisFrame)
+                    return true;
             }
+            return false;
         }
         public bool DiagnosticPressed => DeveloperMode && Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame;
 

@@ -8,8 +8,8 @@ using UnityEngine.Timeline;
 namespace TeachersCat.Editor
 {
     /// <summary>
-    /// 第 1 章开场的钢琴 CG（菜单 Tools/TeachersCat/Apply Ch01 Opening CG，可重复运行）：占位图换成钢琴与信封的画（2000 × 1125），
-    /// 原来一张图渐入渐出，改成运镜——从左上顺着光拍到琴键（光里飘着浮尘），从右边慢慢移到信封、推近，最后全景 2 秒。
+    /// 第 1 章开场的钢琴 CG（菜单 Tools/TeachersCat/Apply Ch01 Opening CG，可重复运行）：钢琴与信封的画（2000 × 1125），
+    /// 整张图淡入淡出、期间从 100% 缓慢放大到 120%（策划 11-07，原来的四段运镜不要了），光里飘着浮尘。
     /// 后面的片段整体往后挪。重跑 Build Ch01 Flow / Rebuild Ch01 Opening 后要再跑，然后跑 Setup Audio（开场音效按新的时间放）。
     /// </summary>
     public static class Ch01OpeningCg
@@ -18,18 +18,13 @@ namespace TeachersCat.Editor
         private const string PianoPath = "Assets/_Project/Art/CG/Ch01/T_CG_Ch01_Piano.png";
         private const string SecondTrack = "CG Piano B";
 
-        // 镜头（原图像素的取景框，只用左上角和宽）：开场黑场 2 秒后开始
-        private const double Start = 2;
+        // 策划 11-07：不要运镜，整张图淡入淡出，期间从 100% 缓慢放大到 120%（取景框按中心收到 1/1.2）。开场黑场 2 秒后开始
+        private const double Start = 2, Duration = 8;
+        private const float ImageWidth = 2000, ImageHeight = 1125, ZoomTo = 1.2f;
         private static readonly Shot[] Shots =
         {
-            // 从左上沿着光拍到琴键左边亮的那段，光里有浮尘；取景框右边停在 x 700，信封（x 730 起）不进画面
-            new(Start, 5.6, new Rect(0, 0, 700, 0), new Rect(100, 380, 600, 0), 1.2f, .8f, 70, false),
-            // 从右边的琴键慢慢移到信封
-            new(Start + 4.8, 5.2, new Rect(1100, 560, 900, 0), new Rect(560, 430, 900, 0), .8f, 0, 25, true),
-            // 推近信封
-            new(Start + 10.0, 3.0, new Rect(560, 430, 900, 0), new Rect(790, 520, 420, 0), 0, .6f, 0, true),
-            // 全景约 2 秒
-            new(Start + 12.4, 3.4, new Rect(0, 0, 2000, 0), new Rect(0, 0, 2000, 0), .6f, .9f, 40, false),
+            new(Start, Duration, new Rect(0, 0, ImageWidth, 0),
+                new Rect(ImageWidth * (1 - 1 / ZoomTo) / 2, ImageHeight * (1 - 1 / ZoomTo) / 2, ImageWidth / ZoomTo, 0), 1.5f, 1.5f, 40, false),
         };
 
         // 光从左上照到琴键：浮尘带（原图像素）

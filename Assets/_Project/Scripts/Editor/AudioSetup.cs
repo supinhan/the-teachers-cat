@@ -121,6 +121,8 @@ namespace TeachersCat.Editor
             keys.arraySize = clips.Length;
             for (int i = 0; i < clips.Length; i++) keys.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
             menu.FindProperty("_click").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(UiDir + "SFX_UI_Click.wav");
+            // 策划 11-07：界面按键音再小一半（原来 0.5）
+            menu.FindProperty("_soundVolume").floatValue = .25f;
         }
 
         // 背景钢琴曲很长，边播边解码，不整首读进内存
@@ -306,7 +308,7 @@ namespace TeachersCat.Editor
             foreach (var (field, prefix) in new[]
             {
                 ("_stepWet", "SFX_Cat_Step_Wet"),
-                ("_jump", "SFX_Cat_DoubleJump"), ("_doubleJump", "SFX_Cat_DoubleJump"), ("_land", "SFX_Cat_Land"),
+                ("_doubleJump", "SFX_Cat_DoubleJump"), ("_land", "SFX_Cat_Land"), ("_meow", "SFX_Cat_Meow"),
                 ("_wallKick", "SFX_Cat_WallKick"), ("_dash", "SFX_Cat_Dash"), ("_shock", "SFX_Cat_Shock"),
             }) SetClips(sfxBinder, field, Set("SFX/Cat", prefix));
             SetClips(sfxBinder, "_strike", Set("SFX/Storm", "SFX_Storm_Strike"));

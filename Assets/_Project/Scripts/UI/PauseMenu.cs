@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace TeachersCat.UI
 {
-    /// <summary>关卡内按 ESC 的菜单（白底黑字）：继续、重新开始本章、设置、回到标题。打开时暂停。</summary>
+    /// <summary>关卡内按 ESC 的菜单（11-07 起：游戏画面的毛玻璃上放木色卡片和木牌按钮）：继续、重新开始本章、设置、回到标题。打开时暂停。</summary>
     public sealed class PauseMenu : MenuBase
     {
         [SerializeField] private VisualTreeAsset _pausePage;
@@ -14,6 +14,8 @@ namespace TeachersCat.UI
 
         public event Action RestartRequested;
         public event Action LeavingToTitle;
+
+        protected override bool BlurGameBehindSettings => true;
 
         private bool IsOpen => Router != null && Router.Depth > 0;
 
@@ -37,6 +39,7 @@ namespace TeachersCat.UI
         {
             GameServices.Time.Pause();
             var page = Router.Push(_pausePage);
+            BlurGame(page.Q(className: "pause-page"));
             page.Q<Button>("resume").clicked += Close;
             page.Q<Button>("restart").clicked += Restart;
             page.Q<Button>("settings").clicked += OpenSettings;
@@ -47,6 +50,7 @@ namespace TeachersCat.UI
         private void Close()
         {
             Router.Clear();
+            ReleaseBlur();
             GameServices.Time.Resume();
         }
 

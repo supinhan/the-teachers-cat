@@ -27,6 +27,8 @@ namespace TeachersCat.Editor
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,
                 options = BuildOptions.None,
+                // 包里关掉开发者模式（T 不绑定，M、F8 和开发者面板都用不了）；编辑器里照常
+                extraScriptingDefines = new[] { "TEACHERS_CAT_RELEASE" },
             };
             var report = BuildPipeline.BuildPlayer(options);
             var summary = report.summary;

@@ -138,21 +138,21 @@
     border-radius: 0;
 }
 
-/* 主页面（UI 原型的标题 / 主菜单，按 1280 × 720 的线框放大 1.5 倍）：左边场景，右边标题和钢琴键按钮 */
+/* 主页面（11-07 按美术的 UI 稿 D:/relax/ui）：画铺满整屏，左边压暗，左上手写标题，下面一列木牌按钮（选中换成黑牌），左下角语言切换和版本号 */
 .title-page {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    background-color: rgb(245, 248, 222);
+    background-color: rgb(10, 14, 24);
     padding: 0;
+    align-items: stretch;
+    justify-content: flex-start;
 }
 
 /* 主页的画：平时是暗的那张（老师的虚影在暗处），开放的章节音符全部收集完才换成全亮的那张 */
 .title-scene {
-    width: 1088px;
-    height: 612px;
-    flex-shrink: 0;
-    border-radius: 28px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Dim.jpg");
     -unity-background-scale-mode: scale-and-crop;
 }
@@ -161,98 +161,112 @@
     background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Lit.jpg");
 }
 
-/* 设置页的底色和主页一样 */
-.page.settings-page {
-    background-color: rgb(245, 248, 222);
+.title-shade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1150px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_MenuShade.png");
+    -unity-background-scale-mode: stretch-to-fill;
 }
 
 .title-side {
-    width: 560px;
-    height: 760px;
-    margin-left: 80px;
-    flex-shrink: 0;
-    align-items: stretch;
-    justify-content: center;
-}
-
-/* 左下角的版本号（Player Settings 的 Version） */
-.page .title-version {
     position: absolute;
-    left: 36px;
-    bottom: 24px;
-    font-size: 24px;
-    color: rgb(123, 133, 128);
+    left: 110px;
+    top: 120px;
+    width: 640px;
+    align-items: flex-start;
 }
 
 /* 手写字的标题贴图，按语言换（MainMenu 加 title-logo-en） */
 .title-logo {
-    height: 190px;
-    margin-bottom: 8px;
-    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Title_zh.png");
+    width: 600px;
+    height: 180px;
+    margin-bottom: 70px;
+    /* 中文用原来的手写标题，颜色改成和英文标题一样的米白（T_Title_Art_zh 由 T_Title_zh 换色） */
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_Title_Art_zh.png");
     -unity-background-scale-mode: scale-to-fit;
-    -unity-background-image-tint-color: rgb(38, 55, 54);
+    background-position-x: left 0;
 }
 
 .title-logo.title-logo-en {
-    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Title_en.png");
-}
-
-.page .title-lead {
-    font-size: 96px;
-    color: rgb(38, 55, 54);
-    -unity-text-align: middle-center;
-    white-space: normal;
-}
-
-.page .title-sub {
-    font-size: 36px;
-    color: rgb(123, 133, 128);
-    margin-top: 12px;
-    margin-bottom: 72px;
-    -unity-text-align: middle-center;
-    white-space: normal;
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_Title_Art_en.png");
 }
 
 .keys {
-    align-items: stretch;
+    align-items: flex-start;
 }
 
-/* 钢琴键：横放的白键一条条挨着，黑键从右边压在两条白键的缝上；按下去往左让一点 */
+/* 木牌按钮：平时浅木色牌子，指到 / 键盘选中换成黑牌、字变浅，往右让一点 */
 .title-page .key {
+    width: 323px;
     height: 96px;
-    margin: -3px 0 0 0;
-    padding: 0 180px 0 36px;
-    background-color: rgb(255, 254, 250);
-    color: rgb(38, 55, 54);
-    border-width: 3px;
-    border-color: rgb(24, 22, 26);
-    border-top-left-radius: 12px;
-    border-bottom-left-radius: 12px;
-    -unity-text-align: middle-left;
-    overflow: visible;
+    min-width: 0;
+    margin: 0 0 18px 0;
+    padding: 0 0 6px 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_Tab.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    color: rgb(74, 52, 38);
+    font-size: 36px;
+    -unity-text-align: middle-center;
+    border-width: 0;
+    transition-property: translate;
+    transition-duration: .1s;
 }
 
 .title-page .key:hover,
 .keyboard-nav .title-page .key:focus {
-    background-color: rgb(233, 230, 220);
-    color: rgb(184, 88, 64);
-    translate: 12px 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_TabSelected.png");
+    color: rgb(240, 228, 196);
+    translate: 14px 0;
 }
 
-.key-black {
+.title-corner {
     position: absolute;
-    right: -3px;
-    width: 180px;
-    height: 18px;
-    background-color: rgb(24, 22, 26);
+    right: 60px;
+    bottom: 40px;
+    align-items: flex-end;
 }
 
-.key-black-bottom {
-    bottom: -3px;
+/* 右下角语言切换（11-07 从左下挪过来）：中 / EN，当前语言亮、另一个灰（MainMenu 加 lang-current） */
+.title-lang {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 12px;
 }
 
-.key-black-top {
-    top: -3px;
+.title-page .lang-key {
+    min-width: 0;
+    margin: 0;
+    padding: 2px 12px;
+    font-size: 36px;
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(120, 124, 130);
+}
+
+.title-page .lang-key.lang-current {
+    color: rgb(240, 228, 196);
+}
+
+.title-page .lang-key:hover,
+.keyboard-nav .title-page .lang-key:focus {
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(214, 180, 120);
+}
+
+.page .lang-slash {
+    font-size: 36px;
+    color: rgb(120, 124, 130);
+}
+
+/* 左下角的版本号（Player Settings 的 Version） */
+.page .title-version {
+    font-size: 24px;
+    color: rgb(150, 156, 160);
+    padding-right: 12px;
 }
 
 /* 关卡里的音符进度：顶部居中（UI 原型的关卡主界面，1280 × 720 的线框放大 1.5 倍） */
@@ -510,43 +524,643 @@
 }
 
 /* 进关前的技能页（策划原型 1280×720 乘 1.5）：上面循环播放实机演示，下面操作说明 */
+/* 技能页（11-07 按美术的 UI 稿）：游戏画面压暗，中间一张木色卡片，上面是演示视频，下面是操作说明；翻页提示写在深棕木牌上 */
+/* 11-07：背后是游戏画面的毛玻璃（SkillIntro 用 BlurBackdrop 渲染后设成背景图），上面一层浅暗色；没有相机时只有暗色 */
 .page.skill-page {
-    background-color: rgb(245, 248, 222);
+    background-color: rgba(10, 14, 24, .7);
+    -unity-background-scale-mode: scale-and-crop;
     align-items: center;
+}
+
+.skill-veil {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(14, 20, 34, .3);
+}
+
+.skill-card {
+    position: absolute;
+    top: 70px;
+    width: 1240px;
+    height: 960px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_TutorialPanel.png");
+    -unity-background-scale-mode: stretch-to-fill;
 }
 
 .page .skill-screen {
     position: absolute;
-    top: 145px;
+    top: 150px;
     width: 960px;
     height: 540px;
-    border-radius: 12px;
+    border-radius: 8px;
+    border-width: 4px;
+    border-color: rgb(110, 80, 58);
     background-color: rgb(30, 32, 36);
     -unity-background-scale-mode: scale-to-fit;
 }
 
 .page .skill-hint-box {
     position: absolute;
-    top: 820px;
-    width: 960px;
+    top: 735px;
+    width: 1100px;
     align-items: center;
 }
 
 .page .skill-hint {
     font-size: 42px;
+    color: rgb(64, 40, 26);
     -unity-text-align: middle-center;
 }
 
-.page .skill-skip {
+/* 翻页提示：小字（11-07 起不再垫木牌） */
+.page .skill-nav {
     margin-top: 18px;
-    font-size: 30px;
-    color: rgb(120, 120, 110);
+    font-size: 28px;
+    color: rgb(110, 84, 64);
     -unity-text-align: middle-center;
+}
+
+/* 开始 / 跳过：教程-跳过.png 的深棕木牌做按钮，指到或键盘选中时字变亮、牌子稍微放大 */
+.page Button.skill-skip {
+    width: 240px;
+    height: 80px;
+    min-width: 0;
+    margin: 18px 0 0 0;
+    padding: 0 0 4px 0;
+    font-size: 34px;
+    color: rgb(244, 232, 210);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_TutorialSkip.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-text-align: middle-center;
+    border-width: 0;
+    border-radius: 0;
+    transition-property: scale;
+    transition-duration: .1s;
+}
+
+.page Button.skill-skip:hover,
+.page Button.skill-skip:focus {
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(255, 214, 150);
+    scale: 1.06 1.06;
 }
 
 .page .skill-page-count {
-    margin-top: 12px;
+    margin-top: 14px;
     font-size: 26px;
-    color: rgb(150, 150, 140);
+    color: rgb(110, 84, 64);
     -unity-text-align: middle-center;
+}
+
+/* ===== 设置页（11-07 按美术的 UI 稿）：主页的画上压一层暗色（代替毛玻璃），中间一张木色卡片，右上角圆圈叉关闭；
+   页签是小木牌，下拉框用 ◀ 胶囊 ▶ 的选项条，改键按钮是深棕胶囊。所有设置项不变 ===== */
+.page.settings-page {
+    background-color: rgb(10, 14, 24);
+    /* 毛玻璃：主菜单进来是预先高斯模糊的主页画（T_Menu_Scene_Blur）；ESC 菜单进来由 BlurBackdrop 换成游戏画面的模糊 */
+    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Blur.jpg");
+    -unity-background-scale-mode: scale-and-crop;
+    padding: 0;
+}
+
+.settings-veil {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(14, 20, 34, .3);
+}
+
+/* 面板和页签抠自美术的 设置页面.psd（图层组里的 图层 11），缩到 1080p；面板九宫格拉伸，四角的缺角不变形 */
+.settings-panel {
+    width: 1320px;
+    height: 800px;
+    margin-top: 70px;
+    padding: 64px 90px 30px 90px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_SettingsPanel.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 100;
+    -unity-slice-right: 100;
+    -unity-slice-top: 100;
+    -unity-slice-bottom: 100;
+    align-items: center;
+}
+
+/* 页签已经写着各页的名字，标题不再单独显示 */
+.settings-page .settings-heading {
+    display: none;
+}
+
+.settings-page .settings-close {
+    position: absolute;
+    right: 28px;
+    top: 24px;
+    width: 72px;
+    height: 72px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_Close.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.settings-page .settings-close:hover,
+.keyboard-nav .settings-page .settings-close:focus {
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: rgb(170, 90, 50);
+    scale: 1.1 1.1;
+}
+
+.settings-page Label,
+.settings-page .unity-label,
+.settings-page .view .unity-base-field,
+.settings-page .view .unity-base-field__label {
+    color: rgb(74, 48, 32);
+}
+
+/* 页签插在面板上沿：没选中的是深棕小签（下半截藏在面板后面），选中的是和面板连在一起的浅木色签。
+   两张图画在同样 161×87 的框里，框底下 20px 和面板重叠 */
+.settings-page .tabs {
+    position: absolute;
+    left: 109px;
+    top: -67px;
+    flex-direction: row;
+    margin: 0;
+}
+
+.settings-page .tabs Button {
+    width: 161px;
+    height: 87px;
+    min-width: 0;
+    margin: 0 2px 0 0;
+    padding: 24px 0 20px 0;
+    font-size: 28px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_SettingsTab.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    color: rgb(240, 228, 196);
+    -unity-text-align: middle-center;
+}
+
+.settings-page .tabs Button:hover,
+.keyboard-nav .settings-page .tabs Button:focus {
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(255, 214, 150);
+}
+
+.settings-page .tabs Button.selected,
+.settings-page .tabs Button.selected:hover {
+    padding-top: 4px;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_SettingsTabSelected.png");
+    color: rgb(74, 52, 38);
+}
+
+/* 11-07 布局：内容收窄居中，每行一条浅分隔线，标签在左、选项条在右，行距拉开 */
+.settings-page .view {
+    width: 1000px;
+    padding-top: 24px;
+}
+
+/* 下拉框：◀ 胶囊 ▶ 的选项条 */
+.settings-page .view .unity-base-popup-field__input {
+    width: 465px;
+    min-height: 72px;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_Selector.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    border-width: 0;
+    padding: 0 60px;
+}
+
+.settings-page .view .unity-base-popup-field__text {
+    color: rgb(244, 232, 210);
+    -unity-text-align: middle-center;
+}
+
+.settings-page .view .unity-base-popup-field__arrow {
+    display: none;
+}
+
+.settings-page .view .unity-toggle__checkmark {
+    background-color: rgb(236, 214, 182);
+    border-color: rgb(110, 80, 60);
+    border-width: 3px;
+    border-radius: 8px;
+}
+
+.settings-page .view .unity-base-slider__tracker {
+    background-color: rgb(144, 112, 92);
+    border-width: 0;
+    border-radius: 10px;
+    height: 16px;
+    margin-top: -8px;
+}
+
+.settings-page .view .unity-base-slider__dragger {
+    background-color: rgb(74, 48, 32);
+    border-radius: 14px;
+    width: 28px;
+    height: 28px;
+}
+
+/* 页面里的普通按钮（改键、恢复默认、语言）：深棕胶囊、浅字 */
+.settings-page .view Button,
+.settings-page .row Button,
+.settings-page .row-keys Button {
+    background-color: rgb(118, 92, 72);
+    color: rgb(244, 232, 210);
+    border-width: 0;
+    border-radius: 28px;
+    padding: 6px 30px;
+}
+
+.settings-page .view Button:hover,
+.keyboard-nav .settings-page .view Button:focus {
+    background-color: rgb(52, 34, 24);
+    color: rgb(255, 240, 210);
+}
+
+.settings-page .view Button:disabled,
+.settings-page .view Button:disabled:hover {
+    background-color: rgb(170, 150, 130);
+    color: rgb(220, 205, 185);
+}
+
+.settings-page .key-hint {
+    color: rgb(150, 50, 36);
+}
+
+/* ===== 章节选择（11-07 按美术的 UI 稿）：主页的画铺底压暗，左上 Back 木牌，顶部木色进度条（圆圈音符走在槽里），
+   章节是挂在墙上的相框（未解锁换成灰色相框），猫站在选中的相框上 ===== */
+.page.chapter-page {
+    background-color: rgb(10, 14, 24);
+    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Dim.jpg");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.chapter-stage {
+    background-color: rgba(14, 20, 34, .45);
+}
+
+.page .chapter-title {
+    display: none;
+}
+
+/* 11-07：返回牌和总进度条上下居中对齐；字放在牌面（贴图 y 24–82）正中，不压在下沿 */
+.chapter-page .chapter-back {
+    left: 140px;
+    top: 140px;
+    width: 206px;
+    height: 120px;
+    /* 牌面在贴图（172×100 放大 1.2 倍）的 x 1–170、y 24–82：内容框正好是牌面 */
+    padding: 29px 2px 22px 1px;
+    -unity-text-align: middle-center;
+    font-size: 30px;
+    color: rgb(74, 52, 38);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_Back.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    border-width: 0;
+    border-radius: 0;
+}
+
+.chapter-page .chapter-back:hover,
+.keyboard-nav .chapter-page .chapter-back:focus {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: rgb(30, 18, 10);
+    scale: 1.06 1.06;
+}
+
+.chapter-overall {
+    left: 442px;
+    top: 150px;
+    width: 1036px;
+    height: 120px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_ChapterBar.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    padding: 0;
+}
+
+/* 槽在 T_UI_ChapterBar 的 x 106–892、y 45–69（描边以内） */
+.chapter-overall-track {
+    position: absolute;
+    left: 109px;
+    top: 47px;
+    width: 781px;
+    height: 21px;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.chapter-overall-fill {
+    width: 0;
+    height: 100%;
+    border-radius: 10px;
+    background-color: rgb(222, 122, 52);
+}
+
+.chapter-overall-rail {
+    position: absolute;
+    left: 109px;
+    top: 29px;
+    width: 781px;
+    height: 56px;
+}
+
+.chapter-overall-note {
+    position: absolute;
+    top: 0;
+    width: 56px;
+    height: 56px;
+    translate: -28px 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_NoteBadge.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.chapter-card {
+    width: 377px;
+    height: 284px;
+}
+
+.chapter-1 { left: 230px; top: 340px; }
+.chapter-2 { left: 772px; top: 340px; }
+.chapter-3 { left: 1314px; top: 340px; }
+.chapter-4 { left: 500px; top: 650px; }
+.chapter-5 { left: 1044px; top: 650px; }
+
+/* 相框的挂绳占上面约 1/5，字排在框里 */
+.chapter-page .chapter-button {
+    padding-top: 56px;
+    font-size: 33px;
+    color: rgb(64, 40, 26);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_ChapterFrame.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    border-width: 0;
+    border-radius: 0;
+}
+
+.chapter-page .chapter-button:hover,
+.keyboard-nav .chapter-page .chapter-button:focus {
+    color: rgb(30, 18, 10);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.chapter-page .chapter-button:disabled,
+.chapter-page .chapter-button:disabled:hover {
+    color: rgb(64, 52, 42);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_ChapterLocked.png");
+    border-width: 0;
+}
+
+.chapter-glow {
+    left: 6px;
+    top: 50px;
+    right: 6px;
+    bottom: 4px;
+    border-radius: 6px;
+    background-color: rgba(240, 200, 130, .35);
+}
+
+.chapter-entering .chapter-glow {
+    background-color: rgba(240, 200, 130, .7);
+}
+
+.chapter-cat {
+    left: 92px;
+    top: -120px;
+}
+
+.page .chapter-thanks {
+    top: 985px;
+    color: rgb(240, 214, 160);
+}
+
+/* 关卡里的音符进度条（11-07 按美术的 UI 稿）：五线谱压在一块木板上 */
+.note-staff {
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_LevelBar.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    /* 木板正面在贴图（430×95 拉到 1030×160）的 x 5–977、y 37–131：线画在这之内 */
+    padding: 48px 90px 36px 50px;
+}
+
+/* ===== 选项条（11-07）：设置-选项.png 整张当底（◀ 胶囊 ▶，310×48 放大 1.5 倍），两个箭头是透明按钮盖在图上的箭头处 ===== */
+.stepper-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: 18px 20px;
+    border-bottom-width: 2px;
+    border-color: rgba(110, 80, 60, .25);
+}
+
+.settings-page .stepper-row > Label {
+    font-size: 36px;
+    color: rgb(74, 48, 32);
+}
+
+.stepper {
+    width: 465px;
+    height: 72px;
+    flex-direction: row;
+    align-items: center;
+}
+
+/* 11-07：设置-选项.png 拆成 ◀、胶囊、▶ 三张（T_UI_ArrowLeft / T_UI_SelectorCapsule / T_UI_ArrowRight），箭头指到时变黑 */
+.keyboard-nav .stepper:focus .stepper-value {
+    -unity-background-image-tint-color: rgb(150, 110, 80);
+}
+
+.settings-page .stepper Button.stepper-prev,
+.settings-page .stepper Button.stepper-next {
+    width: 48px;
+    height: 72px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_ArrowLeft.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.settings-page .stepper Button.stepper-next {
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_ArrowRight.png");
+}
+
+.settings-page .stepper Button.stepper-prev:hover,
+.settings-page .stepper Button.stepper-next:hover,
+.settings-page .stepper Button.stepper-prev:active,
+.settings-page .stepper Button.stepper-next:active {
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: rgb(30, 20, 14);
+}
+
+.settings-page .stepper .stepper-value {
+    width: 336px;
+    height: 72px;
+    margin: 0 15px 0 18px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_SelectorCapsule.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    font-size: 32px;
+    color: rgb(244, 232, 210);
+    -unity-text-align: middle-center;
+}
+
+/* 画面页底下的 应用 / 取消 */
+.settings-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 40px;
+}
+
+.settings-page .settings-actions Button {
+    min-width: 200px;
+    margin-left: 20px;
+}
+
+/* 是否保留画面改动的弹窗：盖住整页，中间一张小木色卡片 */
+.settings-dialog {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(14, 20, 34, .55);
+    align-items: center;
+    justify-content: center;
+}
+
+.settings-dialog-card,
+.menu-card {
+    padding: 70px 90px 60px 90px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_SettingsPanel.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 100;
+    -unity-slice-right: 100;
+    -unity-slice-top: 100;
+    -unity-slice-bottom: 100;
+    align-items: center;
+}
+
+.settings-dialog-card {
+    width: 820px;
+}
+
+.settings-page .settings-dialog-card Label {
+    font-size: 40px;
+    color: rgb(74, 48, 32);
+    margin-bottom: 40px;
+}
+
+.settings-dialog-buttons {
+    flex-direction: row;
+}
+
+.settings-page .settings-dialog-buttons Button {
+    min-width: 240px;
+    margin: 0 16px;
+    background-color: rgb(118, 92, 72);
+    color: rgb(244, 232, 210);
+    border-width: 0;
+    border-radius: 28px;
+    padding: 6px 30px;
+}
+
+.settings-page .settings-dialog-buttons Button:hover,
+.keyboard-nav .settings-page .settings-dialog-buttons Button:focus {
+    background-color: rgb(52, 34, 24);
+    color: rgb(255, 240, 210);
+}
+
+/* ===== ESC 菜单和覆盖存档确认（11-07）：毛玻璃背景上一张木色卡片，按钮用主页的木牌（选中换黑牌） =====
+   ESC 菜单的背景由 PauseMenu 用 BlurBackdrop 换成游戏画面的模糊；确认页在主菜单里，用预先模糊的主页画 */
+.page.pause-page,
+.page.confirm-page {
+    background-color: rgb(10, 14, 24);
+    background-image: url("project://database/Assets/_Project/Art/CG/Menu/T_Menu_Scene_Blur.jpg");
+    -unity-background-scale-mode: scale-and-crop;
+    padding: 0;
+}
+
+.menu-veil {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(14, 20, 34, .3);
+}
+
+.menu-card {
+    min-width: 640px;
+}
+
+.confirm-page .menu-card {
+    width: 1000px;
+}
+
+.page .menu-card .heading {
+    font-size: 56px;
+    color: rgb(74, 48, 32);
+    margin-bottom: 36px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.confirm-page .menu-card .heading {
+    font-size: 42px;
+}
+
+.menu-keys {
+    align-items: center;
+}
+
+.confirm-page .menu-keys {
+    flex-direction: row;
+}
+
+.page .menu-card Button {
+    width: 323px;
+    height: 96px;
+    min-width: 0;
+    margin: 8px 12px;
+    padding: 0 0 6px 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_Tab.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    color: rgb(74, 52, 38);
+    font-size: 34px;
+    -unity-text-align: middle-center;
+    border-width: 0;
+}
+
+.page .menu-card Button:hover,
+.keyboard-nav .page .menu-card Button:focus {
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Menu/T_UI_TabSelected.png");
+    color: rgb(240, 228, 196);
+}
+
+/* 键位页的行和选项条同样的行距、分隔线 */
+.settings-page .view .row {
+    padding: 10px 20px;
+    border-bottom-width: 2px;
+    border-color: rgba(110, 80, 60, .25);
 }

@@ -1,29 +1,25 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="project://database/Assets/_Project/UI/Styles/Theme.uss" />
     <ui:VisualElement class="page title-page">
-        <ui:Label name="version" class="title-version" picking-mode="Ignore" />
-        <ui:VisualElement class="title-scene" />
+        <ui:VisualElement class="title-scene" picking-mode="Ignore" />
+        <ui:VisualElement class="title-shade" picking-mode="Ignore" />
         <ui:VisualElement class="title-side">
             <ui:VisualElement name="logo" class="title-logo" picking-mode="Ignore" />
-            <ui:Label text="ui.title.sub" class="title-sub" />
             <ui:VisualElement class="keys">
-                <ui:Button name="start" text="ui.menu.start" class="key">
-                    <ui:VisualElement class="key-black key-black-bottom" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="continue" text="ui.menu.continue" class="key">
-                    <ui:VisualElement class="key-black key-black-top" picking-mode="Ignore" />
-                    <ui:VisualElement class="key-black key-black-bottom" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="chapters" text="ui.menu.chapters" class="key">
-                    <ui:VisualElement class="key-black key-black-top" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="settings" text="ui.menu.settings" class="key">
-                    <ui:VisualElement class="key-black key-black-bottom" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="quit" text="ui.menu.quit" class="key">
-                    <ui:VisualElement class="key-black key-black-top" picking-mode="Ignore" />
-                </ui:Button>
+                <ui:Button name="start" text="ui.menu.start" class="key" />
+                <ui:Button name="continue" text="ui.menu.continue" class="key" />
+                <ui:Button name="chapters" text="ui.menu.chapters" class="key" />
+                <ui:Button name="settings" text="ui.menu.settings" class="key" />
+                <ui:Button name="quit" text="ui.menu.quit" class="key" />
             </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="title-corner">
+            <ui:VisualElement class="title-lang">
+                <ui:Button name="lang-zh" text="ui.language.short.zh" class="lang-key" />
+                <ui:Label text="/" class="lang-slash" picking-mode="Ignore" />
+                <ui:Button name="lang-en" text="ui.language.short.en" class="lang-key" />
+            </ui:VisualElement>
+            <ui:Label name="version" class="title-version" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

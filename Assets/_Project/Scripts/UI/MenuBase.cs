@@ -13,7 +13,8 @@ namespace TeachersCat.UI
         [SerializeField] private VisualTreeAsset _settingsPage;
         [SerializeField, Tooltip("移到按钮上弹的音，按按钮在同一行里的位置轮流取，像在按琴键")] private AudioClip[] _keyNotes = new AudioClip[0];
         [SerializeField] private AudioClip _click;
-        [SerializeField, Range(0, 1)] private float _soundVolume = .5f;
+        [SerializeField, Range(0, 1)] private float _soundVolume = .25f;
+        [SerializeField, Tooltip("游戏里打开设置时，背后的画面做成毛玻璃（UI_GaussianBlur）")] private Shader _blurShader;
 
         private AudioSource _sound;
         private Button _hovered;
@@ -23,6 +24,10 @@ namespace TeachersCat.UI
         protected const string KeyboardClass = "keyboard-nav";
 
         private SettingsPage _settings;
+        private BlurBackdrop _blur;
+
+        /// <summary>设置页背后用游戏画面的毛玻璃（ESC 菜单）；主菜单用 USS 里预先模糊好的画。</summary>
+        protected virtual bool BlurGameBehindSettings => false;
 
         protected bool IsRebinding => _settings != null && _settings.IsRebinding;
 
@@ -92,6 +97,7 @@ namespace TeachersCat.UI
 
         protected virtual void OnDisable()
         {
+            _blur?.Release();
             LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
             Root.UnregisterCallback<NavigationMoveEvent>(OnNavigate, TrickleDown.TrickleDown);
             Root.UnregisterCallback<PointerMoveEvent>(OnPointerMove, TrickleDown.TrickleDown);
@@ -100,6 +106,8 @@ namespace TeachersCat.UI
             Root.UnregisterCallback<FocusInEvent>(OnFocusIn);
             Root.UnregisterCallback<NavigationSubmitEvent>(OnSubmit);
         }
+
+        protected virtual void OnDestroy() => _blur?.Dispose();
 
         private void OnLocaleChanged(Locale _)
         {
@@ -115,10 +123,21 @@ namespace TeachersCat.UI
         {
             var page = Router.Push(_settingsPage);
             _settings = new SettingsPage(page, CloseSettings);
+            if (BlurGameBehindSettings) BlurGame(page.Q(className: "settings-page"));
         }
+
+        /// <summary>页面背后用游戏画面的毛玻璃（同一次暂停里只渲染一次）。</summary>
+        protected void BlurGame(VisualElement element)
+        {
+            _blur ??= new BlurBackdrop(_blurShader);
+            _blur.ApplyCached(element);
+        }
+
+        protected void ReleaseBlur() => _blur?.Release();
 
         protected void CloseSettings()
         {
+            _settings?.Close();
             _settings = null;
             Router.Pop();
         }

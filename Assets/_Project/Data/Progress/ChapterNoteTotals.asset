@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e1df1074e2b0404fbc7e1eb12ac25292, type: 3}
   m_Name: ChapterNoteTotals
   m_EditorClassIdentifier: TeachersCat.Progress::TeachersCat.Progress.ChapterNoteTotals
-  _totals: 1300000019000000160000002000000017000000
+  _totals: 1300000018000000160000002000000017000000

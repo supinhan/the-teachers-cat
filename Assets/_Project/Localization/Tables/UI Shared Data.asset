@@ -347,6 +347,50 @@ MonoBehaviour:
     m_Key: ui.skill.nav.only
     m_Metadata:
       m_Items: []
+  - m_Id: 314942921105408
+    m_Key: ui.language.short.zh
+    m_Metadata:
+      m_Items: []
+  - m_Id: 314942975631360
+    m_Key: ui.language.short.en
+    m_Metadata:
+      m_Items: []
+  - m_Id: 314942975631361
+    m_Key: ui.skill.doublewalljump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974915207168
+    m_Key: ui.settings.on
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955904
+    m_Key: ui.settings.off
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955905
+    m_Key: ui.settings.apply
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955906
+    m_Key: ui.settings.cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955907
+    m_Key: ui.settings.keep
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955908
+    m_Key: ui.settings.keep.yes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 390974952955909
+    m_Key: ui.settings.keep.no
+    m_Metadata:
+      m_Items: []
+  - m_Id: 404933248540672
+    m_Key: ui.skill.start
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

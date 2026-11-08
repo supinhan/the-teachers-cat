@@ -218,6 +218,26 @@ MonoBehaviour:
     m_Localized: ......
     m_Metadata:
       m_Items: []
+  - m_Id: 1988005454667776
+    m_Localized: The scenery here is so beautiful
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1988005492416512
+    m_Localized: Kitty, do you often come here to watch the stars?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1988005492416513
+    m_Localized: "I\u2019m so jealous of you"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1988005492416514
+    m_Localized: "Wow, it\u2019s so high looking down from here"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1988005492416515
+    m_Localized: "Kitty, you\u2019re not scared of heights like I am, right?"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

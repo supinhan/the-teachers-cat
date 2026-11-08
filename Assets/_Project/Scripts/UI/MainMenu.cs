@@ -22,9 +22,10 @@ namespace TeachersCat.UI
         private VisualElement _scene;
         private VisualElement _logo;
         private Label _version;
+        private Button _langZh, _langEn;
         private Label _thanks;
         private VisualElement _chapterList;
-        private NoteStaffBar _overall;
+        private VisualElement _overallFill, _overallNote;
         private VisualElement _catCard;
         private bool _entering;
 
@@ -58,6 +59,11 @@ namespace TeachersCat.UI
             page.Q<Button>("chapters").clicked += OpenChapters;
             page.Q<Button>("settings").clicked += OpenSettings;
             page.Q<Button>("quit").clicked += Quit;
+            // 策划 11-07：左下角切换语言（中 / EN），当前语言高亮、另一个灰
+            _langZh = page.Q<Button>("lang-zh");
+            _langEn = page.Q<Button>("lang-en");
+            _langZh.clicked += () => SetLanguage("zh-Hans");
+            _langEn.clicked += () => SetLanguage("en");
             Refresh();
             UIRouter.FocusFirst(page);
             // 通关开放的最后一章后回到这里：直接进章节选择，能看到致谢
@@ -71,10 +77,20 @@ namespace TeachersCat.UI
             // 标题是手写字的贴图：中文一张、英文一张
             _logo?.EnableInClassList("title-logo-en", LocalizationSettings.SelectedLocale?.Identifier.Code == "en");
             if (_version != null) _version.text = string.Format(UIText.Get("ui.version"), Application.version);
+            bool en = LocalizationSettings.SelectedLocale?.Identifier.Code == "en";
+            _langZh?.EnableInClassList("lang-current", !en);
+            _langEn?.EnableInClassList("lang-current", en);
             if (_chapterList?.panel != null) FillChapters();
         }
 
         // 有存档时先确认：开始新旅程会清掉存档
+        private static void SetLanguage(string code)
+        {
+            GameServices.Settings.Data.Language = code;
+            SettingsApplier.Language();
+            GameServices.Settings.Save();
+        }
+
         private void StartJourney()
         {
             if (!Progress.HasSave)
@@ -100,9 +116,16 @@ namespace TeachersCat.UI
             page.Q<Button>("back").clicked += Back;
             _chapterList = page.Q("list");
             _thanks = page.Q<Label>("thanks");
-            _overall = new NoteStaffBar(1, 3, "chapter-overall-line", "chapter-overall-note", 17, 17) { pickingMode = PickingMode.Ignore };
-            _overall.Note.Add(new Label("\u266a") { pickingMode = PickingMode.Ignore });
-            page.Q("overall").Add(_overall);
+            // 11-07：总进度是木色进度条槽里的橙色填充（不再画线），圆圈音符（T_UI_NoteBadge）站在填充的末端
+            var overall = page.Q("overall");
+            var track = Decoration("chapter-overall-track");
+            _overallFill = Decoration("chapter-overall-fill");
+            track.Add(_overallFill);
+            overall.Add(track);
+            var rail = Decoration("chapter-overall-rail");
+            _overallNote = Decoration("chapter-overall-note");
+            rail.Add(_overallNote);
+            overall.Add(rail);
             FillChapters();
             // 键盘从猫所在的章节开始；选中样式等真的按了方向键才显示
             _catCard?.Q<Button>().Focus();
@@ -124,7 +147,9 @@ namespace TeachersCat.UI
                 _chapterList.Add(card);
                 if (i == ContinueIndex) MoveCat(card);
             }
-            _overall.Progress = total > 0 ? (float)collected / total : 0;
+            float progress = total > 0 ? (float)collected / total : 0;
+            _overallFill.style.width = Length.Percent(progress * 100);
+            _overallNote.style.left = Length.Percent(progress * 100);
             // 通关开放的最后一章（现在是第 2 章）：谢谢游玩，后面的还在做
             if (_thanks != null) _thanks.style.display = Progress.IsCompleted(Mathf.Min(_openChapters, _chapterScenes.Length)) ? DisplayStyle.Flex : DisplayStyle.None;
         }

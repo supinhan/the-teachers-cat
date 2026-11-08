@@ -46,8 +46,9 @@ namespace TeachersCat.Editor
             },
             new[]
             {
+                // 策划 11-07：第 2 章教二段跳和二段跳接蹬墙跳（落雷那页不要了）
                 ("Ch02_DoubleJump", "ui.skill.doublejump", SkillIntroEntry.KeyKind.Jump, "Jump/T_Cat_Jump_03.png"),
-                ("Ch02_Lightning", "ui.skill.lightning", SkillIntroEntry.KeyKind.None, "Shock/T_Cat_Shock_01.png"),
+                ("Ch02_DoubleWallJump", "ui.skill.doublewalljump", SkillIntroEntry.KeyKind.None, "Jump/T_Cat_Jump_03.png"),
             },
         };
         private static readonly string[] Chapters = { "Ch01_Funeral", "Ch02_Rain", "Ch03_PianoRoom", "Ch04_Classroom", "Ch05_LateNight" };
@@ -56,6 +57,8 @@ namespace TeachersCat.Editor
         {
             ("ui.title", "老师的猫", "The Teacher's Cat"),
             ("ui.title.sub", "一段旋律，一场告别。", "One melody, one farewell."),
+            ("ui.language.short.zh", "中", "中"),
+            ("ui.language.short.en", "EN", "EN"),
             ("ui.menu.start", "开始旅程", "Begin"),
             ("ui.menu.continue", "继续旅程", "Continue"),
             ("ui.menu.chapters", "章节", "Chapters"),
@@ -79,13 +82,16 @@ namespace TeachersCat.Editor
             ("ui.skill.move", "{0}  左右移动", "{0}  Move left and right"),
             ("ui.skill.jump", "{0}  跳跃", "{0}  Jump"),
             ("ui.skill.walljump", "贴着墙时按 {0}  蹬墙跳", "Press {0} against a wall to wall jump"),
-            ("ui.skill.doublejump", "空中再按一次 {0}  二段跳", "Press {0} again in the air to double jump"),
+            ("ui.skill.doublejump", "跳跃腾空时按 {0}  二段跳", "Press {0} while in the air to double jump"),
+            ("ui.skill.doublewalljump", "二段跳可以和蹬墙跳配合使用", "Double jump works together with wall jumps"),
             ("ui.skill.lightning", "光柱亮起，这一列马上落雷：被劈中会掉音符", "When a column lights up, lightning strikes it: getting hit drops notes"),
             ("ui.skill.skip", "按任意键继续", "Press any key to continue"),
-            ("ui.skill.nav.first", "按任意键  下一项", "Press any key for next"),
-            ("ui.skill.nav", "{0}  上一项　　　任意键  下一项", "{0}  Previous      Any key  Next"),
-            ("ui.skill.nav.last", "{0}  上一项　　　任意键  开始", "{0}  Previous      Any key  Start"),
-            ("ui.skill.nav.only", "按任意键开始", "Press any key to start"),
+            ("ui.skill.nav.first", "{1}  下一项", "{1}  Next"),
+            ("ui.skill.nav", "{0}  上一项　　　{1}  下一项", "{0}  Previous      {1}  Next"),
+            ("ui.skill.nav.last", "{0}  上一项", "{0}  Previous"),
+            ("ui.skill.nav.only", " ", " "),
+            ("ui.skill.skip", "跳过", "Skip"),
+            ("ui.skill.start", "开始", "Start"),
             ("ui.chapter.short.01", "第 1 章", "Chapter 1"),
             ("ui.chapter.short.02", "第 2 章", "Chapter 2"),
             ("ui.chapter.short.03", "第 3 章", "Chapter 3"),
@@ -116,6 +122,13 @@ namespace TeachersCat.Editor
             ("ui.settings.vsync", "垂直同步", "V-Sync"),
             ("ui.settings.framerate", "帧率上限", "Frame Limit"),
             ("ui.settings.unlimited", "不限", "Unlimited"),
+            ("ui.settings.on", "开", "On"),
+            ("ui.settings.off", "关", "Off"),
+            ("ui.settings.apply", "应用", "Apply"),
+            ("ui.settings.cancel", "取消", "Cancel"),
+            ("ui.settings.keep", "是否保留画面改动？", "Keep these display settings?"),
+            ("ui.settings.keep.yes", "是", "Yes"),
+            ("ui.settings.keep.no", "否（{0}）", "No ({0})"),
             ("ui.settings.reset", "恢复默认", "Reset to Default"),
             ("ui.settings.presskey", "请按键...", "Press a key..."),
             ("ui.language.zh", "简体中文", "简体中文"),
@@ -218,6 +231,7 @@ namespace TeachersCat.Editor
             var menu = go.AddComponent<MainMenu>();
             var so = new SerializedObject(menu);
             so.FindProperty("_settingsPage").objectReferenceValue = Tree("SettingsPage");
+            so.FindProperty("_blurShader").objectReferenceValue = BlurShader;
             AudioSetup.AssignMenuSounds(so);
             so.FindProperty("_mainPage").objectReferenceValue = Tree("MainMenuPage");
             so.FindProperty("_chapterPage").objectReferenceValue = Tree("ChapterSelectPage");
@@ -247,6 +261,7 @@ namespace TeachersCat.Editor
             var menu = go.AddComponent<PauseMenu>();
             var so = new SerializedObject(menu);
             so.FindProperty("_settingsPage").objectReferenceValue = Tree("SettingsPage");
+            so.FindProperty("_blurShader").objectReferenceValue = BlurShader;
             AudioSetup.AssignMenuSounds(so);
             so.FindProperty("_pausePage").objectReferenceValue = Tree("PausePage");
             so.FindProperty("_titleScene").stringValue = System.IO.Path.GetFileNameWithoutExtension(MenuScene);
@@ -266,6 +281,8 @@ namespace TeachersCat.Editor
             return total;
         }
 
+        private static Shader BlurShader => AssetDatabase.LoadAssetAtPath<Shader>("Assets/_Project/Rendering/Shaders/UI/UI_GaussianBlur.shader");
+
         private static void AddSkillIntro(Transform parent, int index)
         {
             var old = parent ? parent.Find(SkillIntroName) : null;
@@ -279,6 +296,7 @@ namespace TeachersCat.Editor
             var intro = go.AddComponent<SkillIntro>();
             var so = new SerializedObject(intro);
             so.FindProperty("_page").objectReferenceValue = Tree("SkillIntroPage");
+            so.FindProperty("_blurShader").objectReferenceValue = BlurShader;
             var list = so.FindProperty("_entries");
             var pages = SkillPages[index];
             list.arraySize = pages.Length;
